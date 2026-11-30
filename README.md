@@ -16,6 +16,7 @@ Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de 
   - F3: sprint com os 12 primeiros invertidos; um composto de pneu por etapa.
   - Mônaco na F2 e na F3: classificação em dois grupos, com grid alternado.
 - **Pneus do fim de semana:** a alocação real de 2026. A F1 tem 13 jogos (2 duros, 3 médios e 8 macios), ou 12 no fim de semana com sprint, mais um macio extra para quem chega ao Q3; a F2 tem 5 (3 prime e 2 option); a F3 tem 4 do único composto da etapa. Na F1 você escolhe quais jogos devolver nos treinos, com uma opção recomendada. Cada saída na classificação gasta um jogo, e antes de cada sprint ou corrida você escolhe o pneu de largada entre os jogos novos e usados que sobraram.
+- **Compostos:** a F1 usa duro, médio e macio em toda etapa; a F2 recebe dois dos quatro compostos da gama (duro, médio, macio e supermacio), conforme a pista, com as escolhas de 2026 em Melbourne (macio e supermacio) e Spa (médio e supermacio); a F3 usa um só por etapa (duro, médio ou macio). Na chuva, a F1 tem o intermediário e o pneu de chuva; F2 e F3 têm só o pneu de chuva. Na tela, as letras seguem a TV: SS supermacio, S macio, M médio, H duro, I intermediário e W chuva.
 - **Largada:** as cinco luzes acendem e apagam na tela, a arrancada roda em câmera lenta e cada piloto tem um atributo de largada que, junto com o pneu, faz ganhar ou perder posições.
 - **Evolução:**
   - Pilotos: evoluem pela idade, pelo potencial e pelo desempenho na temporada; jovens que andam acima do carro crescem mais rápido, inclusive durante o ano.

@@ -70,8 +70,8 @@ const FATOR_VOLTA = { mundial: 1, acesso: 1.13, base: 1.21 };
 const PESO_VOLTA = { mundial: { c: 0.05, p: 0.03 }, acesso: { c: 0.014, p: 0.05 }, base: { c: 0.012, p: 0.05 } };
 const PESO_RAPIDO = { mundial: { c: 0.6, p: 0.42 }, acesso: { c: 0.15, p: 0.85 }, base: { c: 0.15, p: 0.85 } };
 // Pneus: voltas de vida (com desgaste 1,0) e segundos perdidos quando gastos. F2 e F3 têm desgaste proposital e sem aquecedores (F2).
-const VIDA_PNEU = { mundial: { M: 20, D: 30, H: 40, I: 34 }, acesso: { M: 12, D: 19, H: 27, I: 24 }, base: { M: 22, D: 26, H: 30, I: 26 } };
-const PERDA_PNEU = { mundial: { M: 1.8, D: 1.5, H: 1.2, I: 1.4 }, acesso: { M: 2.4, D: 2.0, H: 1.7, I: 1.8 }, base: { M: 2.0, D: 2.0, H: 2.0, I: 1.8 } };
+const VIDA_PNEU = { mundial: { S: 14, M: 20, D: 30, H: 40, I: 34, W: 40 }, acesso: { S: 8, M: 12, D: 19, H: 27, I: 24, W: 28 }, base: { S: 18, M: 22, D: 26, H: 30, I: 26, W: 30 } };
+const PERDA_PNEU = { mundial: { S: 2.1, M: 1.8, D: 1.5, H: 1.2, I: 1.4, W: 1.2 }, acesso: { S: 2.8, M: 2.4, D: 2.0, H: 1.7, I: 1.8, W: 1.6 }, base: { S: 2.0, M: 2.0, D: 2.0, H: 2.0, I: 1.8, W: 1.6 } };
 // Duração de uma corrida em 1x, em segundos reais
 const DUR_CORRIDA = { mundial: 150, acesso: 110, base: 90 };
 // duração da corrida ao vivo em 1x: curta (a original), normal (o dobro) ou longa (quatro vezes)

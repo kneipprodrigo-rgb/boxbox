@@ -119,10 +119,12 @@ function radioClique() {
 /* ---------- entender o que o engenheiro disse ---------- */
 const normR = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 function pneuDito(t) {
+  if (/\b(super ?macio|super ?macios|super ?soft|super ?softs|roxo|roxos)\b/.test(t)) return 'S';
   if (/\b(macio|macios|soft|softs|vermelho|vermelhos)\b/.test(t)) return 'M';
   if (/\b(medio|medios|medium|amarelo|amarelos)\b/.test(t)) return 'D';
   if (/\b(duro|duros|hard|branco|brancos)\b/.test(t)) return 'H';
-  if (/\b(intermediario|intermediarios|inter|inters|verde|verdes|pneu de chuva|pneus de chuva)\b/.test(t)) return 'I';
+  if (/\b(intermediario|intermediarios|inter|inters|verde|verdes)\b/.test(t)) return 'I';
+  if (/\b(pneu de chuva|pneus de chuva|de chuva|chuva forte|chuva extrema|full wet|wet|azul|azuis)\b/.test(t)) return 'W';
   return null;
 }
 const RX = {
