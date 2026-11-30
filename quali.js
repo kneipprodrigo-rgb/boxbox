@@ -82,7 +82,7 @@ function iniciaSessao(Q) {
 // monta a volta rápida (com os três setores) no momento em que ela começa
 function montaVolta(Q, c) {
   const evo = -Q.evoMax * Math.min(1, Q.tTot / Q.tTotMax), pn = pneuQuali(Q), p = c.p;
-  let t = Q.ref + c.b + evo + (pn === 'D' ? 0.55 : pn === 'H' ? 1.1 : 0) + rnd(-1, 1) * (1 - p.cons / 100) * 0.5 + rnd(-0.08, 0.08);
+  let t = Q.ref + c.b + evo + (pn === 'S' ? -0.3 : pn === 'D' ? 0.55 : pn === 'H' ? 1.1 : 0) + rnd(-1, 1) * (1 - p.cons / 100) * 0.5 + rnd(-0.08, 0.08);
   if (c.voltasRun > 0) t += Q.pen2 * c.voltasRun; // pneu já usado na volta anterior
   if (c.meu && c.usoRun) t += c.usoRun * 0.12;      // saiu com um jogo já usado
   let erro = null;
@@ -241,7 +241,7 @@ function telaQuali(cfg, aoFim) {
   if (window.__VEL === 0) { const Q = novaQuali({ ...cfg, auto: 1 }); simulaQualiInteira(Q); return aoFim(saidaQuali(Q), Q); }
   const Q = novaQuali(cfg), circ = Q.circ, pi = pista(circ), c0 = Q.carros.find(c => c.meu);
   const CL = Math.max(9, Math.min(13, pi.larg * 0.9)), CW = CL * 0.52, BOXD = pi.box * (pi.larg / 2 + 5);
-  const pnL = p => p === 'D' ? 'M' : p === 'M' ? 'S' : p;
+  const pnL = letraPneu;
   document.body.classList.add('corrida-on');
   $('#tela').innerHTML = `<section class="corrida quali" aria-label="Classificação ao vivo">
     <div class="c-topo">

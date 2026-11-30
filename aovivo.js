@@ -3,7 +3,7 @@ function corridaAoVivo(S, aoFim) {
   const c0 = S.carros.find(c => c.meu), circ = S.circ;
   window.scrollTo({ top: 0 });
   document.body.classList.add('corrida-on');
-  const pnL = p => p === 'D' ? 'M' : p === 'M' ? 'S' : p, opsBox = compostos(S.cat, circ).concat('I');
+  const pnL = letraPneu, opsBox = compostos(S.cat, circ).concat(chuvasDe(S.cat));
   $('#tela').innerHTML = `<section class="corrida" aria-label="Corrida ao vivo">
     <div class="c-topo">
       <div class="c-tit"><span class="k">${esc(circ.gp)} · ${S.sprint ? 'Sprint' : G.cat === 'mundial' ? esc(circ.pista) : 'Corrida principal'}</span><b id="cVolta">Largada</b></div>
@@ -69,8 +69,9 @@ function corridaAoVivo(S, aoFim) {
     const it = intencaoCorrida(txt), ord = ordemAtual(S), pos = ord.indexOf(c) + 1, fr = ord[pos - 2], tr = ord[pos], resta = S.L - c.volta;
     if (it.tipo === 'box') {
       let pn = it.pn || pneuSugerido(), nota = '';
-      if (S.cat === 'base' && pn !== 'I' && pn !== S.circ.compF3) { nota = ` Na F3 só temos o ${PNEUS[S.circ.compF3].nome.toLowerCase()} nesta etapa.`; pn = S.circ.compF3; }
-      else if (!compostos(S.cat, S.circ).includes(pn) && pn !== 'I') { const alt = pneuSugerido(); nota = ` Não temos ${PNEUS[pn].nome.toLowerCase()} nesta etapa: vamos de ${PNEUS[alt].nome.toLowerCase()}.`; pn = alt; }
+      if (S.cat === 'base' && !molhado(pn) && pn !== S.circ.compF3) { nota = ` Na F3 só temos o ${PNEUS[S.circ.compF3].nome.toLowerCase()} nesta etapa.`; pn = S.circ.compF3; }
+      else if (molhado(pn) && !chuvasDe(S.cat).includes(pn)) { const alt = chuvasDe(S.cat)[0]; nota = ` Na ${CATS[S.cat].curto} não tem intermediário: vamos de pneu de chuva.`; pn = alt; }
+      else if (!compostos(S.cat, S.circ).includes(pn) && !molhado(pn)) { const alt = pneuSugerido(); nota = ` Não temos ${PNEUS[pn].nome.toLowerCase()} nesta etapa: vamos de ${PNEUS[alt].nome.toLowerCase()}.`; pn = alt; }
       else if (!temJogo(S, c, pn)) { const alt = pneuSugerido(); nota = ` Não sobrou jogo de ${PNEUS[pn].nome.toLowerCase()}: vamos de ${PNEUS[alt].nome.toLowerCase()}.`; pn = alt; }
       c.boxPara = pn; msg(S, `Box chamado: ${PNEUS[pn].nome.toLowerCase()} na próxima volta.`, '', true);
       if (nota) fala(nota.trim(), 'muro'); fala(respostaR('box', c.p));
@@ -85,7 +86,7 @@ function corridaAoVivo(S, aoFim) {
       else if (it.sobre === 'gap') t = `${fr ? `À frente, ${fr.p.sob}, a ${segTxt(dg(fr, c))}.` : 'Estamos liderando.'}${tr && !tr.dnf ? ` Atrás, ${tr.p.sob}, a ${segTxt(dg(c, tr))}.` : ''}`;
       else if (it.sobre === 'pos') t = `Estamos em P${pos}. Faltam ${resta} voltas.`;
       else if (it.sobre === 'voltas') t = resta <= 1 ? 'Última volta!' : `Faltam ${resta} voltas.`;
-      else t = S.w > 0.05 ? `Está chovendo agora${c.pneu === 'I' ? '' : ' e estamos de pneu liso'}.` : G.eng.st.estrategia >= 2 && S.chuvaRadar && S.chuvaRadar > S.voltaLider && S.chuvaRadar - S.voltaLider <= 5 ? `O radar mostra chuva em cerca de ${S.chuvaRadar - S.voltaLider} voltas.` : G.eng.st.estrategia >= 2 ? 'O radar não mostra chuva nas próximas voltas.' : 'Sem chuva por enquanto. Com mais estrela em Estratégia o radar avisa antes.';
+      else t = S.w > 0.05 ? `Está chovendo agora${molhado(c.pneu) ? '' : ' e estamos de pneu liso'}.` : G.eng.st.estrategia >= 2 && S.chuvaRadar && S.chuvaRadar > S.voltaLider && S.chuvaRadar - S.voltaLider <= 5 ? `O radar mostra chuva em cerca de ${S.chuvaRadar - S.voltaLider} voltas.` : G.eng.st.estrategia >= 2 ? 'O radar não mostra chuva nas próximas voltas.' : 'Sem chuva por enquanto. Com mais estrela em Estratégia o radar avisa antes.';
       fala(t, quem);
     } else if (it.tipo === 'elogio') {
       fala(respostaR('elogio', c.p));
@@ -94,8 +95,8 @@ function corridaAoVivo(S, aoFim) {
     dom();
   }
   function pneuSugerido() {
-    const resta = S.L - c.volta, precisa = S.obrig && c.usados.size < 2 && !c.usados.has('I') && S.w < 0.2;
-    if (S.w > 0.3) return 'I';
+    const resta = S.L - c.volta, precisa = S.obrig && c.usados.size < 2 && !usouChuva(c) && S.w < 0.2;
+    if (S.w > 0.3) return pneuChuva(S);
     const cs = compostos(S.cat, S.circ).filter(p => temJogo(S, c, p)), o = cs.filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p)));
     return o.length ? o[o.length - 1] : (precisa && cs.find(p => !c.usados.has(p))) || cs[0] || compostos(S.cat, S.circ)[0];
   }
@@ -122,7 +123,7 @@ function corridaAoVivo(S, aoFim) {
     const ref = ordAntes || ord, m0 = ref.indexOf(c);
     for (const x of S.carros) {
       if (x.pits > pitsAntes[x.id] && !x.meu && !c.dnf && !c.fim && !S.fimLider) {
-        const i0 = ref.indexOf(x), pn = PNEUS[x.pneu].nome.toLowerCase() + 's', velho = c.idade >= 6, resta = S.L - c.volta;
+        const i0 = ref.indexOf(x), pn = PNEUS[x.pneu].pl, velho = c.idade >= 6, resta = S.L - c.volta;
         const rel = i0 === m0 - 1 ? 'frente' : i0 === m0 + 1 ? 'tras' : x.id === S.comp ? 'comp' : null;
         if (rel) marcaMomento('janela de box', 1.2);
         if (rel === 'frente') fala(`${x.p.sob}, logo à frente, foi para o box e pôs ${pn}.${velho && resta > 3 ? ' Podemos parar na próxima volta ou ficar fora e tentar o overcut.' : ''}`, 'muro');
@@ -172,9 +173,9 @@ function corridaAoVivo(S, aoFim) {
     $('#cPn').innerHTML = `<span class="pn ${c.pneu}">${pnL(c.pneu)}</span><span><b>${PNEUS[c.pneu].nome}</b> · ${c.idade} v<span class="mini-barra" aria-label="Desgaste ${dz}%"><i style="width:${Math.min(100, dz)}%;background:${cor}"></i></span></span><small>${dz}%</small>`;
     document.querySelectorAll('[data-modo]').forEach(b => { const on = c.modo === b.dataset.modo; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = !!(c.dnf || c.fim); });
     document.querySelectorAll('[data-pn]').forEach(b => {
-      const pn = b.dataset.pn, j = pn !== 'I' && S.jogos ? melhorJogo(S.jogos, pn, c.jogo) : null, vida = Math.round(vidaPneu(S.cat, circ, pn));
+      const pn = b.dataset.pn, j = !molhado(pn) && S.jogos ? melhorJogo(S.jogos, pn, c.jogo) : null, vida = Math.round(vidaPneu(S.cat, circ, pn));
       b.disabled = !temJogo(S, c, pn) || !!(c.dnf || c.fim);
-      b.querySelector('[data-pninfo]').textContent = pn === 'I' || !S.jogos ? `~${vida} voltas` : !j ? 'sem jogo' : j.uso === 0 ? `novo · ~${vida} voltas` : `usado ${pctUso(S.cat, circ, j)}% · ~${Math.max(1, Math.round(vida - j.uso))} voltas`;
+      b.querySelector('[data-pninfo]').textContent = molhado(pn) || !S.jogos ? `~${vida} voltas` : !j ? 'sem jogo' : j.uso === 0 ? `novo · ~${vida} voltas` : `usado ${pctUso(S.cat, circ, j)}% · ~${Math.max(1, Math.round(vida - j.uso))} voltas`;
     });
     const bx = $('#cBox'); bx.textContent = c.boxPara ? `Cancelar box (${PNEUS[c.boxPara].nome})` : 'BOX'; bx.disabled = !!(c.dnf || c.fim);
     $('#cHud').innerHTML = `<b>${esc(nomeP(c.p))}</b> <small>${esc(c.e.nome)} · #${c.p.num}</small>
@@ -194,7 +195,7 @@ function corridaAoVivo(S, aoFim) {
     chip.classList.toggle('oculto', !pitando.length); chip.textContent = pitando.length ? `No box: ${pitando.slice(0, 6).map(x => x.p.cod).join(' · ')}${pitando.length > 6 ? ` +${pitando.length - 6}` : ''}` : '';
     alertaBox(ord); vigiaMomentos();
     if (!pausa && !pausaGuia && !c.dnf && desgaste(S, c) >= 60 && guiaPendente('pneu')) { pausaGuia = true; guiaBloqueia('pneu', () => { pausaGuia = false; tPrev = performance.now(); }); }
-    $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''} ${!c.dnf && c.pitAte > S.t ? 'pit' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pnw" title="${c.pits} parada(s)"><span class="pn ${c.pneu}">${c.pneu === 'D' ? 'M' : c.pneu === 'M' ? 'S' : c.pneu}</span>${c.pits ? `<sup>${c.pits}</sup>` : ''}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : !c.dnf && c.pitAte > S.t ? '<u class="sai">SAIU</u>' : `<em>${c.idade}</em>`}</li>`).join('');
+    $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''} ${!c.dnf && c.pitAte > S.t ? 'pit' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pnw" title="${c.pits} parada(s)"><span class="pn ${c.pneu}">${letraPneu(c.pneu)}</span>${c.pits ? `<sup>${c.pits}</sup>` : ''}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : !c.dnf && c.pitAte > S.t ? '<u class="sai">SAIU</u>' : `<em>${c.idade}</em>`}</li>`).join('');
     const novas = S.msgs.slice(nMsg); nMsg = S.msgs.length;
     for (const m of novas) $('#cFeed').insertAdjacentHTML('afterbegin', `<li class="${m.tipo} ${m.meu ? 'meu' : ''}"><b>V${m.volta}</b><span>${esc(m.txt)}</span></li>`);
     const f = $('#cFeed'); while (f.children.length > 60) f.lastChild.remove();

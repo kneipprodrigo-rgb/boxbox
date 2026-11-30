@@ -1,7 +1,7 @@
 /* ===================== TELAS: início, central, fim de semana, resultado, paddock, fim de ano ===================== */
 const $ = s => document.querySelector(s);
 const VEL = () => (window.__VEL ?? 1);
-const pnL = p => p === 'D' ? 'M' : p === 'M' ? 'S' : p;
+const pnL = p => letraPneu(p);
 function topo() {
   const t = $('#topoInfo');
   if (!G || !G.eqId) { t.innerHTML = ''; return; }
@@ -293,8 +293,8 @@ function fimDeSemana(circ) {
   const sp = temSprint(G.cat, circ.id), al = alocacao(G.cat, circ, sp), dev = devolucoes(G.cat, sp), rec = devolucaoRecomendada(G.cat, circ, sp), podeEscolher = G.cat === 'mundial';
   const tot = Object.values(al).reduce((a, b) => a + b, 0);
   const regraJogos = G.cat === 'mundial' ? `Regra de 2026: a Pirelli entrega ${tot} jogos secos por piloto${sp ? ' no fim de semana com sprint' : ''} (${al.H} duros, ${al.D} médios e ${al.M} macios), e quem chega ao Q3 ganha um macio extra só para o Q3. A divisão é fixa; a decisão da equipe é quais jogos gastar e quando. ${dev} jogo${dev > 1 ? 's são devolvidos' : ' é devolvido'} nos treinos livres: escolha qual${dev > 1 ? 'is' : ''}.`
-    : G.cat === 'acesso' ? 'Regra da F2: 5 jogos secos por piloto, 3 do composto mais duro (prime) e 2 do mais macio (option). Um prime volta para a Pirelli depois do treino livre. Na corrida principal é obrigatório usar os dois.'
-    : 'Regra da F3: 4 jogos secos do único composto da etapa para a classificação, a sprint e a corrida principal.';
+    : G.cat === 'acesso' ? `Regra da F2: a Pirelli tem quatro compostos para a F2 (duro, médio, macio e supermacio) e leva dois por etapa; aqui, ${PNEUS[compostos(G.cat, circ)[0]].nome.toLowerCase()} (prime) e ${PNEUS[compostos(G.cat, circ)[1]].nome.toLowerCase()} (option). São 5 jogos secos por piloto, 3 prime e 2 option; um prime volta para a Pirelli depois do treino livre. Na corrida principal é obrigatório usar os dois.`
+    : `Regra da F3: a gama tem duro, médio e macio, mas cada etapa usa um só; aqui, o ${PNEUS[circ.compF3].nome.toLowerCase()}. São 4 jogos secos para a classificação, a sprint e a corrida principal.`;
   tela(`${guiaHTML('acerto')}<section class="painel largo fds"><span class="k">Treino livre · ${esc(circ.gp)}</span>
     <div class="fds-topo">${miniPista(circ, 200, 120, e.cor)}<div><h2>Acerto do carro</h2><p>${esc(circ.pista)} · ${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]} · ${temSprint(G.cat, circ.id) ? `sprint de ${voltasSprint(G.cat, circ)} voltas e ${G.cat === 'mundial' ? 'GP' : 'corrida principal'} de ${voltasDe(G.cat, circ)}` : `${voltasDe(G.cat, circ)} voltas`} · previsão: ${prevChuva(circ)} de chuva</p></div></div>
     <div class="radio-fala"><b>${esc(p.sob)} no rádio:</b> ${esc(fala)}${asaFala ? `<span class="nota">${esc(asaFala)}</span>` : ''}<small>A leitura do piloto é mais confiável quanto maior a afinidade (${afin(p.id)}) e a sua estrela em Acerto.</small></div>
@@ -306,6 +306,7 @@ function fimDeSemana(circ) {
         <div class="pn-lista">${Object.entries(al).reverse().map(([pn, n]) => `<div class="pn-lin"><span class="pn ${pn}">${pnL(pn)}</span><b>${PNEUS[pn].nome}${G.cat === 'acesso' ? (pn === compostos(G.cat, circ)[0] ? ' (prime)' : ' (option)') : ''}</b><span>${n} jogo${n > 1 ? 's' : ''}</span>${podeEscolher ? `<label>devolver nos treinos <select name="dev_${pn}" data-dev>${Array.from({ length: Math.min(n, dev) + 1 }, (_, k) => `<option value="${k}" ${(rec[pn] || 0) === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>` : (rec[pn] ? `<span class="nota">${rec[pn]} devolvido no treino (regra)</span>` : '')}<small>~${Math.round(vidaPneu(G.cat, circ, pn))} voltas</small></div>`).join('')}</div>
         ${podeEscolher ? `<p class="nota" id="devMsg"></p><button type="button" class="bt mini cl" id="btRecPn">Usar o recomendado</button>` : ''}
         <p class="nota"><b>Recomendado:</b> ${esc(textoRecomendado(G.cat, circ, sp))}${G.cat === 'base' ? ' Na F3 não há parada obrigatória: o jogo é poupar pneu.' : CATS[G.cat].obrig ? ' Regra: na corrida principal, usar os dois' + (G.cat === 'mundial' ? ' (ou mais) compostos' : ' compostos') + ' no seco.' : ''} O pneu de largada você escolhe no grid, antes de cada corrida.</p>
+        <p class="nota"><b>Se chover:</b> ${G.cat === 'mundial' ? 'na F1 há o <span class="pn I">I</span> intermediário (chuva leve e média) e o <span class="pn W">W</span> de chuva (muita água)' : 'na ' + CATS[G.cat].curto + ' há um só pneu de chuva, o <span class="pn W">W</span>; não existe intermediário'}. Os jogos de chuva não entram nesta conta.</p>
       </fieldset>
       <button class="bt am grande" type="submit">Ir para a classificação</button>
     </form></section>`);
@@ -489,7 +490,7 @@ function relatorioCorrida(S, c, pos) {
   r.paradas.forEach(p => {
     itens.push(`<b>Volta ${p.volta}:</b> box, ${nm(p.de)} → ${nm(p.para)}, com o pneu a ${p.usoSaida}%${p.sc ? `; no safety car, a parada custou ~${f1(CATS[S.cat].pit * 0.45)}s a menos` : ''}${p.posAntes && p.posDepois ? `; ${p.posDepois > p.posAntes ? `caiu de ${p.posAntes}º para ${p.posDepois}º` : `voltou em ${p.posDepois}º`}` : ''}.`);
     if (p.sc) fatores.push({ p: 6, t: 'a parada barata no safety car' });
-    if (p.usoSaida < 45 && !p.sc && p.para !== 'I' && p.de !== 'I') itens.push(`<span class="nota">Essa parada veio cedo: o pneu ainda tinha ${100 - p.usoSaida}% de vida.</span>`);
+    if (p.usoSaida < 45 && !p.sc && !molhado(p.para) && !molhado(p.de)) itens.push(`<span class="nota">Essa parada veio cedo: o pneu ainda tinha ${100 - p.usoSaida}% de vida.</span>`);
   });
   if (!r.paradas.length && CATS[S.cat].obrig && !S.sprint && !c.dnf) itens.push('<b>Paradas:</b> nenhuma.');
   if (r.voltasCliff) { itens.push(`<b>Pneu acabado:</b> ${pl(r.voltasCliff, 'volta', 'voltas')} além do limite custaram ~${f1(r.perdaCliff)}s. Parar ${pl(r.voltasCliff, 'volta', 'voltas')} antes teria evitado essa perda.`); fatores.push({ p: r.perdaCliff, t: 'ficar tempo demais com o pneu acabado' }); }
