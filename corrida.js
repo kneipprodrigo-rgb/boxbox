@@ -255,7 +255,7 @@ function checaRadio(S) {
   if (precisa && resta <= 4 && resta > 1 && !c.boxPara && !f.obrig) {
     f.obrig = 1;
     const pn = ['H', 'D', 'M'].find(p => !c.usados.has(p));
-    return { tipo: 'pneu', titulo: 'Regra do composto', quem: 'Muro', fala: 'Você ainda não usou o segundo composto. Sem parar, são 25 segundos de punição.',
+    return { tipo: 'pneu', titulo: 'Regra do composto', quem: 'Muro', fala: 'Ainda não usamos o segundo composto. Sem parar, são 25 segundos de punição.',
       ops: [{ t: `Box: ${PNEUS[pn].nome.toLowerCase()}s`, sub: '', f: () => { c.boxPara = pn; } }, { t: 'Arrisca sem parar', sub: '+25s no fim', f: () => { } }], rec: 0 };
   }
   // ordens de equipe

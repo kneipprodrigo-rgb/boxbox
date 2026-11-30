@@ -40,18 +40,19 @@ function corridaAoVivo(S, aoFim) {
 
   const c = c0;
   document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { c.modo = b.dataset.modo; c.modoAte = 0; S.recalc = 0; painelMeu(); });
-  $('#cBox').onclick = () => { if (c.boxPara) { c.boxPara = null; msg(S, 'Box cancelado.', '', true); painelMeu(); } else $('#cBoxOp').classList.toggle('oculto'); };
-  document.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => { c.boxPara = b.dataset.pn; $('#cBoxOp').classList.add('oculto'); msg(S, `Box, box! ${PNEUS[c.boxPara].nome} na próxima volta.`, '', true); painelMeu(); });
+  $('#cBox').onclick = () => { if (c.boxPara) { c.boxPara = null; msg(S, 'Você: Cancela o box, fica na pista.', 'eu', true); painelMeu(); } else $('#cBoxOp').classList.toggle('oculto'); };
+  document.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => { c.boxPara = b.dataset.pn; $('#cBoxOp').classList.add('oculto'); msg(S, `Você: Box, box! ${PNEUS[c.boxPara].nome} na próxima volta.`, 'eu', true); painelMeu(); });
   if (!window.__bbFechaBox) { window.__bbFechaBox = 1; document.addEventListener('click', ev => { const op = $('#cBoxOp'); if (op && !op.classList.contains('oculto') && !ev.target.closest('.c-boxw')) op.classList.add('oculto'); }); }
   if ($('#cFull')) {
     $('#cFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => { $('#cFull').remove(); }); };
     document.onfullscreenchange = () => { const b = $('#cFull'); if (b) b.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; };
   }
   /* ---------- rádio por voz ---------- */
-  let rPos = null, rPneu = c.pneu, rIdade = 0, rUlt = 0, rFim = false, rLider = false, rVolta = 0;
+  let rPneu = c.pneu, rIdade = 0, rUlt = 0, rFim = false, rLider = false, rMsg = S.msgs.length;
   const pts = PONTOS_CAT[S.cat][S.sprint ? 'sprint' : 'principal'].length;
   function ligaRadio(raiz) { ligaBarraRadio(raiz, { texto: radioTexto, aviso: t => { msg(S, t, 'ruim'); dom(); }, pausa: on => { pausaRadio = on; tPrev = performance.now(); } }); }
-  function fala(txt, quem = 'piloto', prio = false) { falaRadio(txt, quem, c.p, prio); }
+  // tudo o que o piloto e o muro dizem aparece no rádio com o nome de quem falou
+  function fala(txt, quem = 'piloto', prio = false) { msg(S, quem === 'piloto' ? `${c.p.sob}: “${txt}”` : `Muro: ${txt}`, quem === 'piloto' ? 'pil' : 'info', quem === 'piloto'); falaRadio(txt, quem, c.p, prio); }
   function radioTexto(txt) {
     msg(S, `Você: “${txt}”`, 'eu', true);
     if (pausa && escolheAtual) {
@@ -66,8 +67,8 @@ function corridaAoVivo(S, aoFim) {
     if (it.tipo === 'box') {
       let pn = it.pn || pneuSugerido(), nota = '';
       if (S.cat === 'base' && pn !== 'I' && pn !== S.circ.compF3) { nota = ` Na F3 só temos o ${PNEUS[S.circ.compF3].nome.toLowerCase()} nesta etapa.`; pn = S.circ.compF3; }
-      c.boxPara = pn; msg(S, `Box, box! ${PNEUS[pn].nome} na próxima volta.${nota}`, '', true);
-      fala(respostaR('box', c.p)); if (nota) fala(nota, 'muro');
+      c.boxPara = pn; msg(S, `Box chamado: ${PNEUS[pn].nome.toLowerCase()} na próxima volta.`, '', true);
+      if (nota) fala(nota.trim(), 'muro'); fala(respostaR('box', c.p));
     } else if (it.tipo === 'cancela') {
       if (c.boxPara) { c.boxPara = null; msg(S, 'Box cancelado.', '', true); fala(respostaR('cancela', c.p)); } else fala('Não tinha box chamado. Sigo na pista.');
     } else if (it.tipo === 'modo') {
@@ -75,12 +76,12 @@ function corridaAoVivo(S, aoFim) {
     } else if (it.tipo === 'info') {
       const dz = desgaste(S, c), dg = (a, b) => (a.dist - b.dist) * S.T;
       let t = '', quem = 'muro';
-      if (it.sobre === 'pneu') { t = sentimentoPneu(dz); quem = 'piloto'; msg(S, `Pneu ${PNEUS[c.pneu].nome.toLowerCase()} com ${c.idade} voltas · desgaste ${dz}%.`, ''); }
-      else if (it.sobre === 'gap') t = `${fr ? `À frente, ${fr.p.sob}, a ${segTxt(dg(fr, c))}.` : 'Você está liderando.'}${tr && !tr.dnf ? ` Atrás, ${tr.p.sob}, a ${segTxt(dg(c, tr))}.` : ''}`;
+      if (it.sobre === 'pneu') { t = sentimentoPneu(dz); quem = 'piloto'; msg(S, `Telemetria: pneu ${PNEUS[c.pneu].nome.toLowerCase()} com ${c.idade} voltas, desgaste ${dz}%.`, ''); }
+      else if (it.sobre === 'gap') t = `${fr ? `À frente, ${fr.p.sob}, a ${segTxt(dg(fr, c))}.` : 'Estamos liderando.'}${tr && !tr.dnf ? ` Atrás, ${tr.p.sob}, a ${segTxt(dg(c, tr))}.` : ''}`;
       else if (it.sobre === 'pos') t = `Estamos em P${pos}. Faltam ${resta} voltas.`;
       else if (it.sobre === 'voltas') t = resta <= 1 ? 'Última volta!' : `Faltam ${resta} voltas.`;
       else t = S.w > 0.05 ? `Está chovendo agora${c.pneu === 'I' ? '' : ' e estamos de pneu liso'}.` : G.eng.st.estrategia >= 2 && S.chuvaRadar && S.chuvaRadar > S.voltaLider && S.chuvaRadar - S.voltaLider <= 5 ? `O radar mostra chuva em cerca de ${S.chuvaRadar - S.voltaLider} voltas.` : G.eng.st.estrategia >= 2 ? 'O radar não mostra chuva nas próximas voltas.' : 'Sem chuva por enquanto. Com mais estrela em Estratégia o radar avisa antes.';
-      msg(S, t, quem === 'piloto' ? '' : 'info', quem === 'piloto'); fala(t, quem);
+      fala(t, quem);
     } else if (it.tipo === 'elogio') {
       fala(respostaR('elogio', c.p));
       if ((S.rElogio || 0) < 2 && c.volta - (S.rElogioV ?? -99) >= 5) { S.rElogio = (S.rElogio || 0) + 1; S.rElogioV = c.volta; mexeAfin(c.id, mec(c.p) === 'sensivel' ? 3 : 2, 'apoio no rádio'); }
@@ -97,14 +98,15 @@ function corridaAoVivo(S, aoFim) {
   function radioEventos() {
     if (!RADIO.on || pausa || c.dnf || c.fim) return;
     const ord = ordemAtual(S), pos = ord.indexOf(c) + 1, agora = performance.now(), livre = agora - rUlt > 9000;
-    if (rPos === null) { rPos = pos; rVolta = c.volta; return; }
+    // reage só ao que de fato aconteceu na pista (ultrapassagens registradas pela simulação)
+    const novas = S.msgs.slice(rMsg); rMsg = S.msgs.length;
+    const passou = novas.some(m => m.txt.startsWith(`${c.p.sob} passa `)), perdeu = novas.some(m => m.txt.endsWith(` passa ${c.p.sob}.`));
     if ((c.pneu !== rPneu || c.idade < rIdade) && livre) { fala(pick(['Pneus novos, o carro voltou a ter aderência.', 'Boa parada, pessoal!'])); rUlt = agora; }
-    else if (c.volta !== rVolta && livre && S.voltaLider > 1) {
+    else if (livre && S.voltaLider > 1) {
       if (pos === 1 && !rLider) { rLider = true; fala('Estamos liderando! Vamos manter.'); rUlt = agora; }
-      else if (pos < rPos && R() < 0.6) { fala(pick(['Passei! Mais um.', 'Ganhamos uma posição!', 'Essa foi boa!'])); rUlt = agora; }
-      else if (pos > rPos + (c.noBox ? 9 : 0) && R() < 0.5) { fala(pick(['Perdi a posição.', 'Não deu para segurar.'])); rUlt = agora; }
+      else if (passou && R() < 0.6) { fala(pick(['Passei! Mais um.', 'Ganhamos uma posição!', 'Essa foi boa!'])); rUlt = agora; }
+      else if (perdeu && !passou && R() < 0.5) { fala(pick(['Perdi a posição.', 'Não deu para segurar.'])); rUlt = agora; }
     }
-    if (c.volta !== rVolta) { rPos = pos; rVolta = c.volta; }
     rPneu = c.pneu; rIdade = c.idade;
   }
   function radioFim() {

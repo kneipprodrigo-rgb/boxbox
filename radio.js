@@ -216,7 +216,7 @@ function escolheOpcao(txt, ops) {
 
 /* ---------- respostas do piloto (genéricas; não citam outros pilotos) ---------- */
 const RESP_R = {
-  box: { padrao: ['Copiado, box nesta volta.', 'Entendido, entrando.'], explosivo: ['Até que enfim! Entrando.', 'Box, box, copiado!'], frio: ['Box nesta volta. Copiado.'], sensivel: ['Ok, confio em vocês. Entrando.'], cauteloso: ['Entendido, entrando com cuidado.'] },
+  box: { padrao: ['Copiado, box nesta volta.', 'Entendido, entrando.'], explosivo: ['Box, box, copiado!', 'Entrando! Parada rápida, pessoal!'], frio: ['Box nesta volta. Copiado.'], sensivel: ['Ok, confio em vocês. Entrando.'], cauteloso: ['Entendido, entrando com cuidado.'] },
   cancela: { padrao: ['Ok, sigo na pista.', 'Copiado, nada de box.'], explosivo: ['Decidam logo! Ok, sigo.'] },
   ataque: { padrao: ['Vamos para cima!', 'Copiado, modo ataque.'], explosivo: ['Agora sim! Deixa comigo.'], cauteloso: ['Ok, vou atacar, mas sem loucura.'], frio: ['Modo ataque. Entendido.'] },
   poupar: { padrao: ['Entendido, vou cuidar do pneu.', 'Ok, tirando o pé nas saídas.'], explosivo: ['Poupar de novo? Tá bom...'], frio: ['Gestão de pneu. Copiado.'] },
