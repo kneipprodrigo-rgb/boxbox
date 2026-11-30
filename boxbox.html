@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOX BOX: engenheiro de corrida</title>
+<meta name="description" content="Simulador de engenheiro de corrida: acerto, estratégia, rádio, afinidade com os pilotos e contratos. Da categoria de base ao Mundial.">
+<meta name="theme-color" content="#0b0f14">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--fundo:#0b0f14;--painel:#121923;--painel2:#172131;--linha:#223042;--texto:#e8eef5;--sub:#8fa3b8;--amb:#ffb000;--verde:#2ecc71;--verm:#ff5a4f;--azul:#3aa0ff;
+  --cond:'Barlow Condensed','Arial Narrow','Roboto Condensed',sans-serif;--corpo:Barlow,system-ui,-apple-system,'Segoe UI',sans-serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.45 var(--corpo)}
+body{min-height:100vh;background:radial-gradient(1200px 500px at 70% -10%,#16253a 0,transparent 60%),var(--fundo)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+.oculto{display:none!important}
+.k{display:block;font:600 13px/1.2 var(--cond);letter-spacing:.12em;text-transform:uppercase;color:var(--sub)}
+h1,h2,h3{font-family:var(--cond);margin:.2em 0 .35em;line-height:1.05;letter-spacing:.01em}
+h2{font-size:clamp(26px,4.4vw,38px)}h3{font-size:21px}
+p{margin:.4em 0 .8em}
+.nota{font-size:14px;color:var(--sub)}
+header.barra-topo{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;background:rgba(11,15,20,.92);border-bottom:1px solid var(--linha);backdrop-filter:blur(6px)}
+.logo{font:800 24px/1 var(--cond);letter-spacing:.04em}.logo span{color:var(--amb)}
+#topoInfo{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linha);border-radius:999px;padding:3px 10px;font:600 13px/1.3 var(--cond);letter-spacing:.06em;color:var(--texto);background:var(--painel)}
+.chip[style*="--c"]{border-color:var(--c);box-shadow:inset 3px 0 0 var(--c)}
+.chip.chuva{border-color:#4aa3ff;color:#9fd0ff}.chip.sc{background:#ffd21f;color:#111;border-color:#ffd21f}
+.bt{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;padding:10px 18px;border-radius:10px;border:2px solid var(--linha);background:var(--painel2);font:700 17px/1.1 var(--cond);letter-spacing:.04em;cursor:pointer;text-align:center}
+.bt small{font:500 13px/1.2 var(--corpo);letter-spacing:0;color:var(--sub)}
+.bt.am{background:var(--amb);border-color:var(--amb);color:#14110a}.bt.am small{color:#3b2f10}
+.bt.cl{background:transparent;border-color:#3a4a60}
+.bt.vz{background:transparent;border-color:var(--texto)}
+.bt.mini{min-height:36px;padding:6px 12px;font-size:15px;flex-direction:row}
+.bt.grande{width:100%;padding:14px 18px;font-size:20px}
+.bt:hover:not(:disabled){filter:brightness(1.1)}.bt:disabled{opacity:.45;cursor:not-allowed}
+.bt.on{background:var(--texto);color:var(--fundo);border-color:var(--texto)}
+.link{background:none;border:0;color:var(--sub);text-decoration:underline;cursor:pointer;padding:8px}
+.acoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.acoes.col{flex-direction:column}
+.painel{background:var(--painel);border:1px solid var(--linha);border-radius:16px;padding:22px;max-width:640px;margin:0 auto}
+.painel.largo{max-width:1100px}
+.aviso{background:#1d2a18;border:1px solid #2f5d2a;border-radius:10px;padding:10px 14px;margin:0 0 14px}
+/* estrelas */
+.estrelas{display:inline-flex;gap:2px;vertical-align:middle}
+.e{width:14px;height:14px;display:inline-block;background:#33414f;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.e.ch{background:var(--amb)}.e.me{background:linear-gradient(90deg,var(--amb) 50%,#33414f 50%)}
+.barra{height:8px;background:#26313f;border-radius:99px;overflow:hidden;flex:1}.barra i{display:block;height:100%;border-radius:99px}
+/* início */
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:center;min-height:70vh}
+.hero h1{font-size:clamp(64px,12vw,128px);margin:.05em 0;letter-spacing:.02em}.hero h1 span{color:var(--amb)}
+.lead{font-size:20px;max-width:34em}
+.feitos{padding-left:18px;color:var(--sub)}.feitos b{color:var(--texto)}
+.hero-form{background:var(--painel);border:1px solid var(--linha);border-radius:16px;padding:20px;display:grid;gap:10px}
+.hero-form label{font-weight:600}.hero-form input{background:var(--fundo);border:2px solid var(--linha);border-radius:10px;padding:12px;min-height:48px}
+.hero-form hr{border:0;border-top:1px solid var(--linha);width:100%}
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* ofertas */
+.ofertas{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:14px}
+.oferta{background:var(--painel2);border:1px solid var(--linha);border-top:5px solid var(--c);border-radius:14px;padding:14px}
+.oferta header{display:flex;justify-content:space-between;align-items:center;gap:8px;font:700 22px/1.1 var(--cond)}
+.oferta dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:10px 0}.oferta dt{color:var(--sub);font-size:14px}.oferta dd{margin:0}.oferta dd small{display:block;color:var(--sub);font-size:13px}
+.orig{font:600 14px var(--corpo);color:var(--sub)}.orig.piloto{color:#7df0a8}.orig.renovacao{color:#9fd0ff}
+.oferta.sem{opacity:.75;border-style:dashed}
+/* central */
+.central{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:14px}
+.cartao{background:var(--painel);border:1px solid var(--linha);border-radius:16px;padding:16px}
+.cartao.piloto{border-top:4px solid var(--c)}
+.prox-in{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.prox-in h2{margin-top:0}
+.minipista{width:240px;max-width:100%;height:auto;background:#0e151d;border-radius:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.pil{display:flex;gap:12px;align-items:center}.pil .num{font:800 44px/1 var(--cond);color:var(--c)}.pil h3{margin:0}.pil small{display:block;color:var(--sub)}
+.lin{display:grid;grid-template-columns:auto minmax(60px,1fr) 2.2em;align-items:center;gap:8px;margin:8px 0;font-size:14px}.lin.peq{font-size:13px;color:var(--sub)}.lin b{text-align:right}
+.skills{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0 10px}.skills dt{color:var(--sub)}.skills dd{margin:0}
+.abas{margin-top:16px;background:var(--painel);border:1px solid var(--linha);border-radius:16px;padding:12px 16px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--linha);margin-bottom:10px}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;font:700 17px var(--cond);letter-spacing:.04em;color:var(--sub);cursor:pointer;min-height:44px}
+.tabs button[aria-selected=true]{color:var(--texto);border-color:var(--amb)}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+ol.tab,ol.res,ol.grid-q,ol.cal,ol.rel,ol.hist{list-style:none;margin:0;padding:0}
+.tab li,.res li,.grid-q li,.cal li,.rel li,.hist li{display:grid;grid-template-columns:2.2em 6px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px;border-bottom:1px solid #1a2433;font-size:15px}
+.tab li i,.res li i,.grid-q li i,.rel li i,.hist li i{width:6px;height:22px;border-radius:2px}
+.tab li b,.res li b,.grid-q li b,.cal li b,.hist li b{font:700 17px var(--cond);color:var(--sub);text-align:right}
+li.meu{background:rgba(255,176,0,.12);box-shadow:inset 3px 0 0 var(--amb)}li.comp{background:rgba(255,255,255,.04)}
+li small{display:block;font-size:12.5px;color:var(--sub)}
+li em{font-style:normal;font-family:var(--mono);font-size:14px;text-align:right}
+li.dnf{opacity:.6}
+.cal li{grid-template-columns:2.2em minmax(0,1fr) auto 4.5em}.cal li.agora{background:rgba(58,160,255,.12)}.cal strong{font-family:var(--cond);color:var(--amb);text-align:right}
+.rel li{grid-template-columns:6px minmax(0,1.3fr) minmax(70px,1fr) 9.5em}
+.hist li{grid-template-columns:3.2em 6px minmax(0,1fr) auto}
+.resumo{display:grid;grid-template-columns:auto 1fr;gap:6px 16px}.resumo dt{color:var(--sub)}.resumo dd{margin:0}
+.grid-eq{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.ge{border-left:4px solid var(--c);padding:8px 10px;background:var(--painel2);border-radius:8px;display:grid;gap:3px}.ge span{font-size:14px;color:var(--sub)}
+.rodape{text-align:center}
+/* fim de semana */
+.fds-topo{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.fds-topo .minipista{width:200px}
+.radio-fala{background:#0e151d;border-left:4px solid var(--amb);border-radius:8px;padding:12px 14px;margin:12px 0}.radio-fala small,.radio-fala .nota{display:block;margin-top:6px}
+.acerto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.acerto fieldset{border:1px solid var(--linha);border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+.acerto legend{font:700 17px var(--cond);letter-spacing:.04em;padding:0 6px}
+.acerto label{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
+.acerto input{width:20px;height:20px;accent-color:var(--amb)}
+.acerto small{color:var(--sub);font-size:12.5px}
+.acerto .bt{grid-column:1/-1}
+.pn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:3px solid;font:800 11px/1 var(--cond);background:#111}
+.pn.M{border-color:#ff3b3b;color:#ff6b6b}.pn.D{border-color:#ffd21f;color:#ffd21f}.pn.H{border-color:#f2f2f2;color:#f2f2f2}.pn.I{border-color:#2ecc71;color:#2ecc71}
+/* resultado e paddock */
+.ganhos{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:4px;font-size:14.5px}.ganhos li{padding:6px 10px;border-radius:8px;background:#162234}.ganhos li.bom{border-left:3px solid var(--verde)}.ganhos li.ruim{border-left:3px solid var(--verm)}
+.carta .quem{display:flex;gap:12px;align-items:center;margin:8px 0}.carta .av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--amb);color:#111;font:800 24px var(--cond)}
+.carta .quem small{display:block;color:var(--sub)}
+.carta .fala{font-size:19px;font-weight:600}
+.evol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.evol div{background:var(--painel2);border-radius:12px;padding:10px;display:grid;gap:6px}.evol small{color:var(--sub);font-size:13px}
+.news{padding-left:18px;color:var(--sub)}
+/* corrida */
+.corrida{display:grid;gap:12px;position:relative}
+.c-topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--painel);border:1px solid var(--linha);border-radius:14px;padding:10px 14px}
+.c-topo b{font:800 26px/1 var(--cond)}
+.c-chips,.c-vel{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.c-vel .bt[aria-pressed=true]{background:var(--texto);color:var(--fundo);border-color:var(--texto)}
+.c-meio{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(250px,1fr);gap:12px}
+.c-pista{position:relative;background:#0e151d;border:1px solid var(--linha);border-radius:14px;overflow:hidden}
+.c-pista canvas{display:block;width:100%;height:auto;aspect-ratio:640/400}
+.c-band{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(10,14,20,.9);border:2px solid var(--texto);border-radius:8px;padding:4px 14px;font:800 20px var(--cond);letter-spacing:.1em}.c-band.sc{background:#ffd21f;color:#111;border-color:#ffd21f}
+.c-torre{background:var(--painel);border:1px solid var(--linha);border-radius:14px;padding:8px;max-height:520px;overflow:auto}
+.t-cab{display:grid;grid-template-columns:2em 4px 3.4em 1fr 22px 2em;gap:6px;font:600 12px var(--cond);color:var(--sub);letter-spacing:.08em;padding:0 4px 6px;text-transform:uppercase}.t-cab span:nth-child(1){text-align:right}.t-cab span:nth-child(2){grid-column:3}.t-cab span:nth-child(3){grid-column:4;text-align:right}.t-cab span:nth-child(4){grid-column:5/7}
+#cTorre{list-style:none;margin:0;padding:0}
+#cTorre li{display:grid;grid-template-columns:2em 4px 3.4em 1fr 22px 2em;gap:6px;align-items:center;padding:3px 4px;border-radius:6px;font:600 15px/1.25 var(--cond)}
+#cTorre li i{width:4px;height:18px;border-radius:2px}#cTorre li b{text-align:right;color:var(--sub)}
+#cTorre .gap{font:13px var(--mono);text-align:right;color:var(--sub)}#cTorre em{font:12px var(--mono);color:var(--sub);text-align:right;font-style:normal}#cTorre u{text-decoration:none;font:700 11px var(--cond);color:var(--amb);text-align:right}
+#cTorre li.meu{background:rgba(255,176,0,.18)}#cTorre li.meu .cod{color:var(--amb)}#cTorre li.comp{background:rgba(255,255,255,.05)}#cTorre li.dnf{opacity:.45}
+#cTorre .pn{width:18px;height:18px;border-width:2px;font-size:9px}
+.c-baixo{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(250px,1fr);gap:12px}
+.c-meu{background:var(--painel);border:1px solid var(--amb);border-radius:14px;padding:12px;display:grid;gap:10px}
+.m-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.m-pos{font:800 40px/1 var(--cond);color:var(--amb);min-width:2.4em}
+.m-top small{display:block;color:var(--sub)}.m-gap{margin-left:auto;display:grid;font:13px var(--mono);color:var(--sub);text-align:right}
+.m-rel{margin:0;font-size:13.5px;color:var(--sub)}.m-pneu{display:flex;gap:10px;align-items:center}.m-pneu>div{flex:1}.m-pneu small{color:var(--sub);font-size:13px}.m-pneu .barra{margin:5px 0 3px}.amb{color:var(--amb)}
+.m-ctrl{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}.seg{display:flex;gap:6px;flex-wrap:wrap}
+.m-box{display:flex;flex-wrap:wrap;gap:6px}.m-box .bt{gap:6px}
+.c-radio{background:var(--painel);border:1px solid var(--linha);border-radius:14px;padding:10px 12px}
+.c-radio h3{font-size:17px;margin:0 0 6px}
+#cFeed{list-style:none;margin:0;padding:0;max-height:190px;overflow:auto;font-size:14px}
+#cFeed li{display:grid;grid-template-columns:2.6em 1fr;gap:6px;padding:4px 0;border-bottom:1px solid #1a2433}#cFeed li b{font:600 13px var(--mono);color:var(--sub)}
+#cFeed li.meu span{color:var(--texto);font-weight:600}#cFeed li span{color:var(--sub)}#cFeed li.bom span{color:#7df0a8}#cFeed li.ruim span{color:#ff8a80}#cFeed li.sc span{color:#ffd21f}#cFeed li.chuva span{color:#9fd0ff}
+.c-dec{position:fixed;inset:0;z-index:20;background:rgba(5,8,12,.72);display:grid;place-items:center;padding:16px}
+.dec-card{width:min(560px,100%);background:var(--painel);border:2px solid var(--amb);border-radius:16px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.dec-card .fala{font-size:18px}.dec-ops{display:grid;gap:8px}.dec-ops .bt{width:100%;align-items:flex-start;text-align:left}.dec-ops em{font:700 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:#7df0a8;font-style:normal}.dec-ops .bt.am em{color:#145a32}
+@media (max-width:900px){.central{grid-template-columns:1fr 1fr}.prox{grid-column:1/-1}.c-meio,.c-baixo{display:contents}.c-topo{order:0}.c-pista{order:1}.c-meu{order:2}.c-torre{order:3;max-height:320px}.c-radio{order:4}}
+@media (max-width:640px){.hero{grid-template-columns:1fr;min-height:0}.central,.duas,.acerto,.evol{grid-template-columns:1fr}.painel{padding:16px}.rel li{grid-template-columns:6px minmax(0,1fr) 7.5em}.rel li .barra{display:none}
+  main{padding:12px 10px 50px}.c-topo b{font-size:22px}.m-pos{font-size:34px}.dupla{grid-template-columns:1fr}
+  #topoInfo .chip{font-size:11.5px;padding:2px 8px}.logo{font-size:21px}.c-topo{padding:8px 10px}.c-vel .bt{min-height:34px;padding:4px 10px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="barra-topo"><div class="logo">BOX<span>BOX</span></div><div id="topoInfo"></div></header>
+<main id="tela"></main>
+<script>
+{
+/* ===================== DADOS: categorias, circuitos, equipes, nomes ===================== */
+// Categorias fictícias com a estrutura das reais (nível F3, F2 e F1).
+const CATS = {
+  base: { id: 'base', nome: 'Fórmula Base', curto: 'BASE', nivel: 3, ref: 'o nível da F3', corridas: 10, voltas: 12, T0: 100, pit: 24, obrig: false, nEq: 10, porEq: 3, perf: [60, 70], idade: [16, 20], ritmo: [52, 76], salario: [55, 130], cor: '#2bb673' },
+  acesso: { id: 'acesso', nome: 'Fórmula Acesso', curto: 'ACESSO', nivel: 2, ref: 'o nível da F2', corridas: 16, voltas: 16, T0: 92, pit: 23, obrig: true, nEq: 11, porEq: 2, perf: [63, 74], idade: [18, 24], ritmo: [60, 83], salario: [110, 260], cor: '#3aa0ff' },
+  mundial: { id: 'mundial', nome: 'Mundial de Fórmula', curto: 'MUNDIAL', nivel: 1, ref: 'o nível da F1', corridas: 24, voltas: 22, T0: 84, pit: 21, obrig: true, nEq: 11, porEq: 2, perf: [62, 94], idade: [20, 38], ritmo: [72, 97], salario: [240, 950], cor: '#ffb000' },
+};
+const ORDEM_CATS = ['base', 'acesso', 'mundial'];
+const PONTOS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+
+// Circuitos reais, citados pela cidade. tipo: rapido | misto | tecnico | rua ; asa ideal: baixa | media | alta
+// ultra = facilidade de ultrapassar (0-1), desg = desgaste de pneus, chuva = chance de chuva, sc = chance de safety car
+const CIRCUITOS = [
+  { id: 'aus', gp: 'GP da Austrália', cidade: 'Melbourne', pais: 'AUS', tipo: 'misto', asa: 'media', ultra: .5, desg: 1, chuva: .2, sc: .45, esc: 1.0 },
+  { id: 'chn', gp: 'GP da China', cidade: 'Xangai', pais: 'CHN', tipo: 'misto', asa: 'media', ultra: .65, desg: 1.1, chuva: .2, sc: .3, esc: 1.12 },
+  { id: 'jpn', gp: 'GP do Japão', cidade: 'Suzuka', pais: 'JPN', tipo: 'rapido', asa: 'media', ultra: .35, desg: 1.15, chuva: .3, sc: .3, esc: 1.08 },
+  { id: 'bhr', gp: 'GP do Bahrein', cidade: 'Sakhir', pais: 'BHR', tipo: 'misto', asa: 'media', ultra: .75, desg: 1.3, chuva: .02, sc: .3, esc: 1.1 },
+  { id: 'sau', gp: 'GP da Arábia Saudita', cidade: 'Jidá', pais: 'SAU', tipo: 'rua', asa: 'baixa', ultra: .55, desg: .85, chuva: .02, sc: .5, esc: 1.06 },
+  { id: 'mia', gp: 'GP de Miami', cidade: 'Miami', pais: 'EUA', tipo: 'rua', asa: 'media', ultra: .5, desg: 1, chuva: .2, sc: .4, esc: 1.05 },
+  { id: 'can', gp: 'GP do Canadá', cidade: 'Montreal', pais: 'CAN', tipo: 'rapido', asa: 'baixa', ultra: .65, desg: .95, chuva: .3, sc: .5, esc: .9 },
+  { id: 'mon', gp: 'GP de Mônaco', cidade: 'Monte Carlo', pais: 'MON', tipo: 'rua', asa: 'alta', ultra: .05, desg: .7, chuva: .2, sc: .55, esc: .88 },
+  { id: 'esp', gp: 'GP da Espanha', cidade: 'Barcelona', pais: 'ESP', tipo: 'tecnico', asa: 'alta', ultra: .4, desg: 1.25, chuva: .1, sc: .2, esc: .95 },
+  { id: 'aut', gp: 'GP da Áustria', cidade: 'Spielberg', pais: 'AUT', tipo: 'rapido', asa: 'baixa', ultra: .7, desg: 1, chuva: .3, sc: .3, esc: .78 },
+  { id: 'gbr', gp: 'GP da Grã-Bretanha', cidade: 'Silverstone', pais: 'GBR', tipo: 'rapido', asa: 'media', ultra: .55, desg: 1.2, chuva: .45, sc: .35, esc: 1.05 },
+  { id: 'bel', gp: 'GP da Bélgica', cidade: 'Spa', pais: 'BEL', tipo: 'rapido', asa: 'baixa', ultra: .75, desg: 1.05, chuva: .5, sc: .4, esc: 1.25 },
+  { id: 'hun', gp: 'GP da Hungria', cidade: 'Budapeste', pais: 'HUN', tipo: 'tecnico', asa: 'alta', ultra: .2, desg: 1.1, chuva: .2, sc: .3, esc: .93 },
+  { id: 'ned', gp: 'GP da Holanda', cidade: 'Zandvoort', pais: 'NED', tipo: 'tecnico', asa: 'alta', ultra: .2, desg: 1.05, chuva: .35, sc: .4, esc: .87 },
+  { id: 'ita', gp: 'GP da Itália', cidade: 'Monza', pais: 'ITA', tipo: 'rapido', asa: 'baixa', ultra: .7, desg: .9, chuva: .2, sc: .35, esc: .96 },
+  { id: 'mad', gp: 'GP de Madri', cidade: 'Madri', pais: 'ESP', tipo: 'rua', asa: 'media', ultra: .4, desg: 1, chuva: .1, sc: .45, esc: 1.0 },
+  { id: 'aze', gp: 'GP do Azerbaijão', cidade: 'Baku', pais: 'AZE', tipo: 'rua', asa: 'baixa', ultra: .7, desg: .85, chuva: .05, sc: .6, esc: 1.2 },
+  { id: 'sgp', gp: 'GP de Singapura', cidade: 'Singapura', pais: 'SGP', tipo: 'rua', asa: 'alta', ultra: .25, desg: 1, chuva: .3, sc: .7, esc: 1.12 },
+  { id: 'usa', gp: 'GP dos Estados Unidos', cidade: 'Austin', pais: 'EUA', tipo: 'misto', asa: 'media', ultra: .6, desg: 1.2, chuva: .15, sc: .35, esc: 1.12 },
+  { id: 'mex', gp: 'GP do México', cidade: 'Cidade do México', pais: 'MEX', tipo: 'misto', asa: 'alta', ultra: .45, desg: .95, chuva: .1, sc: .35, esc: .95 },
+  { id: 'bra', gp: 'GP do Brasil', cidade: 'São Paulo', pais: 'BRA', tipo: 'misto', asa: 'media', ultra: .7, desg: 1.05, chuva: .5, sc: .5, esc: .85 },
+  { id: 'lvg', gp: 'GP de Las Vegas', cidade: 'Las Vegas', pais: 'EUA', tipo: 'rua', asa: 'baixa', ultra: .7, desg: .8, chuva: .02, sc: .45, esc: 1.12 },
+  { id: 'qat', gp: 'GP do Catar', cidade: 'Lusail', pais: 'QAT', tipo: 'rapido', asa: 'media', ultra: .45, desg: 1.35, chuva: .02, sc: .3, esc: 1.0 },
+  { id: 'abu', gp: 'GP de Abu Dhabi', cidade: 'Yas Marina', pais: 'UAE', tipo: 'misto', asa: 'media', ultra: .5, desg: .95, chuva: .02, sc: .3, esc: 1.05 },
+];
+const CALENDARIO = {
+  mundial: CIRCUITOS.map(c => c.id),
+  acesso: ['aus', 'bhr', 'sau', 'mia', 'mon', 'esp', 'aut', 'gbr', 'bel', 'hun', 'ita', 'mad', 'aze', 'bra', 'qat', 'abu'],
+  base: ['aus', 'bhr', 'mon', 'esp', 'aut', 'gbr', 'bel', 'hun', 'ita', 'mad'],
+};
+const CIRC = Object.fromEntries(CIRCUITOS.map(c => [c.id, c]));
+const TIPO_TXT = { rapido: 'circuito rápido', misto: 'circuito misto', tecnico: 'circuito travado, de curvas lentas', rua: 'circuito de rua' };
+const ASA_TXT = { baixa: 'Asa baixa', media: 'Asa média', alta: 'Asa alta' };
+
+// Equipes fictícias. perf = desempenho do carro (0-100)
+const EQUIPES0 = {
+  mundial: [['Vortex Racing', '#ff7a00', '#14161a', 92], ['Aurora Corse', '#d7262e', '#ffd34d', 89], ['Titan Motorsport', '#a9b4bf', '#0b1f33', 87],
+    ['Stellar GP', '#1f3d99', '#ff3b6b', 84], ['Emerald Racing', '#0e8a5f', '#d8f3e6', 79], ['Boreal Racing', '#3aa0ff', '#ffffff', 75],
+    ['Solar Team', '#f5c400', '#1b1b1b', 72], ['Nebula Racing', '#7d3cff', '#f0e6ff', 70], ['Kestrel GP', '#e9e9e9', '#d11f2f', 68],
+    ['Cobalt Racing', '#00a3a3', '#0d2b2b', 66], ['Ridgeline', '#b5651d', '#fff1e0', 63]],
+  acesso: [['Lince Racing', '#e4572e', '#fff'], ['Pégaso Motorsport', '#5b8def', '#fff'], ['Orion Junior', '#2ec4b6', '#0b2b2b'], ['Tucano Racing', '#ffbf1f', '#1b1b1b'],
+    ['Fênix GP', '#c81d25', '#ffd166'], ['Zênite Racing', '#9b5de5', '#fff'], ['Delta Corse', '#00a86b', '#fff'], ['Kappa Motorsport', '#f15bb5', '#fff'],
+    ['Halley Racing', '#7a7f87', '#fff'], ['Marlin GP', '#1d3557', '#a8dadc'], ['Quasar Team', '#ff9f1c', '#2b2d42']],
+  base: [['Piranha Racing', '#ef476f', '#fff'], ['Colibri GP', '#06d6a0', '#073b4c'], ['Arara Junior', '#118ab2', '#ffd166'], ['Bisão Racing', '#8d6e63', '#fff'],
+    ['Coruja Motorsport', '#6c757d', '#ffd166'], ['Lobo Racing', '#264653', '#e9c46a'], ['Gavião GP', '#e76f51', '#fff'], ['Tubarão Racing', '#457b9d', '#fff'],
+    ['Raposa Junior', '#f4a261', '#1b1b1b'], ['Lontra Racing', '#2a9d8f', '#fff']],
+};
+
+// Nomes fictícios por país (sem sobrenomes de pilotos famosos)
+const NOMES = {
+  BRA: [['Lucas', 'Gabriel', 'Rafael', 'Thiago', 'Mateus', 'Caio', 'Bruno', 'Enzo', 'Davi', 'Igor', 'Vitor', 'Henrique'], ['Andrade', 'Moreira', 'Teixeira', 'Ribeiro', 'Cardoso', 'Pacheco', 'Fontana', 'Duarte', 'Rezende', 'Toledo', 'Lacerda', 'Brandão'], ['Beatriz', 'Júlia', 'Lara']],
+  GBR: [['Oliver', 'Harry', 'Jack', 'Freddie', 'Archie', 'Theo', 'Alfie', 'Henry'], ['Whitmore', 'Ashby', 'Calloway', 'Pemberton', 'Fairfax', 'Hollis', 'Brennan', 'Marsh'], ['Amelia', 'Isla', 'Sophie']],
+  NED: [['Daan', 'Sem', 'Luuk', 'Bram', 'Jesse', 'Thijs'], ['Bakker', 'Visser', 'Mulder', 'Vermeer', 'Smit', 'Kuipers'], ['Fenna', 'Noor']],
+  ESP: [['Pablo', 'Álvaro', 'Diego', 'Marcos', 'Iker', 'Hugo'], ['Navarro', 'Ortega', 'Morales', 'Castillo', 'Vidal', 'Serrano'], ['Lucía', 'Carmen']],
+  FRA: [['Théo', 'Louis', 'Arthur', 'Jules', 'Maxime', 'Lucien'], ['Lefèvre', 'Moreau', 'Girard', 'Rousseau', 'Fontaine', 'Chevalier'], ['Chloé', 'Inès']],
+  ITA: [['Matteo', 'Lorenzo', 'Andrea', 'Tommaso', 'Federico', 'Davide'], ['Rinaldi', 'Ferraro', 'Marchetti', 'Colombo', 'Gallo', 'Santoro'], ['Giulia', 'Sofia']],
+  GER: [['Lukas', 'Jonas', 'Felix', 'Leon', 'Paul', 'Finn'], ['Becker', 'Hoffmann', 'Krüger', 'Wagner', 'Brandt', 'Vogel'], ['Lena', 'Mia']],
+  JPN: [['Haruto', 'Ren', 'Sota', 'Yuto', 'Kaito', 'Riku'], ['Takeda', 'Morita', 'Ishikawa', 'Fujita', 'Okada', 'Hayashi'], ['Yui', 'Hina']],
+  AUS: [['Lachlan', 'Cooper', 'Mitchell', 'Riley', 'Hamish'], ['Harding', 'Doyle', 'McKay', 'Fraser', 'Gallagher'], ['Matilda']],
+  MEX: [['Santiago', 'Emiliano', 'Andrés', 'Rodrigo', 'Mateo'], ['Herrera', 'Navarrete', 'Salinas', 'Cortés', 'Ibarra'], ['Valeria']],
+  EUA: [['Logan', 'Tyler', 'Mason', 'Carter', 'Hunter'], ['Reynolds', 'Brooks', 'Sullivan', 'Hayes', 'Parker'], ['Madison', 'Avery']],
+  ARG: [['Tomás', 'Valentín', 'Joaquín', 'Agustín', 'Bautista'], ['Ferreyra', 'Benítez', 'Sosa', 'Aguirre', 'Domínguez'], ['Martina']],
+  FIN: [['Eetu', 'Aleksi', 'Onni', 'Väinö'], ['Laine', 'Nieminen', 'Salonen', 'Koskinen'], ['Aino']],
+  CHN: [['Hao', 'Ming', 'Yichen', 'Zihan'], ['Zhang', 'Liu', 'Wang', 'Chen'], ['Xinyi']],
+};
+const PAIS_PESO = { BRA: 3, GBR: 3, NED: 2, ESP: 2, FRA: 2, ITA: 2, GER: 2, JPN: 1.5, AUS: 1.5, MEX: 1, EUA: 1.5, ARG: 1, FIN: 1, CHN: 1 };
+const TEMPERAMENTOS = {
+  calmo: { nome: 'Calmo', txt: 'aceita bem as ordens e quase não reclama' },
+  explosivo: { nome: 'Explosivo', txt: 'rápido, briga muito e detesta ceder posição' },
+  frio: { nome: 'Calculista', txt: 'confia nos números; gosta de engenheiro firme' },
+  sensivel: { nome: 'Sensível', txt: 'rende mais quando se sente apoiado' },
+};
+
+/* ===================== MOTOR: mundo, carreira, campeonato, mercado e contratos ===================== */
+const R = Math.random;
+const rint = (a, b) => a + Math.floor(R() * (b - a + 1));
+const rnd = (a, b) => a + R() * (b - a);
+const pick = l => l[Math.floor(R() * l.length)];
+const clamp = (x, a = 0, b = 100) => Math.max(a, Math.min(b, x));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const meio = x => Math.round(x * 2) / 2;
+const fmtDin = v => v >= 1000 ? `US$ ${(v / 1000).toFixed(v % 1000 ? 2 : 0).replace('.', ',')} milhão${v >= 2000 ? 'ões' : ''}`.replace('milhãoões', 'milhões') : `US$ ${Math.round(v)} mil`;
+let G = null, _id = 1;
+const nid = p => p + (_id++).toString(36);
+
+function estrelasNum(x) { return clamp(meio(x), 0.5, 5); }
+function estrelas(n) {
+  n = estrelasNum(n); let s = '';
+  for (let i = 1; i <= 5; i++) s += n >= i ? '<i class="e ch"></i>' : n >= i - 0.5 ? '<i class="e me"></i>' : '<i class="e va"></i>';
+  return `<span class="estrelas" role="img" aria-label="${String(n).replace('.', ',')} de 5 estrelas">${s}</span>`;
+}
+const valorPiloto = p => p.ritmo * 0.62 + p.cons * 0.14 + p.pneus * 0.1 + p.chuva * 0.14;
+const estPiloto = p => (valorPiloto(p) - 50) / 9.6;
+const estEquipe = e => (e.perf - 56) / 7.6;
+
+/* ---------- geração ---------- */
+function sorteiaPais() { const t = Object.values(PAIS_PESO).reduce((a, b) => a + b, 0); let x = R() * t; for (const [k, v] of Object.entries(PAIS_PESO)) { x -= v; if (x <= 0) return k; } return 'BRA'; }
+const _nomes = new Set();
+function gerarPiloto(cat, idade) {
+  const c = CATS[cat];
+  let nac, fem, nome, sob, k = 0;
+  do { nac = sorteiaPais(); const [fs, ls, ff] = NOMES[nac]; fem = R() < 0.08; nome = fem ? pick(ff) : pick(fs); sob = pick(ls); }
+  while (_nomes.has(nome + ' ' + sob) && ++k < 30);
+  _nomes.add(nome + ' ' + sob);
+  const ritmo = rint(c.ritmo[0], c.ritmo[1]);
+  idade = idade || rint(c.idade[0], c.idade[1]);
+  const p = { id: nid('p'), nome, sob, nac, idade, cat, eq: null, ritmo, cons: rint(55, 92), chuva: rint(45, 95), pneus: rint(50, 92), agres: rint(30, 90),
+    pot: clamp(ritmo + (idade < 22 ? rint(4, 20) : idade < 27 ? rint(0, 8) : 0), 0, 99), temp: pick(Object.keys(TEMPERAMENTOS)), contrato: 0, titulos: 0, vit: 0 };
+  return p;
+}
+function cod(p, usados) {
+  const base = p.sob.normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase();
+  let c = base.slice(0, 3);
+  for (let i = 3; usados.has(c) && i < base.length; i++) c = base.slice(0, 2) + base[i];
+  while (usados.has(c)) c = base.slice(0, 2) + String.fromCharCode(65 + rint(0, 25));
+  usados.add(c); return c;
+}
+function codigos(cat) {
+  const us = new Set(), ns = new Set();
+  for (const p of pilotosCat(cat)) {
+    p.cod = cod(p, us);
+    if (!p.num || ns.has(p.num)) { do p.num = rint(2, 99); while (ns.has(p.num)); }
+    ns.add(p.num);
+  }
+}
+const CHEFES = ['Martin Kessler', 'Giulia Moretti', 'Paul Ashdown', 'Hiroshi Tanaka', 'Renata Siqueira', 'Laurent Dubois', 'Erik Lindqvist', 'Carla Ventura', 'Dmitri Volkov', 'Ana Beltrão', 'Owen Pritchard', 'Sergio Valdés', 'Marta Kowalski'];
+function mundoNovo(ano) {
+  const P = {}, E = {};
+  for (const cat of ORDEM_CATS) {
+    const c = CATS[cat];
+    EQUIPES0[cat].forEach(([nome, cor, cor2, perf], i) => {
+      const e = { id: nid('e'), nome, cor, cor2, cat, perf: perf || rint(c.perf[0], c.perf[1]), pil: [], chefe: pick(CHEFES) };
+      E[e.id] = e;
+      for (let k = 0; k < c.porEq; k++) { const p = gerarPiloto(cat); p.eq = e.id; p.contrato = ano + rint(0, 2); P[p.id] = p; e.pil.push(p.id); }
+    });
+  }
+  // pilotos mais rápidos tendem a estar nas melhores equipes do Mundial
+  const em = Object.values(E).filter(e => e.cat === 'mundial').sort((a, b) => b.perf - a.perf);
+  const pm = em.flatMap(e => e.pil.map(id => P[id])).map(p => ({ p, v: valorPiloto(p) + rnd(-6, 6) })).sort((a, b) => b.v - a.v);
+  em.forEach(e => e.pil = []);
+  pm.forEach(({ p }, i) => { const e = em[Math.floor(i / 2)]; e.pil.push(p.id); p.eq = e.id; });
+  return { P, E };
+}
+const pilotosCat = cat => Object.values(G.P).filter(p => p.cat === cat && p.eq);
+const equipesCat = cat => Object.values(G.E).filter(e => e.cat === cat);
+const equipe = id => G.E[id];
+const piloto = id => G.P[id];
+const companheiros = () => equipe(G.eqId).pil.filter(id => id !== G.pilotoId);
+const nomeP = p => `${p.nome} ${p.sob}`;
+
+/* ---------- carreira ---------- */
+function novaCarreira(cfg) {
+  _id = 1; _nomes.clear();
+  const ano = cfg.ano || 2027;
+  G = { v: 1, ano, cat: cfg.cat, eqId: null, pilotoId: null, P: null, E: null,
+    eng: { nome: cfg.nome || 'Engenheiro', st: { acerto: 1.5, estrategia: 1.5, radio: 1.5 }, xp: 0, pontosSkill: 0, rep: { base: 18, acesso: 34, mundial: 52 }[cfg.cat], ganhos: 0, vit: 0, pod: 0, corridas: 0, titulos: [], equipes: [] },
+    contrato: null, respeito: 55, afin: {}, temp: null, noticias: [], hist: [], flags: {}, bonusAcerto: 0, inicio: ano };
+  Object.assign(G, mundoNovo(ano));
+  for (const c of ORDEM_CATS) codigos(c);
+  return G;
+}
+function afin(id) { return G.afin[id] ?? 50; }
+function mexeAfin(id, d, motivo) {
+  if (!d) return 0;
+  const a0 = afin(id), k = d > 0 ? (0.75 + 0.1 * G.eng.st.radio) * (a0 > 85 ? 0.35 : a0 > 70 ? 0.6 : 1) : 1.1 - 0.05 * G.eng.st.radio;
+  const v = Math.round(d * k);
+  G.afin[id] = clamp(afin(id) + v, 0, 100);
+  if (motivo) avisos.push(`${v > 0 ? '+' : ''}${v} afinidade com ${piloto(id).sob}${motivo ? ' · ' + motivo : ''}`);
+  return v;
+}
+function mexeResp(d, motivo) { if (!d) return; G.respeito = clamp(G.respeito + d); if (motivo) avisos.push(`${d > 0 ? '+' : ''}${d} respeito do chefe · ${motivo}`); }
+function mexeRep(d, motivo) { d = Math.round(d * 10) / 10; if (!d) return; G.eng.rep = clamp(Math.round((G.eng.rep + d) * 10) / 10); if (motivo) avisos.push(`${d > 0 ? '+' : ''}${String(d).replace('.', ',')} reputação · ${motivo}`); }
+let avisos = [];
+
+/* ---------- temporada ---------- */
+function novaTemporada() {
+  const cat = G.cat, cal = CALENDARIO[cat].slice();
+  G.temp = { cat, ano: G.ano, rodada: 0, cal, res: [], pts: {}, ptsE: {} };
+  for (const p of pilotosCat(cat)) G.temp.pts[p.id] = 0;
+  for (const e of equipesCat(cat)) G.temp.ptsE[e.id] = 0;
+  if (!G.eng.equipes.includes(G.eqId)) G.eng.equipes.push(G.eqId);
+}
+function tabelaPilotos(t = G.temp) {
+  return Object.entries(t.pts).map(([id, pts]) => ({ p: piloto(id), pts, vit: t.res.filter(r => r.ordem[0] === id).length }))
+    .filter(x => x.p).sort((a, b) => b.pts - a.pts || b.vit - a.vit);
+}
+function tabelaEquipes(t = G.temp) {
+  return Object.entries(t.ptsE).map(([id, pts]) => ({ e: equipe(id), pts })).filter(x => x.e).sort((a, b) => b.pts - a.pts);
+}
+function registraResultado(circId, ordem, dnf, extra) {
+  const t = G.temp;
+  ordem.forEach((id, i) => { if (i < 10) { t.pts[id] = (t.pts[id] || 0) + PONTOS[i]; const e = piloto(id).eq; t.ptsE[e] = (t.ptsE[e] || 0) + PONTOS[i]; } });
+  if (ordem[0]) piloto(ordem[0]).vit++;
+  t.res.push({ circ: circId, ordem, dnf, ...extra });
+  t.rodada++;
+}
+// posição esperada de cada piloto (carro + piloto)
+function forcaGrid(cat) {
+  return pilotosCat(cat).map(p => ({ id: p.id, f: equipe(p.eq).perf * 0.6 + valorPiloto(p) * 0.4 })).sort((a, b) => b.f - a.f);
+}
+function esperado(id) { return forcaGrid(G.cat).findIndex(x => x.id === id) + 1; }
+
+/* corrida rápida (categorias que você não acompanha e simulação de fim de ano) */
+function corridaRapida(cat, circ) {
+  const lista = pilotosCat(cat).map(p => {
+    const e = equipe(p.eq), w = R() < circ.chuva * 0.6 ? 1 : 0;
+    const dnf = R() < 0.06 + (w ? 0.04 : 0);
+    return { id: p.id, dnf, s: e.perf * 0.58 + p.ritmo * 0.32 + (w ? p.chuva * 0.1 : p.cons * 0.1) + rnd(-7, 7) };
+  });
+  const ordem = lista.filter(x => !x.dnf).sort((a, b) => b.s - a.s).map(x => x.id);
+  return { ordem, dnf: lista.filter(x => x.dnf).map(x => x.id) };
+}
+function temporadaRapida(cat) {
+  const t = { cat, ano: G.ano, rodada: 0, cal: CALENDARIO[cat], res: [], pts: {}, ptsE: {} };
+  for (const p of pilotosCat(cat)) t.pts[p.id] = 0;
+  for (const e of equipesCat(cat)) t.ptsE[e.id] = 0;
+  for (const cid of t.cal) {
+    const { ordem, dnf } = corridaRapida(cat, CIRC[cid]);
+    ordem.forEach((id, i) => { if (i < 10) { t.pts[id] += PONTOS[i]; t.ptsE[piloto(id).eq] += PONTOS[i]; } });
+    if (ordem[0]) piloto(ordem[0]).vit++;
+    t.res.push({ circ: cid, ordem, dnf });
+  }
+  return t;
+}
+
+/* ---------- fim de temporada: evolução, mercado de pilotos e propostas ---------- */
+function fimTemporada() {
+  const ano = G.ano, out = { ano, cat: G.cat, noticias: [], tabelas: {} };
+  out.tabelas[G.cat] = { pilotos: tabelaPilotos(), equipes: tabelaEquipes() };
+  for (const c of ORDEM_CATS) if (c !== G.cat) { const t = temporadaRapida(c); out.tabelas[c] = { pilotos: tabelaPilotos(t), equipes: tabelaEquipes(t) }; }
+  for (const c of ORDEM_CATS) { const camp = out.tabelas[c].pilotos[0]; if (camp) camp.p.titulos++; }
+  // sua temporada
+  const minha = out.tabelas[G.cat].pilotos, posMeu = minha.findIndex(x => x.p.id === G.pilotoId) + 1;
+  const posEq = out.tabelas[G.cat].equipes.findIndex(x => x.e.id === G.eqId) + 1;
+  out.posPiloto = posMeu; out.posEquipe = posEq;
+  if (posMeu === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (pilotos)`); mexeRep(8); }
+  if (posEq === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (equipes)`); mexeRep(4); }
+  G.hist.unshift({ ano, cat: G.cat, eq: equipe(G.eqId).nome, cor: equipe(G.eqId).cor, piloto: nomeP(piloto(G.pilotoId)), pos: posMeu, posEq, vit: G.temp.res.filter(r => r.ordem[0] === G.pilotoId).length });
+  G.eng.pontosSkill += 1 + (posMeu <= 3 ? 1 : 0);
+  G.eng.rep = clamp(G.eng.rep - 3);                 // a reputação precisa ser renovada todo ano
+  out.mercado = mercado(out);
+  out.ofertas = ofertas(out);
+  return out;
+}
+function mercado(out) {
+  const ano = G.ano, nov = [], P = G.P;
+  const vagas = { mundial: [], acesso: [], base: [] };
+  // envelhece, evolui, aposenta
+  for (const p of Object.values(P)) {
+    if (!p.eq) continue;
+    p.idade++;
+    if (p.idade <= 24) p.ritmo = clamp(p.ritmo + rint(0, 4), 0, p.pot);
+    else if (p.idade <= 31) p.ritmo = clamp(p.ritmo + rint(-1, 2), 0, p.pot);
+    else p.ritmo = clamp(p.ritmo - rint(0, 3), 40, 99);
+    const aposenta = (p.cat === 'mundial' && p.idade >= 34 && R() < (p.idade - 32) * 0.16) || (p.cat === 'acesso' && p.idade >= 26 && R() < 0.5) || (p.cat === 'base' && p.idade >= 21 && R() < 0.55);
+    if (aposenta) {
+      const e = equipe(p.eq); e.pil = e.pil.filter(x => x !== p.id); vagas[p.cat].push(e.id); p.eq = null; p.fora = ano;
+      if (p.cat === 'mundial') nov.push(`${nomeP(p)} anuncia a aposentadoria aos ${p.idade} anos.`);
+      continue;
+    }
+    if (p.contrato <= ano) {               // contrato acabou: a equipe renova ou libera
+      const e = equipe(p.eq), rank = forcaGrid(p.cat).findIndex(x => x.id === p.id), n = pilotosCat(p.cat).length;
+      const fica = R() < (rank < n * 0.5 ? 0.7 : 0.4);
+      if (fica) p.contrato = ano + rint(1, 2);
+      else { e.pil = e.pil.filter(x => x !== p.id); vagas[p.cat].push(e.id); p.livre = p.cat; p.eqAnt = e.id; p.eq = null; }
+    }
+  }
+  // preenche vagas de cima para baixo; o melhor da categoria de baixo sobe
+  const livres = cat => Object.values(P).filter(p => !p.eq && p.livre === cat);
+  for (const [cat, de] of [['mundial', 'acesso'], ['acesso', 'base'], ['base', null]]) {
+    const eqs = [...new Set(vagas[cat])].map(equipe).sort((a, b) => b.perf - a.perf);
+    for (const e of eqs) {
+      while (e.pil.length < CATS[cat].porEq) {
+        let cand = livres(cat).map(p => ({ p, v: valorPiloto(p) + rnd(-4, 4) }));
+        if (de) cand = cand.concat(out.tabelas[de].pilotos.filter(x => x.p.eq && x.p.cat === de).map((x, i) => ({ p: x.p, v: valorPiloto(x.p) + Math.max(0, 9 - i * 2) - (i > 7 ? 6 : 0) + (x.p.pot - x.p.ritmo) * 0.4 + rnd(-4, 4), sobe: 1 })));
+        if (!de) cand = cand.concat(Array.from({ length: 3 }, () => { const p = gerarPiloto('base', rint(16, 18)); p.eq = null; p.novato = 1; P[p.id] = p; return { p, v: valorPiloto(p) + rnd(-4, 4), novo: 1 }; }));
+        cand.sort((a, b) => b.v - a.v);
+        const ch = cand[0]; if (!ch) break;
+        const p = ch.p;
+        if (ch.sobe) { const ea = equipe(p.eq); ea.pil = ea.pil.filter(x => x !== p.id); vagas[de].push(ea.id); nov.push(`${nomeP(p)} sobe da ${CATS[de].nome} para a ${CATS[cat].nome} pela ${e.nome}.`); }
+        else if (!ch.novo && p.eqAnt && p.eqAnt !== e.id && cat === 'mundial') nov.push(`${nomeP(p)} troca a ${equipe(p.eqAnt).nome} pela ${e.nome}.`);
+        p.cat = cat; p.eq = e.id; p.livre = null; p.novato = 0; p.contrato = ano + rint(1, 3); e.pil.push(p.id);
+      }
+    }
+    for (const p of livres(cat)) { p.livre = null; p.fora = ano; }      // ninguém quis: sai do grid
+  }
+  for (const p of Object.values(P)) if (p.novato && !p.eq) delete P[p.id];   // novatos que não foram escolhidos
+  // dança das cadeiras no Mundial: piloto em alta vai para equipe melhor
+  const tm = out.tabelas.mundial.pilotos;
+  for (const x of tm.slice(0, 8)) {
+    const p = x.p; if (!p.eq || p.cat !== 'mundial' || R() > 0.22) continue;
+    const ea = equipe(p.eq), melhor = equipesCat('mundial').filter(e => e.perf > ea.perf + 4).sort(() => R() - 0.5)[0];
+    if (!melhor) continue;
+    const sai = melhor.pil.map(piloto).sort((a, b) => valorPiloto(a) - valorPiloto(b))[0];
+    if (!sai || valorPiloto(sai) > valorPiloto(p)) continue;
+    ea.pil = ea.pil.filter(i => i !== p.id).concat(sai.id); melhor.pil = melhor.pil.filter(i => i !== sai.id).concat(p.id);
+    sai.eq = ea.id; p.eq = melhor.id; p.contrato = ano + 2; p.eqAnt = ea.id;
+    nov.push(`Bomba no mercado: ${nomeP(p)} deixa a ${ea.nome} e assina com a ${melhor.nome}; ${nomeP(sai)} faz o caminho inverso.`);
+  }
+  // carros evoluem
+  for (const e of Object.values(G.E)) {
+    const c = CATS[e.cat], mid = (c.perf[0] + c.perf[1]) / 2, amp = e.cat === 'mundial' ? 4 : 1.5;
+    e.perf = clamp(Math.round(e.perf + rnd(-amp, amp) + (mid - e.perf) * 0.12), c.perf[0] - 2, c.perf[1] + 2);
+  }
+  for (const c of ORDEM_CATS) codigos(c);
+  return nov;
+}
+function requisito(e) {
+  const pos = equipesCat(e.cat).sort((a, b) => b.perf - a.perf).findIndex(x => x.id === e.id), n = equipesCat(e.cat).length;
+  return { base: 0, acesso: 28, mundial: 52 }[e.cat] + (1 - pos / (n - 1)) * { base: 18, acesso: 22, mundial: 38 }[e.cat];
+}
+function salarioPara(e, rep, extra = 1) {
+  const [lo, hi] = CATS[e.cat].salario, pos = equipesCat(e.cat).sort((a, b) => b.perf - a.perf).findIndex(x => x.id === e.id), n = equipesCat(e.cat).length;
+  const q = clamp(((rep / 100) * 0.55 + (1 - pos / (n - 1)) * 0.45), 0, 1);
+  return Math.round((lo + (hi - lo) * q) * rnd(0.92, 1.08) * extra / 5) * 5;
+}
+function ofertas(out) {
+  const ano = G.ano, rep = G.eng.rep, L = [], usados = new Set();
+  const contratoAcaba = G.contrato.ate <= ano;
+  const pilotoPara = (e, pedido) => pedido || pick(e.pil);
+  const add = (e, origem, interesse, pid, extra) => {
+    if (usados.has(e.id) || !e.pil.length) return;
+    usados.add(e.id);
+    const sal = salarioPara(e, rep, extra);
+    L.push({ id: nid('o'), eq: e.id, cat: e.cat, origem, interesse, piloto: pilotoPara(e, pid), sal, bonus: Math.round(sal * 0.04), anos: rint(1, 3) });
+  };
+  // 1) renovação (depende do respeito do chefe)
+  if (contratoAcaba) {
+    if (G.respeito >= 40) add(equipe(G.eqId), 'renovacao', G.respeito >= 70 ? 'alto' : G.respeito >= 55 ? 'medio' : 'baixo', G.pilotoId && piloto(G.pilotoId).eq === G.eqId ? G.pilotoId : null, 1 + (G.respeito - 50) / 250);
+    else out.semRenovacao = 1;
+  }
+  // 2) pilotos que gostam de você e estão (ou foram) para outra equipe
+  const fas = Object.entries(G.afin).filter(([id, a]) => a >= 70 && piloto(id) && piloto(id).eq && piloto(id).eq !== G.eqId).map(([id]) => piloto(id)).sort((a, b) => afin(b.id) - afin(a.id));
+  for (const p of fas.slice(0, 2)) {
+    const e = equipe(p.eq);
+    if (rep >= requisito(e) - 30 && R() < 0.4 + (afin(p.id) - 70) / 50 + (G.flags.promessa === p.id ? 0.4 : 0)) add(e, 'piloto', 'alto', p.id, 1.05);
+  }
+  // 3) desempenho: equipes da sua categoria e da de cima
+  const nv = CATS[G.cat].nivel, alvo = Object.values(G.E).filter(e => CATS[e.cat].nivel <= nv && CATS[e.cat].nivel >= nv - 1 && e.id !== G.eqId);
+  for (const e of alvo.map(e => ({ e, o: CATS[e.cat].nivel + R() * 0.9 })).sort((a, b) => a.o - b.o).map(x => x.e)) {
+    const d = rep - requisito(e) + (G.flags.sondado === e.id ? 10 : 0);
+    if (d < -6) continue;
+    if (R() < 0.35 + d / 40) add(e, 'desempenho', d > 12 ? 'alto' : d > 2 ? 'medio' : 'baixo');
+    if (L.filter(o => o.origem === 'desempenho').length >= 3) break;
+  }
+  // ninguém quer? sempre aparece uma vaga na Base
+  if (contratoAcaba && !L.length) add(equipesCat('base').sort((a, b) => a.perf - b.perf)[0], 'desempenho', 'medio');
+  // uma grande equipe "sem interesse", para mostrar o que falta
+  const sonho = Object.values(G.E).filter(e => CATS[e.cat].nivel <= nv && !usados.has(e.id) && e.id !== G.eqId).sort((a, b) => requisito(b) - requisito(a))[0];
+  if (sonho && requisito(sonho) > rep) L.push({ id: nid('o'), eq: sonho.id, cat: sonho.cat, origem: 'sem', interesse: 'nenhum', req: Math.round(requisito(sonho)) });
+  return L;
+}
+function aceitaOferta(o) {
+  G.eqId = o.eq; G.cat = o.cat; G.pilotoId = o.piloto;
+  G.contrato = { eq: o.eq, ate: G.ano + o.anos, sal: o.sal, bonus: o.bonus };
+  if (o.origem !== 'renovacao') G.respeito = 50 + (o.origem === 'piloto' ? 5 : 0);
+  G.flags.promessa = null; G.flags.sondado = null;
+}
+function proximoAno() {
+  G.ano++;
+  novaTemporada();
+}
+
+/* ---------- salvar ---------- */
+const CHAVE = 'boxbox_carreira_v1';
+function salva() { try { localStorage.setItem(CHAVE, JSON.stringify({ G, _id })); } catch (e) { } }
+function carrega() { try { const s = localStorage.getItem(CHAVE); if (!s) return null; const d = JSON.parse(s); if (!(d && d.G && d.G.v === 1)) return null; _nomes.clear(); for (const p of Object.values(d.G.P)) _nomes.add(p.nome + ' ' + p.sob); return d; } catch (e) { return null; } }
+function apaga() { try { localStorage.removeItem(CHAVE); } catch (e) { } }
+
+/* ===================== CORRIDA: simulador (com ou sem tela) ===================== */
+const PNEUS = {
+  M: { nome: 'Macio', cor: '#ff3b3b', base: -0.75, desg: 0.13, vida: 7 },
+  D: { nome: 'Médio', cor: '#ffd21f', base: 0, desg: 0.075, vida: 12 },
+  H: { nome: 'Duro', cor: '#f2f2f2', base: 0.5, desg: 0.045, vida: 19 },
+  I: { nome: 'Intermediário', cor: '#2ecc71', base: 0, desg: 0.06, vida: 14 },
+};
+const MODOS = { poupar: { nome: 'Poupar', dt: 0.42, desg: 0.6, risco: 0.6 }, normal: { nome: 'Normal', dt: 0, desg: 1, risco: 1 }, ataque: { nome: 'Atacar', dt: -0.38, desg: 1.45, risco: 1.7 } };
+
+function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- traçado: cada circuito ganha um desenho próprio, sempre o mesmo ---------- */
+const _pistas = {};
+function pista(c) {
+  if (_pistas[c.id]) return _pistas[c.id];
+  const r = mulberry(hashStr(c.id + 'traçado')), N = 360, harm = [];
+  const forte = { rua: 0.2, tecnico: 0.17, misto: 0.13, rapido: 0.09 }[c.tipo];
+  for (let k = 2; k <= 6; k++) harm.push([k, (r() * 0.6 + 0.4) * forte * (k <= 3 ? 1.2 : 0.7), r() * 6.28]);
+  const raw = [];
+  for (let i = 0; i < N; i++) {
+    const th = (i / N) * Math.PI * 2;
+    let rr = 1; for (const [k, a, f] of harm) rr += a * Math.sin(k * th + f);
+    raw.push([Math.cos(th) * rr * (1 + r() * 0.0), Math.sin(th) * rr * 0.62]);
+  }
+  const xs = raw.map(p => p[0]), ys = raw.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const W = 640, H = 400, m = 34, k = Math.min((W - 2 * m) / (x1 - x0), (H - 2 * m) / (y1 - y0));
+  const pts = raw.map(([x, y]) => ({ x: W / 2 + (x - (x0 + x1) / 2) * k, y: H / 2 + (y - (y0 + y1) / 2) * k }));
+  const cum = [0];
+  for (let i = 1; i <= N; i++) { const a = pts[i - 1], b = pts[i % N]; cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.y - a.y)); }
+  return (_pistas[c.id] = { pts, cum, total: cum[N] });
+}
+function pontoPista(pi, f) {
+  f = ((f % 1) + 1) % 1;
+  const L = f * pi.total, N = pi.pts.length;
+  let lo = 0, hi = N;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (pi.cum[mid] <= L) lo = mid; else hi = mid; }
+  const a = pi.pts[lo], b = pi.pts[(lo + 1) % N], u = (L - pi.cum[lo]) / (pi.cum[lo + 1] - pi.cum[lo] || 1);
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+  return { x: a.x + dx * u, y: a.y + dy * u, tx: dx / d, ty: dy / d };
+}
+
+/* ---------- montagem da corrida ---------- */
+function vidaPneu(cat, circ, pn) { const v = PNEUS[pn].vida * CATS[cat].voltas / 22 / circ.desg; return Math.max(3, v); }
+function desgPneu(cat, pn) { return PNEUS[pn].desg * 22 / CATS[cat].voltas; }
+function novaCorrida(cfg) {
+  // cfg: { cat, circ, grid:[ids], setup (0-1, seu carro), largada (pneu do seu piloto), meu (id), comp (id do companheiro) }
+  const cat = CATS[cfg.cat], circ = cfg.circ, L = cat.voltas, T = cat.T0 * circ.esc;
+  const chove = R() < circ.chuva, ini = rint(2, Math.max(3, L - 6));
+  const clima = chove ? { ini, pico: rnd(0.4, 0.95), dur: rint(3, Math.max(4, Math.round(L * 0.45))), rampa: 1.4 } : null;
+  const S = {
+    cat: cfg.cat, circ, L, T, t: 0, carros: [], msgs: [], fimLider: false, w: 0, clima, sc: null, scFeito: 0,
+    meu: cfg.meu, comp: cfg.comp, decisoes: 0, feitos: {}, ordemFim: [], scPlan: R() < circ.sc * 0.45 ? rint(2, L - 3) : -1,
+    voltaLider: 0, melhorVolta: { t: 1e9, id: null }, estrat: G.eng.st.estrategia, chuvaRadar: chove ? ini : null,
+  };
+  cfg.grid.forEach((id, i) => {
+    const p = piloto(id), e = equipe(p.eq), meu = id === cfg.meu;
+    const pn = meu ? cfg.largada : (R() < 0.6 ? 'D' : R() < 0.6 ? 'M' : 'H');
+    S.carros.push({ id, p, e, meu, dist: -0.004 - i * 0.0042, pneu: pn, idade: 0, usados: new Set([pn]), parado: 0, noBox: 0, dnf: null, fim: false,
+      volta: 0, melhor: 1e9, ultima: 0, tIni: 0, modo: 'normal', modoAte: 0, setup: meu ? cfg.setup : rnd(0.55, 0.92) * (0.85 + e.perf / 600), v: 0,
+      pen: 0, pits: 0, boxPara: null, forma: meu ? rnd(-0.1, 0.1) : rnd(-0.35, 0.35), tFim: 0, tentativa: -9, defesa: 0, posGrid: i + 1, alvoPit: meu ? null : vidaPneu(cfg.cat, circ, pn) * rnd(0.78, 1.0), seguido: null, atras: null });
+  });
+  S.carros.forEach(c => c.v = 1 / tempoVolta(S, c));
+  return S;
+}
+function tempoVolta(S, c) {
+  const p = c.p, e = c.e, pn = PNEUS[c.pneu], md = MODOS[c.modo];
+  const vida = vidaPneu(S.cat, S.circ, c.pneu);
+  const desg = desgPneu(S.cat, c.pneu) * S.circ.desg * (1.25 - p.pneus / 200) * md.desg;
+  let t = S.T + (62 - e.perf) * 0.042 + (74 - p.ritmo) * 0.032 + md.dt + (1 - c.setup) * 0.75 - 0.03 * c.volta + c.forma;
+  if (c.pneu === 'I') t += 2.6 - 3.1 * S.w + 0.9 * S.w * (1 - p.chuva / 100);
+  else t += pn.base + 9 * S.w * (1.2 - p.chuva / 200);
+  t += desg * c.idade + (c.idade > vida ? (c.idade - vida) * 0.9 : 0);
+  return t;
+}
+const vida = (S, c) => vidaPneu(S.cat, S.circ, c.pneu);
+const desgaste = (S, c) => clamp(Math.round(c.idade / vida(S, c) * 100), 0, 160);
+function msg(S, txt, tipo = '', meu = false) { S.msgs.push({ t: S.t, volta: Math.max(1, S.voltaLider), txt, tipo, meu }); }
+
+/* ---------- um passo da simulação ---------- */
+function passo(S, dt) {
+  S.t += dt;
+  // clima
+  if (S.clima) {
+    const L = S.carros.reduce((m, c) => Math.max(m, c.dist), 0), cl = S.clima;
+    const a = (L - cl.ini) / cl.rampa, b = (cl.ini + cl.dur - L) / 2.5;
+    const nw = clamp(Math.min(a, b, 1), 0, 1) * cl.pico;
+    if (S.w < 0.05 && nw >= 0.05) msg(S, 'Começou a chover!', 'chuva');
+    if (S.w >= 0.2 && nw < 0.2 && L > cl.ini + 1) msg(S, 'A pista está secando.', 'chuva');
+    S.w = nw;
+  }
+  // safety car
+  if (S.sc && S.voltaLider >= S.sc.ate) { S.sc = null; msg(S, 'Safety car recolhido: relargada!', 'sc'); }
+  // ritmo atualizado (chuva, modo) a cada 2 segundos de corrida
+  if (S.t - (S.recalc || 0) > 2) { S.recalc = S.t; for (const c of S.carros) if (!c.dnf && !c.fim) c.v = 1 / (tempoVolta(S, c) + (c.ruido || 0)); }
+  const ativos = S.carros.filter(c => !c.dnf && !c.fim);
+  for (const c of ativos) {
+    if (c.parado > 0) { c.parado -= dt; if (c.parado <= 0) c.noBox = 0; continue; }
+    let v = c.v;
+    if (S.sc) v = Math.min(v, 1 / (S.T * 1.45));
+    const antes = c.dist;
+    c.dist += v * dt;
+    if (Math.floor(c.dist) > Math.floor(antes) && c.dist > 0.5) cruzaLinha(S, c);
+  }
+  // ordem, brigas e ultrapassagens
+  const vivos = S.carros.filter(c => !c.dnf).sort((a, b) => b.dist - a.dist);
+  for (let k = 1; k < vivos.length; k++) {
+    const a = vivos[k - 1], b = vivos[k];
+    if (a.fim || b.fim || a.parado > 0 || b.parado > 0) continue;
+    const gapMin = (S.sc ? 0.55 : 0.3) * b.v;
+    if (a.dist - b.dist < gapMin) {
+      const da = 1 / a.v - 1 / b.v;               // segundos por volta que b é mais rápido
+      if (S.sc || da <= 0.02) { b.dist = a.dist - gapMin; continue; }
+      if (S.t - b.tentativa > 1.2) {
+        b.tentativa = S.t;
+        let pr = clamp(0.04 + da * 0.45 * (0.35 + S.circ.ultra), 0, 0.92);
+        if (b.modo === 'ataque') pr *= 1.35;
+        if (a.defesa > S.t) pr *= 0.45;
+        if (a.volta < b.volta) pr = 0.95;          // retardatário
+        if (R() < pr) {
+          b.dist = a.dist + 0.0008;
+          if (a.defesa > S.t && R() < 0.12) toque(S, a, b);
+          if (a.meu || b.meu) msg(S, b.meu ? `${b.p.sob} passa ${a.p.sob}!` : `${b.p.sob} passa ${a.p.sob}.`, b.meu ? 'bom' : 'ruim', true);
+        } else b.dist = a.dist - gapMin;
+      } else b.dist = a.dist - gapMin;
+    }
+  }
+  // SC alinha o pelotão
+  if (S.sc) for (let k = 1; k < vivos.length; k++) { const a = vivos[k - 1], b = vivos[k]; if (!b.fim && !a.fim && b.parado <= 0 && a.dist - b.dist > 0.012) b.dist += Math.min(a.dist - b.dist - 0.012, b.v * dt * 0.6); }
+  S.voltaLider = Math.max(S.voltaLider, Math.floor(vivos[0] ? vivos[0].dist : 0) + 1);
+}
+function toque(S, a, b) {
+  const vitima = R() < 0.5 ? a : b;
+  if (R() < 0.35) { vitima.dnf = 'batida'; msg(S, `Toque entre ${a.p.sob} e ${b.p.sob}: ${vitima.p.sob} está fora!`, 'ruim', a.meu || b.meu); chamaSC(S, 0.6); }
+  else { vitima.parado += rnd(2, 5); msg(S, `Toque entre ${a.p.sob} e ${b.p.sob}! ${vitima.p.sob} roda.`, 'ruim', a.meu || b.meu); }
+}
+function chamaSC(S, chance) {
+  if (S.sc || S.scFeito >= 2 || R() > chance || S.voltaLider >= S.L - 2) return;
+  S.sc = { ate: S.voltaLider + 2 }; S.scFeito++;
+  msg(S, 'SAFETY CAR na pista!', 'sc');
+}
+function cruzaLinha(S, c) {
+  c.volta = Math.floor(c.dist);
+  const tv = S.t - c.tIni; c.tIni = S.t;
+  if (c.volta > 1 && tv > 0 && !S.sc && c.parado <= 0) { c.ultima = tv; if (tv < c.melhor) c.melhor = tv; if (tv < S.melhorVolta.t && c.volta > 1) S.melhorVolta = { t: tv, id: c.id }; }
+  c.idade++;
+  if (c.modoAte && c.volta >= c.modoAte) { c.modo = 'normal'; c.modoAte = 0; if (c.meu) msg(S, 'Modo de volta ao normal.', '', true); }
+  // fim de corrida
+  const lider = S.carros.filter(x => !x.dnf).sort((a, b) => b.dist - a.dist)[0];
+  if (c.volta >= S.L || S.fimLider) {
+    if (!S.fimLider) { S.fimLider = true; msg(S, `Bandeirada! ${c.p.nome} ${c.p.sob} vence.`, 'bom', c.meu); }
+    c.fim = true; c.tFim = S.t; S.ordemFim.push(c.id); return;
+  }
+  if (S.scPlan === c.volta && c === lider) chamaSC(S, 1);
+  // incidentes
+  const md = MODOS[c.modo], w = S.w;
+  if (R() < (1 - c.p.cons / 100) * 0.035 * (1 + 2 * w) * md.risco) { c.parado += rnd(1.5, 4); if (c.meu || c.id === S.comp) msg(S, `${c.p.sob} erra e perde tempo.`, 'ruim', c.meu); }
+  if (R() < 0.0022 * (c.p.agres / 60) * (1 + 3 * w) * md.risco) { c.dnf = 'batida'; msg(S, `${c.p.sob} bate e abandona!`, 'ruim', c.meu); chamaSC(S, 0.55 + S.circ.sc * 0.3); return; }
+  if (R() < 0.0011 * (c.estoura || 1)) { c.dnf = 'quebra'; msg(S, `${c.p.sob} para com o carro quebrado.`, 'ruim', c.meu); chamaSC(S, 0.25); return; }
+  // estratégia dos carros da IA
+  if (!c.meu) decideIA(S, c);
+  if (c.boxPara) {
+    const pn = c.boxPara; c.boxPara = null;
+    const perda = CATS[S.cat].pit * (S.sc ? 0.55 : 1) + rnd(-0.6, 1.4);
+    c.parado += perda; c.noBox = 1; c.pneu = pn; c.idade = 0; c.usados.add(pn); c.pits++;
+    if (!c.meu) c.alvoPit = vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
+    if (c.meu) msg(S, `Box! Pneus ${PNEUS[pn].nome.toLowerCase()}s, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true);
+  }
+  c.ruido = rnd(-1, 1) * (1 - c.p.cons / 100) * 0.8;
+  c.v = 1 / (tempoVolta(S, c) + c.ruido);
+}
+function decideIA(S, c) {
+  const resta = S.L - c.volta, w = S.w;
+  if (c.pneu !== 'I' && w > 0.3 && R() < 0.65) { c.boxPara = 'I'; return; }
+  if (c.pneu === 'I' && w < 0.18 && R() < 0.6) { c.boxPara = resta > vidaPneu(S.cat, S.circ, 'D') ? 'H' : resta > 4 ? 'D' : 'M'; return; }
+  if (c.pneu === 'I') return;
+  if (resta <= 1) return;
+  const precisa = CATS[S.cat].obrig && c.usados.size < 2 && !c.usados.has('I');
+  const sc = S.sc && c.idade > vida(S, c) * 0.45 && resta > 3 && R() < 0.6;
+  if (c.idade >= c.alvoPit || sc || (precisa && resta <= 3)) {
+    const opc = ['H', 'D', 'M'].filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.95 && (!precisa || !c.usados.has(p) || c.usados.size > 1));
+    c.boxPara = opc.length ? opc[opc.length - 1] : (c.pneu === 'H' ? 'D' : 'H');
+    if (precisa && c.usados.has(c.boxPara)) c.boxPara = ['H', 'D', 'M'].find(p => !c.usados.has(p));
+  }
+}
+function classificacao(S) {
+  const fin = S.carros.filter(c => c.fim).map(c => ({ c, v: Math.floor(c.dist), t: c.tFim + c.pen }));
+  const corr = S.carros.filter(c => !c.fim && !c.dnf).map(c => ({ c, v: Math.floor(c.dist), t: 1e9 - c.dist }));
+  const ordem = fin.concat(corr).sort((a, b) => b.v - a.v || a.t - b.t).map(x => x.c);
+  return { ordem, dnf: S.carros.filter(c => c.dnf) };
+}
+function penalidades(S) {
+  if (!CATS[S.cat].obrig) return;
+  const choveu = S.carros.some(c => c.usados.has('I'));
+  if (choveu) return;
+  for (const c of S.carros) if (!c.dnf && c.usados.size < 2) { c.pen += 25; msg(S, `${c.p.sob} não trocou de composto: +25s de punição.`, 'ruim', c.meu); }
+}
+function ordemAtual(S) { return S.carros.filter(c => !c.dnf).sort((a, b) => (b.fim - a.fim) || (b.fim && a.fim ? a.tFim - b.tFim : b.dist - a.dist)).concat(S.carros.filter(c => c.dnf)); }
+function gapTxt(S, c, lider) {
+  if (c.dnf) return 'ABAND.';
+  if (c === lider) return 'LÍDER';
+  const dv = Math.floor(lider.dist) - Math.floor(c.dist);
+  const g = (lider.dist - c.dist) * S.T;
+  if (dv >= 1 && g > S.T * 0.98) return `+${Math.floor(g / S.T)} V`;
+  return '+' + g.toFixed(1).replace('.', ',');
+}
+
+/* ---------- decisões de rádio (só o seu piloto) ---------- */
+function checaRadio(S) {
+  const c = S.carros.find(x => x.meu);
+  if (!c || c.dnf || c.fim || S.fimLider) return null;
+  const f = S.feitos, resta = S.L - c.volta, ord = ordemAtual(S), pos = ord.indexOf(c);
+  const frente = ord[pos - 1], tras = ord[pos + 1];
+  const precisa = CATS[S.cat].obrig && c.usados.size < 2 && !c.usados.has('I') && S.w < 0.2;
+  const est = S.estrat;
+  const recPneu = () => { const o = ['H', 'D', 'M'].filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p))); return o.length ? o[o.length - 1] : 'H'; };
+  // safety car
+  if (S.sc && !f['sc' + S.scFeito] && resta > 2 && !c.boxPara) {
+    f['sc' + S.scFeito] = 1;
+    const rec = c.idade > vida(S, c) * 0.4 || precisa ? 0 : 1, pn = S.w > 0.3 ? 'I' : recPneu();
+    return { tipo: 'sc', titulo: 'Safety car!', quem: 'Muro', fala: 'Safety car na pista. A parada sai quase pela metade do preço. Chama ele?',
+      ops: [{ t: `Box agora (${PNEUS[pn].nome})`, sub: 'parada barata, perde posições', f: () => { c.boxPara = pn; } }, { t: 'Fica na pista', sub: 'segura a posição', f: () => { } }], rec };
+  }
+  // chuva começando
+  if (S.w > 0.24 && c.pneu !== 'I' && !f.chuva && !c.boxPara) {
+    f.chuva = 1;
+    return { tipo: 'chuva', titulo: 'Chuva!', quem: c.p.sob, fala: '"Tá molhando muito aqui! O carro está escorregando nas curvas."',
+      ops: [{ t: 'Box: intermediários', sub: 'certo se a chuva aumentar', f: () => { c.boxPara = 'I'; } }, { t: 'Aguenta mais uma volta', sub: 'aposta que passa', f: () => { f.chuvaVolta = c.volta + 1; } }],
+      rec: S.clima && S.clima.pico > 0.4 ? 0 : 1 };
+  }
+  if (f.chuvaVolta && c.volta >= f.chuvaVolta && S.w > 0.3 && c.pneu !== 'I' && !c.boxPara && !f.chuva2) {
+    f.chuva2 = 1;
+    return { tipo: 'chuva', titulo: 'Ainda chove', quem: c.p.sob, fala: '"Não dá mais! Estou perdendo três segundos por volta!"',
+      ops: [{ t: 'Box: intermediários', sub: '', f: () => { c.boxPara = 'I'; } }, { t: 'Mais uma volta', sub: 'arriscado', f: () => { } }], rec: 0 };
+  }
+  // secando
+  if (S.w < 0.2 && c.pneu === 'I' && S.clima && !f.seca && !c.boxPara && resta > 1) {
+    f.seca = 1;
+    const pn = recPneu();
+    return { tipo: 'seca', titulo: 'Pista secando', quem: c.p.sob, fala: '"Os intermediários estão derretendo, já tem trilho seco."',
+      ops: [{ t: `Box: ${PNEUS[pn].nome.toLowerCase()}s`, sub: 'volta para o pneu liso', f: () => { c.boxPara = pn; } }, { t: 'Espera mais um pouco', sub: '', f: () => { f.seca = 0; f.secaDepois = c.volta + 2; } }], rec: 0 };
+  }
+  // pneus no fim
+  const lim = vida(S, c) - (est >= 3 ? 1 : 0);
+  if (c.pneu !== 'I' && c.idade >= lim && resta > 2 && !c.boxPara && (!f.pneuDepois || c.volta >= f.pneuDepois) && f.ultPneu !== c.volta) {
+    f.ultPneu = c.volta;
+    const pn = recPneu(), alt = pn === 'H' ? 'D' : 'H';
+    return { tipo: 'pneu', titulo: 'Janela de parada', quem: c.p.sob, fala: `"Os pneus estão no fim${desgaste(S, c) > 100 ? ', não tem mais aderência nenhuma' : ''}!" (desgaste ${desgaste(S, c)}%)`,
+      ops: [{ t: `Box: ${PNEUS[pn].nome.toLowerCase()}s`, sub: `aguenta ~${Math.round(vidaPneu(S.cat, S.circ, pn))} voltas`, f: () => { c.boxPara = pn; } },
+        { t: `Box: ${PNEUS[alt].nome.toLowerCase()}s`, sub: `aguenta ~${Math.round(vidaPneu(S.cat, S.circ, alt))} voltas`, f: () => { c.boxPara = alt; } },
+        { t: 'Mais 2 voltas', sub: 'segura a posição, perde ritmo', f: () => { f.pneuDepois = c.volta + 2; } }], rec: 0 };
+  }
+  // composto obrigatório
+  if (precisa && resta <= 4 && resta > 1 && !c.boxPara && !f.obrig) {
+    f.obrig = 1;
+    const pn = ['H', 'D', 'M'].find(p => !c.usados.has(p));
+    return { tipo: 'pneu', titulo: 'Regra do composto', quem: 'Muro', fala: 'Você ainda não usou o segundo composto. Sem parar, são 25 segundos de punição.',
+      ops: [{ t: `Box: ${PNEUS[pn].nome.toLowerCase()}s`, sub: '', f: () => { c.boxPara = pn; } }, { t: 'Arrisca sem parar', sub: '+25s no fim', f: () => { } }], rec: 0 };
+  }
+  // ordens de equipe
+  const cp = S.carros.find(x => x.id === S.comp);
+  if (cp && !cp.dnf && !f.ordem && c.volta >= 3 && resta > 3 && !S.sc) {
+    const juntos = Math.abs(cp.dist - c.dist) < 0.012;
+    if (juntos && cp.dist < c.dist && 1 / cp.v < 1 / c.v - 0.35 && ord.indexOf(cp) === pos + 1) {
+      f.ordem = 1;
+      return { tipo: 'ordem', titulo: 'Ordem de equipe', quem: `${equipe(G.eqId).chefe} (chefe)`, fala: `O ${cp.p.sob} está mais rápido. Peça para o ${c.p.sob} abrir passagem.`,
+        ops: [{ t: 'Passa a ordem', sub: '+respeito do chefe, piloto não vai gostar', f: () => { c.dist = cp.dist - 0.004; mexeResp(6, 'obedeceu a ordem'); mexeAfin(c.id, c.p.temp === 'explosivo' ? -14 : c.p.temp === 'calmo' ? -4 : -8, 'teve de ceder'); mexeAfin(cp.id, 6, 'você abriu passagem'); msg(S, `${c.p.sob} abre passagem para ${cp.p.sob}.`, '', true); } },
+          { t: 'Deixa eles brigarem', sub: '+afinidade, chefe vai se irritar', f: () => { mexeResp(-8, 'ignorou a ordem'); mexeAfin(c.id, 6, 'você bancou ele'); } }], rec: G.respeito < 50 ? 0 : 1 };
+    }
+  }
+  // ataque
+  if (frente && !frente.dnf && !S.sc && c.volta >= 3 && (frente.dist - c.dist) * S.T < 0.8 && c.modo !== 'ataque' && resta > 2) {
+    c.seguido ??= S.t;
+    if (S.t - c.seguido > S.T * 1.3 && (f.ataque || 0) < 2) {
+      c.seguido = null; f.ataque = (f.ataque || 0) + 1;
+      return { tipo: 'ataque', titulo: `Atrás de ${frente.p.sob}`, quem: c.p.sob, fala: `"Eu sou mais rápido que o ${frente.p.sob}! Libera tudo, deixa eu ir pra cima!"`,
+        ops: [{ t: 'Modo ataque por 3 voltas', sub: 'mais ritmo, mais desgaste e risco', f: () => { c.modo = 'ataque'; c.modoAte = c.volta + 3; mexeAfin(c.id, c.p.temp === 'explosivo' ? 4 : 2); } },
+          { t: 'Paciência, o pneu dele vai cair', sub: c.p.temp === 'explosivo' ? 'ele vai reclamar' : 'mais seguro', f: () => { if (c.p.temp === 'explosivo') mexeAfin(c.id, -4, 'queria atacar'); } }],
+        rec: c.idade < vida(S, c) * 0.6 ? 0 : 1 };
+    }
+  } else c.seguido = null;
+  // defesa
+  if (tras && !tras.dnf && !S.sc && c.volta >= 3 && (c.dist - tras.dist) * S.T < 0.6 && 1 / tras.v < 1 / c.v - 0.15 && (f.defesa || 0) < 2 && resta > 1) {
+    c.atras ??= S.t;
+    if (S.t - c.atras > S.T * 0.7) {
+      c.atras = null; f.defesa = (f.defesa || 0) + 1;
+      return { tipo: 'defesa', titulo: `${tras.p.sob} chegou`, quem: c.p.sob, fala: `"O ${tras.p.sob} está colado e mais rápido. O que eu faço?"`,
+        ops: [{ t: 'Defende por dentro', sub: 'segura mais, risco de toque', f: () => { c.defesa = S.t + 2 * S.T; } },
+          { t: 'Não briga, pensa no campeonato', sub: 'perde a posição sem risco', f: () => { if (c.p.temp === 'explosivo') mexeAfin(c.id, -5, 'odeia ceder'); } }], rec: resta < 5 ? 0 : 1 };
+    }
+  } else c.atras = null;
+  // reclamação no rádio
+  if (!f.reclama && c.volta === (f.voltaReclama ??= rint(4, Math.max(5, S.L - 4))) && R() < 0.55) {
+    f.reclama = 1;
+    const tp = c.p.temp;
+    return { tipo: 'reclama', titulo: 'Rádio quente', quem: c.p.sob, fala: pick(['"Esse carro está impossível! Saindo de frente em todas as curvas!"', '"Por que a gente não parou antes? Estou perdendo tempo aqui!"', '"Alguém me explica essa estratégia?!"']),
+      ops: [{ t: '"Calma, você está indo muito bem."', sub: tp === 'frio' ? 'ele prefere números' : 'acalma', f: () => { mexeAfin(c.id, tp === 'sensivel' ? 8 : tp === 'frio' ? -2 : 4, 'apoio no rádio'); if (tp === 'sensivel') c.setup = Math.min(1, c.setup + 0.05); } },
+        { t: '"Foca e pilota. Os dados mostram que é o melhor plano."', sub: tp === 'sensivel' ? 'ele pode se fechar' : 'firme', f: () => { mexeAfin(c.id, tp === 'frio' ? 6 : tp === 'sensivel' ? -7 : tp === 'explosivo' ? -3 : 1, 'resposta firme'); if (tp === 'frio') c.setup = Math.min(1, c.setup + 0.05); } }],
+      rec: tp === 'frio' ? 1 : 0 };
+  }
+  // reta final
+  if (resta === 3 && !f.final && ((frente && (frente.dist - c.dist) * S.T < 1.3) || (tras && (c.dist - tras.dist) * S.T < 1.0))) {
+    f.final = 1;
+    return { tipo: 'final', titulo: 'Últimas voltas', quem: 'Muro', fala: 'Três voltas para o fim e briga apertada. Liberamos o motor no máximo?',
+      ops: [{ t: 'Motor no máximo', sub: 'mais rápido; pode quebrar', f: () => { c.modo = 'ataque'; c.modoAte = S.L + 1; c.estoura = 30; } },
+        { t: 'Traz o carro pra casa', sub: 'sem risco', f: () => { } }], rec: 1 };
+  }
+  return null;
+}
+// escolha automática (pular / simular): segue a recomendação
+function decideAuto(S, ev) { const o = ev.ops[ev.rec] || ev.ops[0]; o.f(); S.decisoes++; }
+function simulaInteira(S, auto = true) {
+  let guard = 0;
+  while (!corridaAcabou(S) && guard++ < 200000) {
+    passo(S, 0.5);
+    const ev = checaRadio(S); if (ev && auto) decideAuto(S, ev);
+  }
+  penalidades(S);
+}
+function corridaAcabou(S) { return S.carros.every(c => c.dnf || c.fim); }
+
+/* ===================== CORRIDA AO VIVO: pista, torre, rádio e controles ===================== */
+function corridaAoVivo(S, aoFim) {
+  const c0 = S.carros.find(c => c.meu), circ = S.circ;
+  window.scrollTo({ top: 0 });
+  $('#tela').innerHTML = `<section class="corrida" aria-label="Corrida ao vivo">
+    <div class="c-topo">
+      <div><span class="k">${esc(circ.gp)} · ${esc(circ.cidade)}</span><b id="cVolta">Largada</b></div>
+      <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span></div>
+      <div class="c-vel" role="group" aria-label="Velocidade">${[1, 2, 4, 8].map(v => `<button type="button" class="bt mini" data-v="${v}" aria-pressed="${v === 2}">${v}x</button>`).join('')}
+        <button type="button" class="bt mini cl" id="cPula">Pular para o fim</button></div>
+    </div>
+    <div class="c-meio">
+      <div class="c-pista"><canvas id="cCv" role="img" aria-label="Pista com a posição de todos os carros"></canvas><div class="c-band oculto" id="cBand"></div></div>
+      <div class="c-torre"><div class="t-cab"><span>Pos</span><span>Piloto</span><span>Dif.</span><span>Pneu</span></div><ol id="cTorre"></ol></div>
+    </div>
+    <div class="c-baixo">
+      <div class="c-meu" id="cMeu"></div>
+      <div class="c-radio"><h3>Rádio e pista</h3><ol id="cFeed" aria-live="polite"></ol></div>
+    </div>
+    <div class="c-dec oculto" id="cDec" role="dialog" aria-modal="false" aria-labelledby="cDecT"></div>
+  </section>`;
+  const cv = $('#cCv'), ctx = cv.getContext('2d'), W = 640, H = 400, dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+  const pi = pista(circ);
+  let vel = 2, vivo = true, pausa = null, tPrev = performance.now(), ultDom = 0, nMsg = 0, chuvaGotas = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H]);
+  document.querySelectorAll('.c-vel [data-v]').forEach(b => b.onclick = () => { vel = +b.dataset.v; document.querySelectorAll('.c-vel [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  $('#cPula').onclick = () => { if (pausa) return; vivo = false; simulaInteira(S); termina(); };
+  const termina = () => { vivo = false; if (!S.penAplicada) { S.penAplicada = 1; if (!corridaAcabou(S)) simulaInteira(S); else penalidades(S); } desenha(); dom(); aoFim(S); };
+
+  function painelMeu() {
+    const c = c0, ord = ordemAtual(S), pos = ord.indexOf(c) + 1, fr = ord[pos - 2], tr = ord[pos];
+    const lider = ord[0], dg = (a, b) => ((a.dist - b.dist) * S.T).toFixed(1).replace('.', ',');
+    const dz = desgaste(S, c);
+    $('#cMeu').innerHTML = `<div class="m-top"><span class="m-pos">${c.dnf ? 'ABAND.' : 'P' + pos}</span><div><b>${esc(nomeP(c.p))}</b><small>${esc(c.e.nome)} · #${c.p.num}</small></div>
+        <div class="m-gap">${fr && !c.dnf ? `<span>à frente: ${esc(fr.p.cod)} ${dg(fr, c)}s</span>` : ''}${tr && !tr.dnf && !c.dnf ? `<span>atrás: ${esc(tr.p.cod)} ${dg(c, tr)}s</span>` : ''}</div></div>
+      <p class="m-rel">Afinidade com ${esc(c.p.sob)}: <b style="color:${corAfin(afin(c.id))}">${afin(c.id)}</b> · Respeito do chefe: <b>${Math.round(G.respeito)}</b></p>
+      <div class="m-pneu"><span class="pn ${c.pneu}">${c.pneu === 'D' ? 'M' : c.pneu === 'M' ? 'S' : c.pneu}</span><div><b>${PNEUS[c.pneu].nome}</b> · ${c.idade} volta${c.idade === 1 ? '' : 's'}
+        <div class="barra" aria-label="Desgaste ${dz}%"><i style="width:${Math.min(100, dz)}%;background:${dz > 100 ? '#ff5a4f' : dz > 75 ? '#ffb000' : '#2ecc71'}"></i></div><small>desgaste ${dz}%${c.boxPara ? ` · <b class="amb">BOX na próxima volta (${PNEUS[c.boxPara].nome})</b>` : ''}</small></div></div>
+      <div class="m-ctrl"><div class="seg" role="group" aria-label="Modo do motor">${Object.entries(MODOS).map(([k, m]) => `<button type="button" class="bt mini ${c.modo === k ? 'on' : ''}" data-modo="${k}" aria-pressed="${c.modo === k}">${m.nome}</button>`).join('')}</div>
+        <button type="button" class="bt mini am" id="cBox" ${c.dnf || c.fim ? 'disabled' : ''}>${c.boxPara ? 'Cancelar box' : 'BOX'}</button></div>
+      <div class="m-box oculto" id="cBoxOp">${['M', 'D', 'H', 'I'].map(p => `<button type="button" class="bt mini" data-pn="${p}"><span class="pn ${p}">${p === 'D' ? 'M' : p === 'M' ? 'S' : p}</span> ${PNEUS[p].nome} <small>~${Math.round(vidaPneu(S.cat, circ, p))} v</small></button>`).join('')}</div>`;
+    document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { c.modo = b.dataset.modo; c.modoAte = 0; S.recalc = 0; painelMeu(); });
+    $('#cBox').onclick = () => { if (c.boxPara) { c.boxPara = null; painelMeu(); } else $('#cBoxOp').classList.toggle('oculto'); };
+    document.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => { c.boxPara = b.dataset.pn; msg(S, `Box, box! ${PNEUS[c.boxPara].nome} na próxima volta.`, '', true); painelMeu(); });
+  }
+  function dom() {
+    const ord = ordemAtual(S), lider = ord[0];
+    $('#cVolta').textContent = S.fimLider ? 'Bandeirada' : `Volta ${Math.min(S.L, Math.max(1, S.voltaLider))} de ${S.L}`;
+    $('#cClima').textContent = S.w > 0.6 ? 'Chuva forte' : S.w > 0.25 ? 'Chuva' : S.w > 0.05 ? 'Garoa' : S.chuvaRadar && G.eng.st.estrategia >= 3 && S.voltaLider < S.chuvaRadar && S.chuvaRadar - S.voltaLider <= 3 ? `Radar: chuva em ~${S.chuvaRadar - S.voltaLider} volta(s)` : 'Seco';
+    $('#cClima').className = 'chip' + (S.w > 0.05 ? ' chuva' : '');
+    $('#cSC').classList.toggle('oculto', !S.sc);
+    $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pn ${c.pneu}">${c.pneu === 'D' ? 'M' : c.pneu === 'M' ? 'S' : c.pneu}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : `<em>${c.idade}</em>`}</li>`).join('');
+    const novas = S.msgs.slice(nMsg); nMsg = S.msgs.length;
+    for (const m of novas) $('#cFeed').insertAdjacentHTML('afterbegin', `<li class="${m.tipo} ${m.meu ? 'meu' : ''}"><b>V${m.volta}</b><span>${esc(m.txt)}</span></li>`);
+    const f = $('#cFeed'); while (f.children.length > 40) f.lastChild.remove();
+    painelMeu();
+  }
+  function desenha() {
+    ctx.fillStyle = '#0e151d'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,.03)'; ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    // pista
+    const caminho = () => { ctx.beginPath(); pi.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); };
+    ctx.lineJoin = 'round';
+    caminho(); ctx.strokeStyle = '#3c4757'; ctx.lineWidth = 22; ctx.stroke();
+    caminho(); ctx.strokeStyle = S.w > 0.05 ? `rgb(${40 - S.w * 10},${48 - S.w * 8},${60})` : '#262f3b'; ctx.lineWidth = 17; ctx.stroke();
+    // box (faixa interna perto da largada)
+    ctx.beginPath();
+    for (let f = -0.06; f <= 0.05; f += 0.005) { const q = pontoPista(pi, f), x = q.x - q.ty * 15, y = q.y + q.tx * 15; f === -0.06 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.strokeStyle = 'rgba(143,163,184,.5)'; ctx.lineWidth = 3; ctx.stroke();
+    // linha de chegada
+    const s0 = pontoPista(pi, 0);
+    for (let k = -4; k < 4; k++) { ctx.fillStyle = k % 2 ? '#fff' : '#111'; ctx.fillRect(s0.x - s0.ty * k * 2.2 - 1.5, s0.y + s0.tx * k * 2.2 - 1.5, 3, 3); }
+    // carros
+    const ord = ordemAtual(S);
+    const lista = S.carros.filter(c => !c.dnf).slice().sort((a, b) => (a.meu - b.meu) || ((a.id === S.comp) - (b.id === S.comp)));
+    for (const c of lista) {
+      const q = pontoPista(pi, c.fim ? 0.003 : c.dist), box = c.parado > 0 && c.noBox;
+      const x = box ? q.x - q.ty * 15 : q.x, y = box ? q.y + q.tx * 15 : q.y;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(q.ty, q.tx));
+      if (c.meu) { ctx.fillStyle = 'rgba(255,176,0,.35)'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill(); }
+      ctx.fillStyle = c.e.cor; ctx.strokeStyle = c.meu ? '#ffb000' : c.id === S.comp ? '#fff' : 'rgba(0,0,0,.6)'; ctx.lineWidth = c.meu ? 2.2 : 1.2;
+      rr(ctx, -6.5, -3.4, 13, 6.8, 2.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c.e.cor2; ctx.fillRect(-1, -3.4, 2, 6.8);
+      ctx.restore();
+      if (c.meu || c.id === S.comp || c === ord[0]) {
+        const t = c === ord[0] && !c.meu ? `P1 ${c.p.cod}` : c.p.cod;
+        ctx.font = '700 11px "Barlow Condensed", "Arial Narrow", sans-serif';
+        const w = ctx.measureText(t).width + 8;
+        ctx.fillStyle = c.meu ? '#ffb000' : 'rgba(10,14,20,.85)'; rr(ctx, x - w / 2, y - 22, w, 14, 4); ctx.fill();
+        ctx.fillStyle = c.meu ? '#111' : '#e8eef5'; ctx.fillText(t, x - w / 2 + 4, y - 11);
+      }
+    }
+    if (S.sc) { const l = ord[0], q = pontoPista(pi, l.dist + 0.012); ctx.fillStyle = '#ffd21f'; ctx.beginPath(); ctx.arc(q.x, q.y, 6, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.font = '700 7px sans-serif'; ctx.fillText('SC', q.x - 5, q.y + 2.5); }
+    if (S.w > 0.05) {
+      ctx.strokeStyle = `rgba(160,190,220,${0.15 + S.w * 0.35})`; ctx.lineWidth = 1;
+      for (const g of chuvaGotas) { g[1] += 6; g[0] -= 1.5; if (g[1] > H) { g[1] = -10; g[0] = Math.random() * W + 40; } ctx.beginPath(); ctx.moveTo(g[0], g[1]); ctx.lineTo(g[0] - 3, g[1] + 9); ctx.stroke(); }
+    }
+    const band = $('#cBand');
+    if (band) { const txt = S.fimLider ? 'BANDEIRADA' : S.sc ? 'SAFETY CAR' : ''; band.textContent = txt; band.className = 'c-band' + (txt ? '' : ' oculto') + (S.sc && !S.fimLider ? ' sc' : ''); }
+  }
+  function mostraDecisao(ev) {
+    pausa = ev;
+    const d = $('#cDec'), dica = G.eng.st.estrategia >= 2.5;
+    d.innerHTML = `<div class="dec-card"><span class="k">Rádio · volta ${Math.max(1, S.voltaLider)}</span><h3 id="cDecT">${esc(ev.titulo)}</h3>
+      <p class="fala"><b>${esc(ev.quem)}:</b> ${esc(ev.fala)}</p>
+      <div class="dec-ops">${ev.ops.map((o, i) => `<button type="button" class="bt ${i === 0 ? 'am' : 'cl'}" data-op="${i}">${esc(o.t)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}${dica && i === ev.rec ? '<em>os dados recomendam</em>' : ''}</button>`).join('')}</div>
+      ${dica ? '' : '<p class="nota">Com mais estrela em Estratégia, os dados passam a mostrar a melhor opção.</p>'}</div>`;
+    d.classList.remove('oculto');
+    d.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { ev.ops[+b.dataset.op].f(); S.decisoes++; S.recalc = 0; d.classList.add('oculto'); pausa = null; tPrev = performance.now(); dom(); });
+    setTimeout(() => { const b = d.querySelector('[data-op]'); if (b) b.focus({ preventScroll: true }); }, 30);
+  }
+  function quadro(t) {
+    if (!vivo || !cv.isConnected) return;
+    const dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
+    if (!pausa) {
+      let sim = dt * 14 * vel;
+      while (sim > 0 && !pausa) {
+        const st = Math.min(0.5, sim); sim -= st;
+        passo(S, st);
+        const ev = checaRadio(S);
+        if (ev) { if (window.__VEL === 0) decideAuto(S, ev); else mostraDecisao(ev); }
+        if (corridaAcabou(S)) { desenha(); return termina(); }
+      }
+    }
+    desenha();
+    if (t - ultDom > 250) { ultDom = t; dom(); }
+    requestAnimationFrame(quadro);
+  }
+  dom(); desenha();
+  if (window.__VEL === 0) { simulaInteira(S); return termina(); }
+  requestAnimationFrame(quadro);
+}
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function miniPista(circ, w = 220, h = 140, cor = '#ffb000') {
+  const pi = pista(circ), k = Math.min(w / 640, h / 400), ox = (w - 640 * k) / 2, oy = (h - 400 * k) / 2;
+  const d = pi.pts.map((p, i) => `${i ? 'L' : 'M'}${(ox + p.x * k).toFixed(1)} ${(oy + p.y * k).toFixed(1)}`).join('') + 'Z';
+  const s = pi.pts[0];
+  return `<svg class="minipista" viewBox="0 0 ${w} ${h}" role="img" aria-label="Traçado de ${esc(circ.cidade)}"><path d="${d}" fill="none" stroke="#3c4757" stroke-width="7" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linejoin="round"/><rect x="${(ox + s.x * k - 2).toFixed(1)}" y="${(oy + s.y * k - 5).toFixed(1)}" width="4" height="10" fill="#fff"/></svg>`;
+}
+
+/* ===================== TELAS: início, central, fim de semana, resultado, paddock, fim de ano ===================== */
+const $ = s => document.querySelector(s);
+const VEL = () => (window.__VEL ?? 1);
+const pnL = p => p === 'D' ? 'M' : p === 'M' ? 'S' : p;
+function topo() {
+  const t = $('#topoInfo');
+  if (!G || !G.eqId) { t.innerHTML = ''; return; }
+  const e = equipe(G.eqId);
+  t.innerHTML = `<span class="chip" style="--c:${CATS[G.cat].cor}">${CATS[G.cat].curto}</span><span class="chip eq" style="--c:${e.cor}">${esc(e.nome)}</span><span class="chip">${G.ano}</span>`;
+}
+function tela(html) { $('#tela').innerHTML = html; window.scrollTo({ top: 0 }); topo(); }
+function barra(v, cor = '#ffb000', rot = '') { return `<div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}" aria-label="${esc(rot)}"><i style="width:${clamp(v)}%;background:${cor}"></i></div>`; }
+const corAfin = a => a >= 70 ? '#2ecc71' : a >= 45 ? '#ffb000' : '#ff5a4f';
+const txtAfin = a => a >= 80 ? 'te adora' : a >= 65 ? 'confia em você' : a >= 45 ? 'neutro' : a >= 25 ? 'desconfiado' : 'em atrito';
+
+/* ---------- início ---------- */
+function telaInicio() {
+  const s = carrega();
+  tela(`<section class="hero">
+    <div class="hero-txt"><span class="k">Simulador de engenheiro de corrida</span>
+      <h1>BOX<span>BOX</span></h1>
+      <p class="lead">O piloto acelera. <b>Você decide</b>: acerto do carro, estratégia de pneus, hora do box, chuva, safety car e o que falar no rádio.</p>
+      <ul class="feitos"><li>Três categorias: <b>Base</b> (10 corridas), <b>Acesso</b> (16) e <b>Mundial</b> (24)</li><li>Afinidade com cada piloto e respeito do chefe</li><li>Propostas, salários e pilotos que te levam junto quando trocam de equipe</li></ul>
+    </div>
+    <div class="hero-form">
+      ${s ? `<button class="bt am grande" id="btCont" type="button">Continuar carreira<small>${esc(s.G.eng.nome)} · ${s.G.ano} · ${CATS[s.G.cat].nome} · ${esc(s.G.E[s.G.eqId].nome)}</small></button><hr>` : ''}
+      <label for="inNome">Seu nome de engenheiro(a)</label>
+      <input id="inNome" maxlength="24" value="" placeholder="Ex.: Romulo Freitas" autocomplete="off">
+      <button class="bt am grande" id="btBase" type="button">Começar na Fórmula Base<small>carreira completa, do zero (${CATS.base.ref})</small></button>
+      <div class="dupla"><button class="bt cl" id="btAcesso" type="button">Prévia: Acesso<small>${CATS.acesso.ref}</small></button><button class="bt cl" id="btMundial" type="button">Prévia: Mundial<small>${CATS.mundial.ref}</small></button></div>
+      <p class="nota">Equipes, pilotos e categorias são fictícios; as cidades do calendário são reais. A carreira é salva neste navegador.</p>
+    </div></section>`);
+  const nome = () => ($('#inNome').value.trim() || 'Engenheiro');
+  if (s) $('#btCont').onclick = () => { G = s.G; _id = s._id; telaCentral(); };
+  $('#btBase').onclick = () => comeca(nome(), 'base');
+  $('#btAcesso').onclick = () => comeca(nome(), 'acesso');
+  $('#btMundial').onclick = () => comeca(nome(), 'mundial');
+}
+function comeca(nome, cat) {
+  if (carrega() && !confirm('Começar de novo apaga a carreira salva. Continuar?')) return;
+  novaCarreira({ nome, cat });
+  // propostas iniciais: equipes do meio para baixo
+  const eqs = equipesCat(cat).sort((a, b) => a.perf - b.perf).slice(0, Math.ceil(equipesCat(cat).length * 0.6)).sort(() => R() - 0.5).slice(0, 3);
+  G.contrato = { eq: null, ate: G.ano - 1 };
+  const ofs = eqs.map(e => ({ id: nid('o'), eq: e.id, cat, origem: 'desempenho', interesse: 'medio', piloto: pick(e.pil), sal: salarioPara(e, G.eng.rep), anos: 2 }));
+  ofs.forEach(o => o.bonus = Math.round(o.sal * 0.04));
+  telaPropostas(ofs, true);
+}
+
+/* ---------- propostas (início e fim de ano) ---------- */
+const ORIGEM_TXT = { renovacao: 'Renovação', desempenho: 'Pelo seu desempenho', piloto: 'O piloto pediu você', sem: 'Sem interesse' };
+const INT_TXT = { alto: 'Interesse alto', medio: 'Interesse médio', baixo: 'Interesse baixo', nenhum: 'Sem interesse' };
+function cartaoOferta(o, podeNegociar = true) {
+  const e = equipe(o.eq);
+  if (o.origem === 'sem') return `<article class="oferta sem" style="--c:${e.cor}"><header><b>${esc(e.nome)}</b><span class="chip">${CATS[e.cat].curto}</span></header>
+    <p>Carro ${estrelas(estEquipe(e))}</p><p class="nota">Esta equipe ainda não te conhece. Reputação necessária: cerca de <b>${o.req}</b> (a sua: ${Math.round(G.eng.rep)}).</p></article>`;
+  const p = piloto(o.piloto);
+  return `<article class="oferta ${o.origem}" style="--c:${e.cor}" data-of="${o.id}"><header><b>${esc(e.nome)}</b><span class="chip" style="--c:${CATS[e.cat].cor}">${CATS[e.cat].curto}</span></header>
+    <p class="orig ${o.origem}">${ORIGEM_TXT[o.origem]}${o.origem === 'piloto' ? `: <b>${esc(nomeP(p))}</b>` : ''}</p>
+    <dl><dt>Carro</dt><dd>${estrelas(estEquipe(e))}</dd>
+      <dt>Seu piloto</dt><dd>${esc(nomeP(p))} ${estrelas(estPiloto(p))}<small>${TEMPERAMENTOS[p.temp].nome} · afinidade ${afin(p.id)}</small></dd>
+      <dt>Salário</dt><dd><b>${fmtDin(o.sal)}</b> por ano<small>+ ${fmtDin(o.bonus)} por pódio</small></dd>
+      <dt>Contrato</dt><dd>${o.anos} ano${o.anos > 1 ? 's' : ''} · ${INT_TXT[o.interesse]}</dd></dl>
+    <div class="acoes"><button class="bt am" data-aceita="${o.id}" type="button">Assinar</button>${podeNegociar && !o.negociou ? `<button class="bt cl" data-pede="${o.id}" type="button">Pedir +20%</button>` : ''}</div></article>`;
+}
+function telaPropostas(ofs, inicio, fimAno) {
+  const ativas = ofs.filter(o => !o.retirada);
+  tela(`<section class="painel largo"><span class="k">${inicio ? 'Seu primeiro emprego' : 'Mercado de engenheiros · ' + G.ano}</span>
+    <h2>${inicio ? 'Escolha onde começar' : 'Propostas para ' + (G.ano + 1)}</h2>
+    <p>${inicio ? `Três equipes da ${CATS[G.cat].nome} querem um engenheiro de corrida. Você trabalha com um piloto: ele toma decisões na pista, mas quem fala no rádio é você.` :
+      fimAno.semRenovacao ? '<b>O chefe não renovou seu contrato.</b> O respeito dele por você estava baixo demais.' : G.contrato.ate > G.ano ? `Você tem contrato com a ${esc(equipe(G.eqId).nome)} até ${G.contrato.ate}. Pode ficar ou aceitar uma proposta.` : 'Seu contrato acabou. Veja quem quer você.'}</p>
+    <div class="ofertas">${ativas.map(o => cartaoOferta(o, !inicio)).join('')}</div>
+    ${!inicio && G.contrato.ate > G.ano ? '<div class="acoes"><button class="bt vz" id="btFica" type="button">Ficar na minha equipe</button></div>' : ''}
+    <p class="nota" id="negMsg"></p></section>`);
+  document.querySelectorAll('[data-aceita]').forEach(b => b.onclick = () => {
+    const o = ofs.find(x => x.id === b.dataset.aceita);
+    aceitaOferta(o); G.fimAno = null;
+    if (inicio) { G.afin[o.piloto] = 55; novaTemporada(); salva(); return telaCentral(`Bem-vindo à ${equipe(o.eq).nome}! ${equipe(o.eq).chefe}, o chefe, espera ver a equipe entre as ${metaChefe()} primeiras.`); }
+    proximoAno(); salva(); telaCentral(`Contrato assinado com a ${equipe(o.eq).nome}: ${fmtDin(o.sal)} por ano.`);
+  });
+  document.querySelectorAll('[data-pede]').forEach(b => b.onclick = () => {
+    const o = ofs.find(x => x.id === b.dataset.pede);
+    o.negociou = 1;
+    const ok = R() < { alto: 0.8, medio: 0.5, baixo: 0.25 }[o.interesse];
+    if (ok) { o.sal = Math.round(o.sal * 1.2 / 5) * 5; o.bonus = Math.round(o.sal * 0.04); telaPropostas(ofs, inicio, fimAno); $('#negMsg').textContent = `A ${equipe(o.eq).nome} topou: ${fmtDin(o.sal)} por ano.`; }
+    else { o.retirada = 1; telaPropostas(ofs, inicio, fimAno); $('#negMsg').textContent = `A ${equipe(o.eq).nome} achou caro e retirou a proposta.`; }
+  });
+  if ($('#btFica')) $('#btFica').onclick = () => { G.fimAno = null; proximoAno(); salva(); telaCentral('Você segue na equipe.'); };
+  if (!inicio && !ativas.some(o => o.origem !== 'sem') && G.contrato.ate <= G.ano) {
+    const e = equipesCat('base').sort((a, b) => a.perf - b.perf)[0];
+    ofs.push({ id: nid('o'), eq: e.id, cat: 'base', origem: 'desempenho', interesse: 'medio', piloto: pick(e.pil), sal: salarioPara(e, G.eng.rep), bonus: 2, anos: 1 });
+    telaPropostas(ofs, inicio, fimAno);
+  }
+}
+function metaChefe() { const e = equipe(G.eqId), n = equipesCat(G.cat).length, r = equipesCat(G.cat).sort((a, b) => b.perf - a.perf).findIndex(x => x.id === e.id) + 1; return Math.min(n, Math.max(1, r + (r > 3 ? -1 : 0))); }
+
+/* ---------- central da carreira ---------- */
+let abaCentral = 'class';
+function telaCentral(aviso) {
+  const t = G.temp, cat = CATS[G.cat], e = equipe(G.eqId), p = piloto(G.pilotoId), cps = companheiros().map(piloto);
+  if (t.rodada >= t.cal.length) return telaFimAno();
+  const circ = CIRC[t.cal[t.rodada]], meta = metaChefe();
+  tela(`${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}
+  <section class="central">
+    <article class="cartao prox">
+      <span class="k">Rodada ${t.rodada + 1} de ${t.cal.length} · ${cat.nome}</span>
+      <div class="prox-in">${miniPista(circ, 240, 150, e.cor)}<div><h2>${esc(circ.gp)}</h2><p>${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]}</p>
+        <div class="chips"><span class="chip">${cat.voltas} voltas</span><span class="chip">${circ.ultra > .6 ? 'fácil ultrapassar' : circ.ultra > .35 ? 'ultrapassagem média' : 'difícil ultrapassar'}</span><span class="chip">${circ.desg > 1.15 ? 'gasta muito pneu' : circ.desg < .9 ? 'gasta pouco pneu' : 'desgaste normal'}</span><span class="chip ${circ.chuva > .3 ? 'chuva' : ''}">chuva: ${prevChuva(circ)}</span></div></div></div>
+      <div class="acoes"><button class="bt am" id="btFds" type="button">Ir para o fim de semana</button><button class="bt cl" id="btSim" type="button">Simular corrida</button></div>
+    </article>
+    <article class="cartao piloto" style="--c:${e.cor}">
+      <span class="k">Seu piloto</span>
+      <div class="pil"><span class="num">${p.num}</span><div><h3>${esc(nomeP(p))}</h3><small>${p.nac} · ${p.idade} anos · ${TEMPERAMENTOS[p.temp].nome}</small>${estrelas(estPiloto(p))}</div></div>
+      <p class="nota">${TEMPERAMENTOS[p.temp].txt}.</p>
+      <div class="lin"><span>Afinidade</span>${barra(afin(p.id), corAfin(afin(p.id)), 'Afinidade')}<b>${afin(p.id)}</b></div>
+      ${cps.map(c => `<div class="lin peq"><span>Companheiro: ${esc(nomeP(c))}</span>${barra(afin(c.id), corAfin(afin(c.id)), 'Afinidade')}<b>${afin(c.id)}</b></div>`).join('')}
+    </article>
+    <article class="cartao voce">
+      <span class="k">Você · ${esc(G.eng.nome)}</span>
+      <dl class="skills"><dt>Acerto</dt><dd>${estrelas(G.eng.st.acerto)}</dd><dt>Estratégia</dt><dd>${estrelas(G.eng.st.estrategia)}</dd><dt>Rádio</dt><dd>${estrelas(G.eng.st.radio)}</dd></dl>
+      <div class="lin"><span>Respeito do chefe</span>${barra(G.respeito, '#3aa0ff', 'Respeito')}<b>${Math.round(G.respeito)}</b></div>
+      <div class="lin"><span>Reputação no paddock</span>${barra(G.eng.rep, '#b07cff', 'Reputação')}<b>${Math.round(G.eng.rep)}</b></div>
+      <p class="nota">Meta do chefe (${esc(e.chefe)}): equipe entre as <b>${meta}</b> primeiras. Contrato até ${G.contrato.ate} · ${fmtDin(G.contrato.sal)}/ano · ganhos na carreira: ${fmtDin(G.eng.ganhos)}</p>
+    </article>
+  </section>
+  <section class="abas"><div class="tabs" role="tablist">${[['class', 'Classificação'], ['cal', 'Calendário'], ['rel', 'Relações'], ['car', 'Carreira'], ['grid', 'Grid']].map(([k, n]) => `<button role="tab" type="button" aria-selected="${abaCentral === k}" data-aba="${k}">${n}</button>`).join('')}</div><div id="aba"></div></section>
+  <p class="rodape"><button class="link" id="btSair" type="button">Sair para o início</button></p>`);
+  $('#btFds').onclick = () => fimDeSemana(circ);
+  $('#btSim').onclick = () => simulaRapido(circ);
+  $('#btSair').onclick = () => { salva(); telaInicio(); };
+  document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { abaCentral = b.dataset.aba; document.querySelectorAll('[data-aba]').forEach(x => x.setAttribute('aria-selected', x === b)); desenhaAba(); });
+  desenhaAba();
+}
+function prevChuva(circ) {
+  const pr = Math.round(circ.chuva * 100);
+  if (G.eng.st.estrategia >= 3) return `${pr}%`;
+  const m = G.eng.st.estrategia >= 2 ? 10 : 20;
+  return `${Math.max(0, pr - m)} a ${Math.min(100, pr + m)}%`;
+}
+function desenhaAba() {
+  const a = $('#aba'), t = G.temp;
+  if (abaCentral === 'class') {
+    const tp = tabelaPilotos(), te = tabelaEquipes();
+    a.innerHTML = `<div class="duas"><div><h3>Pilotos</h3><ol class="tab">${tp.map((x, i) => `<li class="${x.p.id === G.pilotoId ? 'meu' : x.p.eq === G.eqId ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.p.eq).cor}"></i><span>${esc(nomeP(x.p))}</span><em>${x.pts}</em></li>`).join('')}</ol></div>
+      <div><h3>Equipes</h3><ol class="tab">${te.map((x, i) => `<li class="${x.e.id === G.eqId ? 'meu' : ''}"><b>${i + 1}</b><i style="background:${x.e.cor}"></i><span>${esc(x.e.nome)}</span><em>${x.pts}</em></li>`).join('')}</ol></div></div>`;
+  } else if (abaCentral === 'cal') {
+    a.innerHTML = `<ol class="cal">${t.cal.map((cid, i) => { const r = t.res[i], c = CIRC[cid]; const meu = r && r.meu; return `<li class="${i === t.rodada ? 'agora' : ''}"><b>${i + 1}</b><span>${esc(c.gp)}<small>${esc(c.cidade)}</small></span>${r ? `<em>${r.ordem[0] ? esc(piloto(r.ordem[0]).sob) : '–'}</em><strong>${meu ? (meu.pos ? 'P' + meu.pos : 'ABAND.') : ''}</strong>` : '<em></em><strong></strong>'}</li>`; }).join('')}</ol>`;
+  } else if (abaCentral === 'rel') {
+    const ids = new Set([...pilotosCat(G.cat).map(p => p.id), ...Object.keys(G.afin).filter(id => piloto(id) && piloto(id).eq)]);
+    const lista = [...ids].map(piloto).sort((x, y) => afin(y.id) - afin(x.id));
+    a.innerHTML = `<p class="nota">Afinidade alta faz o piloto confiar no seu rádio e, se ele mudar de equipe, pedir você. O respeito do chefe decide a renovação; a reputação traz propostas de outras equipes.</p>
+      <ol class="rel">${lista.map(p => `<li class="${p.id === G.pilotoId ? 'meu' : ''}"><i style="background:${equipe(p.eq).cor}"></i><span>${esc(nomeP(p))}<small>${esc(equipe(p.eq).nome)} · ${CATS[p.cat].curto} · ${TEMPERAMENTOS[p.temp].nome}</small></span>${barra(afin(p.id), corAfin(afin(p.id)), 'Afinidade')}<em>${afin(p.id)} · ${txtAfin(afin(p.id))}</em></li>`).join('')}</ol>`;
+  } else if (abaCentral === 'car') {
+    a.innerHTML = `<dl class="resumo"><dt>Corridas</dt><dd>${G.eng.corridas}</dd><dt>Vitórias</dt><dd>${G.eng.vit}</dd><dt>Pódios</dt><dd>${G.eng.pod}</dd><dt>Ganhos</dt><dd>${fmtDin(G.eng.ganhos)}</dd><dt>Títulos</dt><dd>${G.eng.titulos.length ? G.eng.titulos.map(esc).join('<br>') : '–'}</dd></dl>
+      ${G.hist.length ? `<ol class="hist">${G.hist.map(h => `<li><b>${h.ano}</b><i style="background:${h.cor}"></i><span>${esc(h.eq)} · ${CATS[h.cat].curto}<small>com ${esc(h.piloto)}</small></span><em>${h.pos}º no campeonato${h.vit ? ` · ${h.vit} vitória${h.vit > 1 ? 's' : ''}` : ''}</em></li>`).join('')}</ol>` : '<p class="nota">Sua história começa agora.</p>'}`;
+  } else {
+    a.innerHTML = `<div class="grid-eq">${equipesCat(G.cat).sort((x, y) => y.perf - x.perf).map(e => `<div class="ge" style="--c:${e.cor}"><b>${esc(e.nome)}</b>${estrelas(estEquipe(e))}${e.pil.map(id => { const p = piloto(id); return `<span>#${p.num} ${esc(nomeP(p))} ${estrelas(estPiloto(p))}</span>`; }).join('')}</div>`).join('')}</div>`;
+  }
+}
+
+/* ---------- fim de semana: treino, acerto e classificação ---------- */
+const BAL = ['dianteira', 'neutro', 'traseira'];
+const BAL_TXT = { dianteira: 'Mais carga na dianteira', neutro: 'Equilíbrio neutro', traseira: 'Mais carga na traseira' };
+function fimDeSemana(circ) {
+  const p = piloto(G.pilotoId), e = equipe(G.eqId);
+  const ideal = { asa: circ.asa, bal: pick(BAL) };
+  const acerta = R() < clamp(0.45 + afin(p.id) / 250 + G.eng.st.acerto * 0.06, 0, 0.95);
+  const dito = acerta ? ideal.bal : pick(BAL.filter(b => b !== ideal.bal));
+  const fala = { dianteira: '"O carro sai de frente nas curvas lentas, não quer virar."', traseira: '"A traseira está solta na saída das curvas, mal consigo acelerar."', neutro: '"O equilíbrio está bom. Só falta um pouco de velocidade."' }[dito];
+  const asaFala = G.eng.st.acerto >= 2.5 ? ` Pelos dados, ${circ.asa === 'baixa' ? 'as retas pedem pouca asa' : circ.asa === 'alta' ? 'as curvas lentas pedem muita asa' : 'o meio-termo de asa funciona'}.` : '';
+  const vidas = ['M', 'D', 'H'].map(pn => `${PNEUS[pn].nome}: ~${Math.round(vidaPneu(G.cat, circ, pn))} voltas`).join(' · ');
+  tela(`<section class="painel largo fds"><span class="k">Treino livre · ${esc(circ.gp)}</span>
+    <div class="fds-topo">${miniPista(circ, 200, 120, e.cor)}<div><h2>Acerto do carro</h2><p>${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]} · ${CATS[G.cat].voltas} voltas · chance de chuva ${prevChuva(circ)}</p></div></div>
+    <div class="radio-fala"><b>${esc(p.sob)} no rádio:</b> ${esc(fala)}${asaFala ? `<span class="nota">${esc(asaFala)}</span>` : ''}<small>A leitura do piloto é mais confiável quanto maior a afinidade (${afin(p.id)}) e a sua estrela em Acerto.</small></div>
+    <form id="fAcerto" class="acerto">
+      <fieldset><legend>Asa</legend>${['baixa', 'media', 'alta'].map(a => `<label><input type="radio" name="asa" value="${a}" ${a === 'media' ? 'checked' : ''}> ${ASA_TXT[a]}</label>`).join('')}</fieldset>
+      <fieldset><legend>Balanço</legend>${BAL.map(b => `<label><input type="radio" name="bal" value="${b}" ${b === 'neutro' ? 'checked' : ''}> ${BAL_TXT[b]}</label>`).join('')}</fieldset>
+      <fieldset><legend>Pneu de largada</legend>${['M', 'D', 'H'].map(pn => `<label><input type="radio" name="pn" value="${pn}" ${pn === 'D' ? 'checked' : ''}> <span class="pn ${pn}">${pnL(pn)}</span> ${PNEUS[pn].nome}</label>`).join('')}<small>${vidas}${CATS[G.cat].obrig ? ' · regra: usar dois compostos no seco' : ''}</small></fieldset>
+      <button class="bt am grande" type="submit">Ir para a classificação</button>
+    </form></section>`);
+  $('#fAcerto').onsubmit = ev => {
+    ev.preventDefault();
+    const f = new FormData(ev.target), asa = f.get('asa'), bal = f.get('bal'), largada = f.get('pn');
+    const ord = ['baixa', 'media', 'alta'], da = Math.abs(ord.indexOf(asa) - ord.indexOf(ideal.asa)), db = Math.abs(BAL.indexOf(bal) - BAL.indexOf(ideal.bal));
+    const setup = clamp(0.5 + (da === 0 ? 0.25 : da === 1 ? 0.1 : 0) + (db === 0 ? 0.18 : db === 1 ? 0.06 : 0) + G.eng.st.acerto * 0.02 + G.bonusAcerto, 0, 1);
+    G.bonusAcerto = 0;
+    classificacaoTela(circ, setup, largada, { asa: da === 0, bal: db === 0 });
+  };
+}
+function tempoQuali(p, setup, ultima) {
+  const e = equipe(p.eq);
+  let t = (62 - e.perf) * 0.042 + (74 - p.ritmo) * 0.032 + (1 - setup) * 0.75 + rnd(-1, 1) * (1 - p.cons / 100) * 0.6;
+  if (ultima === 'limite') t += R() < 0.18 ? rnd(0.6, 1.4) : -0.18;
+  return t;
+}
+function gridDe(setupMeu, ultima) {
+  const lista = pilotosCat(G.cat).map(p => ({ p, t: tempoQuali(p, p.id === G.pilotoId ? setupMeu : rnd(0.55, 0.9), p.id === G.pilotoId ? ultima : null) }));
+  return lista.sort((a, b) => a.t - b.t);
+}
+function classificacaoTela(circ, setup, largada, acertos) {
+  const p = piloto(G.pilotoId);
+  tela(`<section class="painel largo"><span class="k">Classificação · ${esc(circ.gp)}</span><h2>Última tentativa</h2>
+    <p>O acerto ficou ${setup > 0.85 ? '<b>muito bom</b>' : setup > 0.7 ? '<b>bom</b>' : setup > 0.6 ? 'razoável' : '<b>ruim</b>'}${acertos.asa ? ' (a asa estava certa' : ' (a asa não era a ideal'}${acertos.bal ? ', o balanço também)' : ', o balanço não)'}. Sobrou uma volta rápida para ${esc(p.sob)}.</p>
+    <div class="acoes"><button class="bt am" id="qLim" type="button">Volta no limite<small>ganha uns décimos, mas pode errar</small></button><button class="bt cl" id="qSeg" type="button">Volta limpa<small>sem risco</small></button></div></section>`);
+  const vai = ult => {
+    const g = gridDe(setup, ult), pos = g.findIndex(x => x.p.id === G.pilotoId) + 1, t0 = g[0].t;
+    tela(`<section class="painel largo"><span class="k">Grid de largada · ${esc(circ.gp)}</span><h2>${esc(p.sob)} larga em ${pos}º</h2>
+      <ol class="grid-q">${g.map((x, i) => `<li class="${x.p.id === G.pilotoId ? 'meu' : x.p.eq === G.eqId ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.p.eq).cor}"></i><span>${esc(nomeP(x.p))}<small>${esc(equipe(x.p.eq).nome)}</small></span><em>${i ? '+' + (x.t - t0).toFixed(3).replace('.', ',') : 'pole'}</em></li>`).join('')}</ol>
+      <div class="acoes"><button class="bt am grande" id="btLarga" type="button">Luzes apagadas: largar!</button></div></section>`);
+    $('#btLarga').onclick = () => {
+      const S = novaCorrida({ cat: G.cat, circ, grid: g.map(x => x.p.id), setup, largada, meu: G.pilotoId, comp: companheiros()[0] });
+      S.exp = esperado(G.pilotoId); S.grid = pos;
+      corridaAoVivo(S, S => telaResultado(S));
+    };
+  };
+  $('#qLim').onclick = () => vai('limite'); $('#qSeg').onclick = () => vai('segura');
+}
+function simulaRapido(circ) {
+  const ideal = circ.asa, setup = clamp(0.62 + G.eng.st.acerto * 0.05 + rnd(-0.08, 0.08), 0, 1);
+  const g = gridDe(setup, 'segura');
+  const S = novaCorrida({ cat: G.cat, circ, grid: g.map(x => x.p.id), setup, largada: 'D', meu: G.pilotoId, comp: companheiros()[0] });
+  S.exp = esperado(G.pilotoId); S.grid = g.findIndex(x => x.p.id === G.pilotoId) + 1; S.simulada = 1;
+  simulaInteira(S);
+  telaResultado(S);
+}
+
+/* ---------- resultado ---------- */
+function telaResultado(S) {
+  avisos = avisos.filter(a => a);
+  const { ordem, dnf } = classificacao(S), c = S.carros.find(x => x.meu);
+  const pos = c.dnf ? 0 : ordem.indexOf(c) + 1, exp = S.exp;
+  const circ = S.circ;
+  // efeitos da corrida
+  const dif = c.dnf ? -6 : exp - pos;
+  mexeResp(clamp(Math.round(dif * 0.9), -6, 7) - (c.dnf === 'quebra' && c.estoura ? 4 : 0), c.dnf ? 'abandono' : dif >= 0 ? 'resultado acima do esperado' : 'resultado abaixo do esperado');
+  mexeRep((clamp(dif * 0.25, -1.5, 2) + (pos === 1 ? 1.5 : pos && pos <= 3 ? 0.6 : 0)) * (dif > 0 ? 1 - G.eng.rep / 125 : 1) * (CATS[G.cat].nivel === 1 ? 1 : 1.3), pos === 1 ? 'vitória' : pos && pos <= 3 ? 'pódio' : 'desempenho');
+  mexeAfin(c.id, clamp(Math.round(dif * 0.5), -4, 3) + (pos && pos <= 3 ? 1 : 0) - (afin(c.id) > 85 ? 1 : 0), 'resultado da corrida');
+  const salCorrida = G.contrato.sal / CATS[G.cat].corridas, bonus = pos && pos <= 3 ? G.contrato.bonus : 0;
+  G.eng.ganhos += salCorrida + bonus; G.eng.corridas++; G.eng.xp += 10;
+  if (pos === 1) G.eng.vit++; if (pos && pos <= 3) G.eng.pod++;
+  if (S.melhorVolta.id) { /* registrado na tabela */ }
+  registraResultado(circ.id, ordem.map(x => x.id), dnf.map(x => x.id), { meu: { pos, grid: S.grid }, vr: S.melhorVolta.id });
+  G.flags.ultimoDnf = c.dnf || null;
+  const ganhos = avisos.splice(0);
+  const lider = ordem[0], comentario = c.dnf ? `"Não era o fim de semana. Vamos entender o que aconteceu." – ${equipe(G.eqId).chefe}` : dif >= 3 ? `"Corrida fantástica do muro. É isso que eu quero ver!" – ${equipe(G.eqId).chefe}` : dif >= 0 ? `"Fizemos o nosso trabalho." – ${equipe(G.eqId).chefe}` : `"Esperava mais. Precisamos de decisões melhores." – ${equipe(G.eqId).chefe}`;
+  const tp = tabelaPilotos(), minhaPos = tp.findIndex(x => x.p.id === G.pilotoId) + 1;
+  tela(`<section class="painel largo"><span class="k">Resultado · ${esc(circ.gp)} · rodada ${G.temp.rodada} de ${G.temp.cal.length}</span>
+    <h2>${c.dnf ? `${esc(c.p.sob)} abandonou` : pos === 1 ? `VITÓRIA de ${esc(c.p.sob)}!` : pos <= 3 ? `Pódio: ${esc(c.p.sob)} em ${pos}º` : `${esc(c.p.sob)} terminou em ${pos}º`}</h2>
+    <p>Largou em ${S.grid}º · esperado: ${exp}º · ${S.decisoes} decisões no rádio${S.simulada ? ' (corrida simulada)' : ''}. ${esc(comentario)}</p>
+    <div class="duas">
+      <ol class="res">${ordem.map((x, i) => `<li class="${x.meu ? 'meu' : x.id === S.comp ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${x.e.cor}"></i><span>${esc(nomeP(x.p))}<small>${esc(x.e.nome)}${x.pen ? ' · +' + x.pen + 's' : ''}${S.melhorVolta.id === x.id ? ' · volta mais rápida' : ''}</small></span><em>${i < 10 ? '+' + PONTOS[i] : ''}</em></li>`).join('')}
+        ${dnf.map(x => `<li class="dnf ${x.meu ? 'meu' : ''}"><b>–</b><i style="background:${x.e.cor}"></i><span>${esc(nomeP(x.p))}<small>${x.dnf === 'batida' ? 'batida' : 'quebra'}</small></span><em>ABAND.</em></li>`).join('')}</ol>
+      <div><h3>O que mudou</h3><ul class="ganhos">${ganhos.map(g => `<li class="${g.startsWith('-') ? 'ruim' : 'bom'}">${esc(g)}</li>`).join('')}<li>${fmtDin(salCorrida + bonus)} recebidos${bonus ? ' (com bônus de pódio)' : ''}</li></ul>
+        <h3>Campeonato</h3><ol class="tab">${tp.slice(0, 6).map((x, i) => `<li class="${x.p.id === G.pilotoId ? 'meu' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.p.eq).cor}"></i><span>${esc(nomeP(x.p))}</span><em>${x.pts}</em></li>`).join('')}</ol>
+        ${minhaPos > 6 ? `<p class="nota">${esc(c.p.sob)} é o ${minhaPos}º no campeonato.</p>` : ''}</div></div>
+    <div class="acoes"><button class="bt am grande" id="btSegue" type="button">Continuar</button></div></section>`);
+  salva();
+  $('#btSegue').onclick = () => { const carta = sorteiaCarta(); if (carta) telaCarta(carta); else telaCentral(); };
+}
+
+/* ---------- paddock: decisões entre corridas ---------- */
+function sorteiaCarta() {
+  if (G.temp.rodada >= G.temp.cal.length) return null;
+  if (R() > 0.6) return null;
+  const ok = CARTAS.filter(c => !(G.flags['c_' + c.id] >= G.ano) && (!c.cond || c.cond()));
+  if (!ok.length) return null;
+  const c = pick(ok); G.flags['c_' + c.id] = c.repete ? 0 : G.ano;
+  return c;
+}
+function telaCarta(c) {
+  const ctx = c.ctx ? c.ctx() : {};
+  tela(`<section class="painel carta"><span class="k">Paddock · entre corridas</span>
+    <div class="quem"><span class="av">${esc((c.quem(ctx) || '?').slice(0, 1))}</span><div><b>${esc(c.quem(ctx))}</b><small>${esc(c.papel ? c.papel(ctx) : '')}</small></div></div>
+    <p class="fala">${esc(c.txt(ctx))}</p>
+    <div class="acoes col">${c.ops.map((o, i) => `<button class="bt ${i ? 'cl' : 'am'}" data-o="${i}" type="button">${esc(o.t)}</button>`).join('')}</div></section>`);
+  document.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
+    avisos = [];
+    const r = c.ops[+b.dataset.o].f(ctx) || '';
+    const lista = avisos.splice(0);
+    salva();
+    tela(`<section class="painel carta"><span class="k">Paddock</span><p class="fala">${esc(r)}</p>${lista.length ? `<ul class="ganhos">${lista.map(g => `<li class="${g.startsWith('-') ? 'ruim' : 'bom'}">${esc(g)}</li>`).join('')}</ul>` : ''}<div class="acoes"><button class="bt am" id="btOk" type="button">Seguir</button></div></section>`);
+    $('#btOk').onclick = () => telaCentral();
+  });
+}
+const outroPiloto = () => pick(pilotosCat(G.cat).filter(p => p.eq !== G.eqId));
+const CARTAS = [
+  { id: 'asa_teste', quem: () => piloto(G.pilotoId).sob, papel: () => 'seu piloto', txt: () => 'No treino livre, quero testar uma asa diferente do plano. Confia em mim?',
+    ops: [{ t: 'Pode testar', f: () => { mexeAfin(G.pilotoId, 5, 'confiou nele'); if (R() < 0.45) { G.bonusAcerto = 0.08; return 'Ele achou um acerto melhor: bônus no próximo fim de semana.'; } return 'O teste não rendeu nada, mas ele gostou da confiança.'; } },
+      { t: 'Segue o plano', f: () => { mexeAfin(G.pilotoId, -3, 'vetou o teste'); mexeResp(2, 'disciplina'); return 'O programa de treino seguiu como planejado.'; } }] },
+  { id: 'foco_comp', cond: () => { const cp = companheiros()[0]; return cp && G.temp.rodada >= 3 && (G.temp.pts[cp] || 0) - (G.temp.pts[G.pilotoId] || 0) >= 15; },
+    quem: () => equipe(G.eqId).chefe, papel: () => 'chefe da equipe', txt: () => `O ${piloto(companheiros()[0]).sob} está bem à frente no campeonato. Quero você ajudando ele também.`,
+    ops: [{ t: 'Combinado, a equipe vem primeiro', f: () => { mexeResp(6, 'espírito de equipe'); mexeAfin(G.pilotoId, -6, 'se sentiu deixado de lado'); return 'O chefe gostou. Seu piloto, nem tanto.'; } },
+      { t: 'Meu piloto vem primeiro', f: () => { mexeResp(-5, 'contrariou o chefe'); mexeAfin(G.pilotoId, 7, 'você bancou ele'); return 'Seu piloto soube e te agradeceu.'; } }] },
+  { id: 'rival_dica', ctx: () => ({ r: outroPiloto() }), quem: x => nomeP(x.r), papel: x => equipe(x.r.eq).nome, txt: () => 'Ei, como vocês acertaram a traseira na última corrida? Fica entre nós.',
+    ops: [{ t: 'Dá uma dica', f: x => { mexeAfin(x.r.id, 12, 'você ajudou'); if (R() < 0.3) { mexeResp(-8, 'vazou informação'); return 'O chefe descobriu. Não pegou bem.'; } return 'Ele ficou te devendo uma.'; } },
+      { t: 'Segredo de equipe', f: x => { mexeAfin(x.r.id, -2); mexeResp(2, 'lealdade'); return 'Ele entendeu. Ou fingiu entender.'; } }] },
+  { id: 'jornal', quem: () => 'Paula Antunes', papel: () => 'jornalista', txt: () => `O ${piloto(G.pilotoId).sob} merece continuar na equipe no ano que vem?`,
+    ops: [{ t: '"Merece. É o melhor com quem já trabalhei."', f: () => { mexeAfin(G.pilotoId, 6, 'leu a entrevista'); mexeRep(1, 'boa entrevista'); return 'A frase rodou o paddock.'; } },
+      { t: '"Ainda precisa evoluir."', f: () => { mexeAfin(G.pilotoId, -6, 'leu a entrevista'); mexeResp(3, 'sinceridade'); return 'O chefe gostou da sinceridade. O piloto não.'; } }] },
+  { id: 'sondagem', ctx: () => ({ e: pick(Object.values(G.E).filter(e => e.id !== G.eqId && (e.cat === G.cat ? e.perf > equipe(G.eqId).perf : CATS[e.cat].nivel < CATS[G.cat].nivel))) }),
+    cond: () => G.eng.rep >= 25, quem: x => x.e.chefe, papel: x => 'chefe da ' + x.e.nome, txt: x => `Gostamos do seu trabalho. Vamos conversar no fim do ano?`,
+    ops: [{ t: 'Vamos conversar', f: x => { G.flags.sondado = x.e.id; mexeRep(2, 'está no radar'); if (R() < 0.25) { mexeResp(-6, 'a conversa vazou'); return 'A conversa vazou e seu chefe ficou sabendo.'; } return `A ${x.e.nome} vai lembrar de você no fim do ano.`; } },
+      { t: 'Estou feliz aqui', f: () => { mexeResp(4, 'lealdade'); return 'Seu chefe ficou sabendo e gostou.'; } }] },
+  { id: 'simulador', repete: 1, quem: () => 'Muro da equipe', papel: () => 'simulador', txt: () => 'Quer passar a noite no simulador afinando o acerto da próxima pista?',
+    ops: [{ t: 'Vamos virar a noite', f: () => { G.bonusAcerto = 0.06; G.eng.xp += 5; mexeAfin(G.pilotoId, 2); return 'O carro chega mais acertado no próximo fim de semana.'; } },
+      { t: 'Descansa a equipe', f: () => { mexeResp(1, 'cuidou do time'); return 'Todo mundo dormiu bem.'; } }] },
+  { id: 'abalado', cond: () => G.flags.ultimoDnf === 'batida', quem: () => piloto(G.pilotoId).sob, papel: () => 'seu piloto', txt: () => 'Eu errei. Estraguei o fim de semana de todo mundo.',
+    ops: [{ t: 'Conversa longa, cabeça erguida', f: () => { mexeAfin(G.pilotoId, 7, 'apoio depois da batida'); return 'Ele saiu da conversa outro.'; } },
+      { t: 'Erro faz parte. Próxima.', f: () => { const t = piloto(G.pilotoId).temp; mexeAfin(G.pilotoId, t === 'frio' ? 3 : t === 'sensivel' ? -4 : 0, 'resposta curta'); return 'Página virada.'; } }] },
+  { id: 'trocar_eng', cond: () => afin(G.pilotoId) < 25 && companheiros().length, quem: () => equipe(G.eqId).chefe, papel: () => 'chefe da equipe', txt: () => `O ${piloto(G.pilotoId).sob} pediu outro engenheiro.`,
+    ops: [{ t: 'Peço mais uma chance', f: () => { if (R() < 0.3 + G.eng.st.radio * 0.12) { mexeAfin(G.pilotoId, 15, 'nova chance'); return 'Vocês conversaram e decidiram tentar de novo.'; } trocaPiloto(); return `Não deu. Agora você trabalha com o ${piloto(G.pilotoId).sob}.`; } },
+      { t: 'Aceito trocar de piloto', f: () => { trocaPiloto(); mexeResp(2, 'maturidade'); return `Agora você trabalha com o ${piloto(G.pilotoId).sob}.`; } }] },
+  { id: 'jovem', ctx: () => { const de = ORDEM_CATS[ORDEM_CATS.indexOf(G.cat) - 1]; return { j: de ? pick(pilotosCat(de)) : outroPiloto() }; }, quem: x => nomeP(x.j), papel: x => `${x.j.idade} anos · ${CATS[x.j.cat].nome}`, txt: () => 'Pode olhar meus dados de telemetria? Quero aprender com você.',
+    ops: [{ t: 'Claro, senta aqui', f: x => { mexeAfin(x.j.id, 15, 'você ajudou o jovem'); G.eng.xp += 3; return 'Quem sabe um dia vocês trabalham juntos.'; } },
+      { t: 'Hoje não dá', f: () => 'Ele entendeu.' }] },
+  { id: 'comp_dados', cond: () => companheiros().length, quem: () => piloto(companheiros()[0]).sob, papel: () => 'companheiro de equipe', txt: () => 'Você só passa os dados bons para o seu piloto. Isso não é equipe.',
+    ops: [{ t: 'Divido tudo com você', f: () => { mexeAfin(companheiros()[0], 8, 'dividiu dados'); mexeAfin(G.pilotoId, -4, 'ciúme'); mexeResp(3, 'espírito de equipe'); return 'O clima na garagem melhorou.'; } },
+      { t: 'Cada um com seu trabalho', f: () => { mexeAfin(companheiros()[0], -5); mexeAfin(G.pilotoId, 3, 'lealdade'); return 'O companheiro ficou de cara feia.'; } }] },
+  { id: 'aniversario', quem: () => 'Garagem', papel: () => 'equipe', txt: () => `Hoje é aniversário do ${piloto(G.pilotoId).sob}.`,
+    ops: [{ t: 'Bolo na garagem', f: () => { mexeAfin(G.pilotoId, 5, 'lembrou do aniversário'); G.eng.ganhos -= 0.3; return 'Teve até vela em forma de volante.'; } },
+      { t: 'Mensagem rápida', f: () => { mexeAfin(G.pilotoId, 1); return 'Ele respondeu com um joinha.'; } }] },
+  { id: 'upgrade', quem: () => equipe(G.eqId).chefe, papel: () => 'chefe da equipe', txt: () => 'A fábrica mandou peças novas. Estreamos já ou esperamos os testes?',
+    ops: [{ t: 'Estreia já', f: () => { const e = equipe(G.eqId); if (R() < 0.6) { e.perf += 1.5; return 'Funcionou: o carro ficou mais rápido.'; } e.perf -= 0.8; return 'A peça não funcionou como esperado. O carro piorou um pouco.'; } },
+      { t: 'Espera os testes', f: () => { equipe(G.eqId).perf += 0.6; return 'Evolução pequena, mas segura.'; } }] },
+  { id: 'aumento', cond: () => G.eng.rep > 45, quem: () => 'Corredor do motorhome', papel: () => 'fofoca', txt: () => 'Você descobriu que o engenheiro do seu companheiro ganha mais do que você.',
+    ops: [{ t: 'Pedir aumento ao chefe', f: () => { if (G.respeito >= 62) { G.contrato.sal = Math.round(G.contrato.sal * 1.15 / 5) * 5; mexeResp(-3, 'pediu aumento'); return `Aumento concedido: ${fmtDin(G.contrato.sal)} por ano.`; } mexeResp(-7, 'pediu aumento sem moral'); return 'O chefe disse que primeiro quer ver resultado.'; } },
+      { t: 'Deixa pra lá', f: () => 'Dinheiro não é tudo. Mas ajuda.' }] },
+  { id: 'promessa', cond: () => afin(G.pilotoId) >= 65 && G.temp.rodada >= G.temp.cal.length / 2, quem: () => piloto(G.pilotoId).sob, papel: () => 'seu piloto', txt: () => 'Recebi uma proposta de outra equipe. Se eu for, você vem comigo?',
+    ops: [{ t: '"Se me chamarem, eu vou."', f: () => { G.flags.promessa = G.pilotoId; mexeAfin(G.pilotoId, 8, 'promessa'); if (R() < 0.3) mexeResp(-4, 'o chefe ouviu'); return 'Ele vai pedir você se trocar de equipe.'; } },
+      { t: '"Meu lugar é aqui."', f: () => { mexeAfin(G.pilotoId, -4); mexeResp(4, 'lealdade'); return 'Ele respeitou, mas ficou chateado.'; } }] },
+  { id: 'midia_rival', ctx: () => ({ r: outroPiloto() }), quem: () => 'Paula Antunes', papel: () => 'jornalista', txt: x => `O ${x.r.sob} disse que o ${piloto(G.pilotoId).sob} é perigoso na pista. Quer responder?`,
+    ops: [{ t: 'Responder à altura', f: x => { mexeAfin(G.pilotoId, 5, 'você defendeu ele'); mexeAfin(x.r.id, -10, 'resposta na imprensa'); return 'A polêmica rendeu cliques.'; } },
+      { t: 'Sem comentários', f: () => { mexeResp(2, 'discrição'); return 'O assunto morreu.'; } }] },
+];
+function trocaPiloto() { const cp = companheiros()[0]; if (cp) { G.pilotoId = cp; } }
+
+/* ---------- fim de ano ---------- */
+function telaFimAno() {
+  const out = G.fimAno || (G.fimAno = fimTemporada());
+  // meta do chefe
+  if (!out.metaAplicada) { out.metaAplicada = 1; const meta = metaChefe(); mexeResp(out.posEquipe <= meta ? 8 : -(out.posEquipe - meta) * 3, out.posEquipe <= meta ? 'meta do chefe cumprida' : 'meta do chefe não cumprida'); out.avisos = avisos.splice(0); salva(); }
+  const camp = c => { const x = out.tabelas[c].pilotos[0]; return x ? `${nomeP(x.p)} (${equipe(x.p.eq) ? equipe(x.p.eq).nome : ''})` : '–'; };
+  tela(`<section class="painel largo"><span class="k">Fim da temporada ${out.ano}</span>
+    <h2>${out.posPiloto === 1 ? `CAMPEÃO! ${esc(piloto(G.pilotoId).sob)} levou o título` : `${esc(piloto(G.pilotoId).sob)} terminou em ${out.posPiloto}º`}</h2>
+    <p>Sua equipe foi a ${out.posEquipe}ª entre as equipes da ${CATS[out.cat].nome}.</p>
+    <dl class="resumo">${ORDEM_CATS.slice().reverse().map(c => `<dt>Campeão ${CATS[c].nome}</dt><dd>${esc(camp(c))}</dd>`).join('')}</dl>
+    ${out.avisos && out.avisos.length ? `<ul class="ganhos">${out.avisos.map(g => `<li class="${g.startsWith('-') ? 'ruim' : 'bom'}">${esc(g)}</li>`).join('')}</ul>` : ''}
+    <h3>Evolua como engenheiro</h3><p class="nota">Você tem <b id="pts">${G.eng.pontosSkill}</b> ponto(s). Cada ponto vale meia estrela.</p>
+    <div class="evol">${[['acerto', 'Acerto', 'leitura do piloto e qualidade do acerto'], ['estrategia', 'Estratégia', 'previsão do tempo, radar de chuva e dica nas decisões'], ['radio', 'Rádio', 'ganha afinidade mais rápido e perde menos']].map(([k, n, d]) => `<div><b>${n}</b> ${estrelas(G.eng.st[k])}<small>${d}</small><button class="bt mini am" data-sk="${k}" type="button" ${G.eng.pontosSkill && G.eng.st[k] < 5 ? '' : 'disabled'}>+½ estrela</button></div>`).join('')}</div>
+    <h3>Mercado de pilotos</h3><ul class="news">${out.mercado.slice(0, 10).map(n => `<li>${esc(n)}</li>`).join('') || '<li>Mercado calmo.</li>'}</ul>
+    <div class="acoes"><button class="bt am grande" id="btProp" type="button">Ver propostas</button></div></section>`);
+  document.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { if (G.eng.pontosSkill > 0) { G.eng.st[b.dataset.sk] = Math.min(5, G.eng.st[b.dataset.sk] + 0.5); G.eng.pontosSkill--; salva(); telaFimAno(); } });
+  $('#btProp').onclick = () => telaPropostas(out.ofertas, false, out);
+}
+
+window.__bb = { G: () => G, novaCarreira, telaInicio, telaCentral, comeca, CIRC, simulaRapido, fimDeSemana };
+telaInicio();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,295 @@
+/* ===================== MOTOR: mundo, carreira, campeonato, mercado e contratos ===================== */
+const R = Math.random;
+const rint = (a, b) => a + Math.floor(R() * (b - a + 1));
+const rnd = (a, b) => a + R() * (b - a);
+const pick = l => l[Math.floor(R() * l.length)];
+const clamp = (x, a = 0, b = 100) => Math.max(a, Math.min(b, x));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const meio = x => Math.round(x * 2) / 2;
+const fmtDin = v => v >= 1000 ? `US$ ${(v / 1000).toFixed(v % 1000 ? 2 : 0).replace('.', ',')} milhão${v >= 2000 ? 'ões' : ''}`.replace('milhãoões', 'milhões') : `US$ ${Math.round(v)} mil`;
+let G = null, _id = 1;
+const nid = p => p + (_id++).toString(36);
+
+function estrelasNum(x) { return clamp(meio(x), 0.5, 5); }
+function estrelas(n) {
+  n = estrelasNum(n); let s = '';
+  for (let i = 1; i <= 5; i++) s += n >= i ? '<i class="e ch"></i>' : n >= i - 0.5 ? '<i class="e me"></i>' : '<i class="e va"></i>';
+  return `<span class="estrelas" role="img" aria-label="${String(n).replace('.', ',')} de 5 estrelas">${s}</span>`;
+}
+const valorPiloto = p => p.ritmo * 0.62 + p.cons * 0.14 + p.pneus * 0.1 + p.chuva * 0.14;
+const estPiloto = p => (valorPiloto(p) - 50) / 9.6;
+const estEquipe = e => (e.perf - 56) / 7.6;
+
+/* ---------- geração ---------- */
+function sorteiaPais() { const t = Object.values(PAIS_PESO).reduce((a, b) => a + b, 0); let x = R() * t; for (const [k, v] of Object.entries(PAIS_PESO)) { x -= v; if (x <= 0) return k; } return 'BRA'; }
+const _nomes = new Set();
+function gerarPiloto(cat, idade) {
+  const c = CATS[cat];
+  let nac, fem, nome, sob, k = 0;
+  do { nac = sorteiaPais(); const [fs, ls, ff] = NOMES[nac]; fem = R() < 0.08; nome = fem ? pick(ff) : pick(fs); sob = pick(ls); }
+  while (_nomes.has(nome + ' ' + sob) && ++k < 30);
+  _nomes.add(nome + ' ' + sob);
+  const ritmo = rint(c.ritmo[0], c.ritmo[1]);
+  idade = idade || rint(c.idade[0], c.idade[1]);
+  const p = { id: nid('p'), nome, sob, nac, idade, cat, eq: null, ritmo, cons: rint(55, 92), chuva: rint(45, 95), pneus: rint(50, 92), agres: rint(30, 90),
+    pot: clamp(ritmo + (idade < 22 ? rint(4, 20) : idade < 27 ? rint(0, 8) : 0), 0, 99), temp: pick(Object.keys(TEMPERAMENTOS)), contrato: 0, titulos: 0, vit: 0 };
+  return p;
+}
+function cod(p, usados) {
+  const base = p.sob.normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase();
+  let c = base.slice(0, 3);
+  for (let i = 3; usados.has(c) && i < base.length; i++) c = base.slice(0, 2) + base[i];
+  while (usados.has(c)) c = base.slice(0, 2) + String.fromCharCode(65 + rint(0, 25));
+  usados.add(c); return c;
+}
+function codigos(cat) {
+  const us = new Set(), ns = new Set();
+  for (const p of pilotosCat(cat)) {
+    p.cod = cod(p, us);
+    if (!p.num || ns.has(p.num)) { do p.num = rint(2, 99); while (ns.has(p.num)); }
+    ns.add(p.num);
+  }
+}
+const CHEFES = ['Martin Kessler', 'Giulia Moretti', 'Paul Ashdown', 'Hiroshi Tanaka', 'Renata Siqueira', 'Laurent Dubois', 'Erik Lindqvist', 'Carla Ventura', 'Dmitri Volkov', 'Ana Beltrão', 'Owen Pritchard', 'Sergio Valdés', 'Marta Kowalski'];
+function mundoNovo(ano) {
+  const P = {}, E = {};
+  for (const cat of ORDEM_CATS) {
+    const c = CATS[cat];
+    EQUIPES0[cat].forEach(([nome, cor, cor2, perf], i) => {
+      const e = { id: nid('e'), nome, cor, cor2, cat, perf: perf || rint(c.perf[0], c.perf[1]), pil: [], chefe: pick(CHEFES) };
+      E[e.id] = e;
+      for (let k = 0; k < c.porEq; k++) { const p = gerarPiloto(cat); p.eq = e.id; p.contrato = ano + rint(0, 2); P[p.id] = p; e.pil.push(p.id); }
+    });
+  }
+  // pilotos mais rápidos tendem a estar nas melhores equipes do Mundial
+  const em = Object.values(E).filter(e => e.cat === 'mundial').sort((a, b) => b.perf - a.perf);
+  const pm = em.flatMap(e => e.pil.map(id => P[id])).map(p => ({ p, v: valorPiloto(p) + rnd(-6, 6) })).sort((a, b) => b.v - a.v);
+  em.forEach(e => e.pil = []);
+  pm.forEach(({ p }, i) => { const e = em[Math.floor(i / 2)]; e.pil.push(p.id); p.eq = e.id; });
+  return { P, E };
+}
+const pilotosCat = cat => Object.values(G.P).filter(p => p.cat === cat && p.eq);
+const equipesCat = cat => Object.values(G.E).filter(e => e.cat === cat);
+const equipe = id => G.E[id];
+const piloto = id => G.P[id];
+const companheiros = () => equipe(G.eqId).pil.filter(id => id !== G.pilotoId);
+const nomeP = p => `${p.nome} ${p.sob}`;
+
+/* ---------- carreira ---------- */
+function novaCarreira(cfg) {
+  _id = 1; _nomes.clear();
+  const ano = cfg.ano || 2027;
+  G = { v: 1, ano, cat: cfg.cat, eqId: null, pilotoId: null, P: null, E: null,
+    eng: { nome: cfg.nome || 'Engenheiro', st: { acerto: 1.5, estrategia: 1.5, radio: 1.5 }, xp: 0, pontosSkill: 0, rep: { base: 18, acesso: 34, mundial: 52 }[cfg.cat], ganhos: 0, vit: 0, pod: 0, corridas: 0, titulos: [], equipes: [] },
+    contrato: null, respeito: 55, afin: {}, temp: null, noticias: [], hist: [], flags: {}, bonusAcerto: 0, inicio: ano };
+  Object.assign(G, mundoNovo(ano));
+  for (const c of ORDEM_CATS) codigos(c);
+  return G;
+}
+function afin(id) { return G.afin[id] ?? 50; }
+function mexeAfin(id, d, motivo) {
+  if (!d) return 0;
+  const a0 = afin(id), k = d > 0 ? (0.75 + 0.1 * G.eng.st.radio) * (a0 > 85 ? 0.35 : a0 > 70 ? 0.6 : 1) : 1.1 - 0.05 * G.eng.st.radio;
+  const v = Math.round(d * k);
+  G.afin[id] = clamp(afin(id) + v, 0, 100);
+  if (motivo) avisos.push(`${v > 0 ? '+' : ''}${v} afinidade com ${piloto(id).sob}${motivo ? ' · ' + motivo : ''}`);
+  return v;
+}
+function mexeResp(d, motivo) { if (!d) return; G.respeito = clamp(G.respeito + d); if (motivo) avisos.push(`${d > 0 ? '+' : ''}${d} respeito do chefe · ${motivo}`); }
+function mexeRep(d, motivo) { d = Math.round(d * 10) / 10; if (!d) return; G.eng.rep = clamp(Math.round((G.eng.rep + d) * 10) / 10); if (motivo) avisos.push(`${d > 0 ? '+' : ''}${String(d).replace('.', ',')} reputação · ${motivo}`); }
+let avisos = [];
+
+/* ---------- temporada ---------- */
+function novaTemporada() {
+  const cat = G.cat, cal = CALENDARIO[cat].slice();
+  G.temp = { cat, ano: G.ano, rodada: 0, cal, res: [], pts: {}, ptsE: {} };
+  for (const p of pilotosCat(cat)) G.temp.pts[p.id] = 0;
+  for (const e of equipesCat(cat)) G.temp.ptsE[e.id] = 0;
+  if (!G.eng.equipes.includes(G.eqId)) G.eng.equipes.push(G.eqId);
+}
+function tabelaPilotos(t = G.temp) {
+  return Object.entries(t.pts).map(([id, pts]) => ({ p: piloto(id), pts, vit: t.res.filter(r => r.ordem[0] === id).length }))
+    .filter(x => x.p).sort((a, b) => b.pts - a.pts || b.vit - a.vit);
+}
+function tabelaEquipes(t = G.temp) {
+  return Object.entries(t.ptsE).map(([id, pts]) => ({ e: equipe(id), pts })).filter(x => x.e).sort((a, b) => b.pts - a.pts);
+}
+function registraResultado(circId, ordem, dnf, extra) {
+  const t = G.temp;
+  ordem.forEach((id, i) => { if (i < 10) { t.pts[id] = (t.pts[id] || 0) + PONTOS[i]; const e = piloto(id).eq; t.ptsE[e] = (t.ptsE[e] || 0) + PONTOS[i]; } });
+  if (ordem[0]) piloto(ordem[0]).vit++;
+  t.res.push({ circ: circId, ordem, dnf, ...extra });
+  t.rodada++;
+}
+// posição esperada de cada piloto (carro + piloto)
+function forcaGrid(cat) {
+  return pilotosCat(cat).map(p => ({ id: p.id, f: equipe(p.eq).perf * 0.6 + valorPiloto(p) * 0.4 })).sort((a, b) => b.f - a.f);
+}
+function esperado(id) { return forcaGrid(G.cat).findIndex(x => x.id === id) + 1; }
+
+/* corrida rápida (categorias que você não acompanha e simulação de fim de ano) */
+function corridaRapida(cat, circ) {
+  const lista = pilotosCat(cat).map(p => {
+    const e = equipe(p.eq), w = R() < circ.chuva * 0.6 ? 1 : 0;
+    const dnf = R() < 0.06 + (w ? 0.04 : 0);
+    return { id: p.id, dnf, s: e.perf * 0.58 + p.ritmo * 0.32 + (w ? p.chuva * 0.1 : p.cons * 0.1) + rnd(-7, 7) };
+  });
+  const ordem = lista.filter(x => !x.dnf).sort((a, b) => b.s - a.s).map(x => x.id);
+  return { ordem, dnf: lista.filter(x => x.dnf).map(x => x.id) };
+}
+function temporadaRapida(cat) {
+  const t = { cat, ano: G.ano, rodada: 0, cal: CALENDARIO[cat], res: [], pts: {}, ptsE: {} };
+  for (const p of pilotosCat(cat)) t.pts[p.id] = 0;
+  for (const e of equipesCat(cat)) t.ptsE[e.id] = 0;
+  for (const cid of t.cal) {
+    const { ordem, dnf } = corridaRapida(cat, CIRC[cid]);
+    ordem.forEach((id, i) => { if (i < 10) { t.pts[id] += PONTOS[i]; t.ptsE[piloto(id).eq] += PONTOS[i]; } });
+    if (ordem[0]) piloto(ordem[0]).vit++;
+    t.res.push({ circ: cid, ordem, dnf });
+  }
+  return t;
+}
+
+/* ---------- fim de temporada: evolução, mercado de pilotos e propostas ---------- */
+function fimTemporada() {
+  const ano = G.ano, out = { ano, cat: G.cat, noticias: [], tabelas: {} };
+  out.tabelas[G.cat] = { pilotos: tabelaPilotos(), equipes: tabelaEquipes() };
+  for (const c of ORDEM_CATS) if (c !== G.cat) { const t = temporadaRapida(c); out.tabelas[c] = { pilotos: tabelaPilotos(t), equipes: tabelaEquipes(t) }; }
+  for (const c of ORDEM_CATS) { const camp = out.tabelas[c].pilotos[0]; if (camp) camp.p.titulos++; }
+  // sua temporada
+  const minha = out.tabelas[G.cat].pilotos, posMeu = minha.findIndex(x => x.p.id === G.pilotoId) + 1;
+  const posEq = out.tabelas[G.cat].equipes.findIndex(x => x.e.id === G.eqId) + 1;
+  out.posPiloto = posMeu; out.posEquipe = posEq;
+  if (posMeu === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (pilotos)`); mexeRep(8); }
+  if (posEq === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (equipes)`); mexeRep(4); }
+  G.hist.unshift({ ano, cat: G.cat, eq: equipe(G.eqId).nome, cor: equipe(G.eqId).cor, piloto: nomeP(piloto(G.pilotoId)), pos: posMeu, posEq, vit: G.temp.res.filter(r => r.ordem[0] === G.pilotoId).length });
+  G.eng.pontosSkill += 1 + (posMeu <= 3 ? 1 : 0);
+  G.eng.rep = clamp(G.eng.rep - 3);                 // a reputação precisa ser renovada todo ano
+  out.mercado = mercado(out);
+  out.ofertas = ofertas(out);
+  return out;
+}
+function mercado(out) {
+  const ano = G.ano, nov = [], P = G.P;
+  const vagas = { mundial: [], acesso: [], base: [] };
+  // envelhece, evolui, aposenta
+  for (const p of Object.values(P)) {
+    if (!p.eq) continue;
+    p.idade++;
+    if (p.idade <= 24) p.ritmo = clamp(p.ritmo + rint(0, 4), 0, p.pot);
+    else if (p.idade <= 31) p.ritmo = clamp(p.ritmo + rint(-1, 2), 0, p.pot);
+    else p.ritmo = clamp(p.ritmo - rint(0, 3), 40, 99);
+    const aposenta = (p.cat === 'mundial' && p.idade >= 34 && R() < (p.idade - 32) * 0.16) || (p.cat === 'acesso' && p.idade >= 26 && R() < 0.5) || (p.cat === 'base' && p.idade >= 21 && R() < 0.55);
+    if (aposenta) {
+      const e = equipe(p.eq); e.pil = e.pil.filter(x => x !== p.id); vagas[p.cat].push(e.id); p.eq = null; p.fora = ano;
+      if (p.cat === 'mundial') nov.push(`${nomeP(p)} anuncia a aposentadoria aos ${p.idade} anos.`);
+      continue;
+    }
+    if (p.contrato <= ano) {               // contrato acabou: a equipe renova ou libera
+      const e = equipe(p.eq), rank = forcaGrid(p.cat).findIndex(x => x.id === p.id), n = pilotosCat(p.cat).length;
+      const fica = R() < (rank < n * 0.5 ? 0.7 : 0.4);
+      if (fica) p.contrato = ano + rint(1, 2);
+      else { e.pil = e.pil.filter(x => x !== p.id); vagas[p.cat].push(e.id); p.livre = p.cat; p.eqAnt = e.id; p.eq = null; }
+    }
+  }
+  // preenche vagas de cima para baixo; o melhor da categoria de baixo sobe
+  const livres = cat => Object.values(P).filter(p => !p.eq && p.livre === cat);
+  for (const [cat, de] of [['mundial', 'acesso'], ['acesso', 'base'], ['base', null]]) {
+    const eqs = [...new Set(vagas[cat])].map(equipe).sort((a, b) => b.perf - a.perf);
+    for (const e of eqs) {
+      while (e.pil.length < CATS[cat].porEq) {
+        let cand = livres(cat).map(p => ({ p, v: valorPiloto(p) + rnd(-4, 4) }));
+        if (de) cand = cand.concat(out.tabelas[de].pilotos.filter(x => x.p.eq && x.p.cat === de).map((x, i) => ({ p: x.p, v: valorPiloto(x.p) + Math.max(0, 9 - i * 2) - (i > 7 ? 6 : 0) + (x.p.pot - x.p.ritmo) * 0.4 + rnd(-4, 4), sobe: 1 })));
+        if (!de) cand = cand.concat(Array.from({ length: 3 }, () => { const p = gerarPiloto('base', rint(16, 18)); p.eq = null; p.novato = 1; P[p.id] = p; return { p, v: valorPiloto(p) + rnd(-4, 4), novo: 1 }; }));
+        cand.sort((a, b) => b.v - a.v);
+        const ch = cand[0]; if (!ch) break;
+        const p = ch.p;
+        if (ch.sobe) { const ea = equipe(p.eq); ea.pil = ea.pil.filter(x => x !== p.id); vagas[de].push(ea.id); nov.push(`${nomeP(p)} sobe da ${CATS[de].nome} para a ${CATS[cat].nome} pela ${e.nome}.`); }
+        else if (!ch.novo && p.eqAnt && p.eqAnt !== e.id && cat === 'mundial') nov.push(`${nomeP(p)} troca a ${equipe(p.eqAnt).nome} pela ${e.nome}.`);
+        p.cat = cat; p.eq = e.id; p.livre = null; p.novato = 0; p.contrato = ano + rint(1, 3); e.pil.push(p.id);
+      }
+    }
+    for (const p of livres(cat)) { p.livre = null; p.fora = ano; }      // ninguém quis: sai do grid
+  }
+  for (const p of Object.values(P)) if (p.novato && !p.eq) delete P[p.id];   // novatos que não foram escolhidos
+  // dança das cadeiras no Mundial: piloto em alta vai para equipe melhor
+  const tm = out.tabelas.mundial.pilotos;
+  for (const x of tm.slice(0, 8)) {
+    const p = x.p; if (!p.eq || p.cat !== 'mundial' || R() > 0.22) continue;
+    const ea = equipe(p.eq), melhor = equipesCat('mundial').filter(e => e.perf > ea.perf + 4).sort(() => R() - 0.5)[0];
+    if (!melhor) continue;
+    const sai = melhor.pil.map(piloto).sort((a, b) => valorPiloto(a) - valorPiloto(b))[0];
+    if (!sai || valorPiloto(sai) > valorPiloto(p)) continue;
+    ea.pil = ea.pil.filter(i => i !== p.id).concat(sai.id); melhor.pil = melhor.pil.filter(i => i !== sai.id).concat(p.id);
+    sai.eq = ea.id; p.eq = melhor.id; p.contrato = ano + 2; p.eqAnt = ea.id;
+    nov.push(`Bomba no mercado: ${nomeP(p)} deixa a ${ea.nome} e assina com a ${melhor.nome}; ${nomeP(sai)} faz o caminho inverso.`);
+  }
+  // carros evoluem
+  for (const e of Object.values(G.E)) {
+    const c = CATS[e.cat], mid = (c.perf[0] + c.perf[1]) / 2, amp = e.cat === 'mundial' ? 4 : 1.5;
+    e.perf = clamp(Math.round(e.perf + rnd(-amp, amp) + (mid - e.perf) * 0.12), c.perf[0] - 2, c.perf[1] + 2);
+  }
+  for (const c of ORDEM_CATS) codigos(c);
+  return nov;
+}
+function requisito(e) {
+  const pos = equipesCat(e.cat).sort((a, b) => b.perf - a.perf).findIndex(x => x.id === e.id), n = equipesCat(e.cat).length;
+  return { base: 0, acesso: 28, mundial: 52 }[e.cat] + (1 - pos / (n - 1)) * { base: 18, acesso: 22, mundial: 38 }[e.cat];
+}
+function salarioPara(e, rep, extra = 1) {
+  const [lo, hi] = CATS[e.cat].salario, pos = equipesCat(e.cat).sort((a, b) => b.perf - a.perf).findIndex(x => x.id === e.id), n = equipesCat(e.cat).length;
+  const q = clamp(((rep / 100) * 0.55 + (1 - pos / (n - 1)) * 0.45), 0, 1);
+  return Math.round((lo + (hi - lo) * q) * rnd(0.92, 1.08) * extra / 5) * 5;
+}
+function ofertas(out) {
+  const ano = G.ano, rep = G.eng.rep, L = [], usados = new Set();
+  const contratoAcaba = G.contrato.ate <= ano;
+  const pilotoPara = (e, pedido) => pedido || pick(e.pil);
+  const add = (e, origem, interesse, pid, extra) => {
+    if (usados.has(e.id) || !e.pil.length) return;
+    usados.add(e.id);
+    const sal = salarioPara(e, rep, extra);
+    L.push({ id: nid('o'), eq: e.id, cat: e.cat, origem, interesse, piloto: pilotoPara(e, pid), sal, bonus: Math.round(sal * 0.04), anos: rint(1, 3) });
+  };
+  // 1) renovação (depende do respeito do chefe)
+  if (contratoAcaba) {
+    if (G.respeito >= 40) add(equipe(G.eqId), 'renovacao', G.respeito >= 70 ? 'alto' : G.respeito >= 55 ? 'medio' : 'baixo', G.pilotoId && piloto(G.pilotoId).eq === G.eqId ? G.pilotoId : null, 1 + (G.respeito - 50) / 250);
+    else out.semRenovacao = 1;
+  }
+  // 2) pilotos que gostam de você e estão (ou foram) para outra equipe
+  const fas = Object.entries(G.afin).filter(([id, a]) => a >= 70 && piloto(id) && piloto(id).eq && piloto(id).eq !== G.eqId).map(([id]) => piloto(id)).sort((a, b) => afin(b.id) - afin(a.id));
+  for (const p of fas.slice(0, 2)) {
+    const e = equipe(p.eq);
+    if (rep >= requisito(e) - 30 && R() < 0.4 + (afin(p.id) - 70) / 50 + (G.flags.promessa === p.id ? 0.4 : 0)) add(e, 'piloto', 'alto', p.id, 1.05);
+  }
+  // 3) desempenho: equipes da sua categoria e da de cima
+  const nv = CATS[G.cat].nivel, alvo = Object.values(G.E).filter(e => CATS[e.cat].nivel <= nv && CATS[e.cat].nivel >= nv - 1 && e.id !== G.eqId);
+  for (const e of alvo.map(e => ({ e, o: CATS[e.cat].nivel + R() * 0.9 })).sort((a, b) => a.o - b.o).map(x => x.e)) {
+    const d = rep - requisito(e) + (G.flags.sondado === e.id ? 10 : 0);
+    if (d < -6) continue;
+    if (R() < 0.35 + d / 40) add(e, 'desempenho', d > 12 ? 'alto' : d > 2 ? 'medio' : 'baixo');
+    if (L.filter(o => o.origem === 'desempenho').length >= 3) break;
+  }
+  // ninguém quer? sempre aparece uma vaga na Base
+  if (contratoAcaba && !L.length) add(equipesCat('base').sort((a, b) => a.perf - b.perf)[0], 'desempenho', 'medio');
+  // uma grande equipe "sem interesse", para mostrar o que falta
+  const sonho = Object.values(G.E).filter(e => CATS[e.cat].nivel <= nv && !usados.has(e.id) && e.id !== G.eqId).sort((a, b) => requisito(b) - requisito(a))[0];
+  if (sonho && requisito(sonho) > rep) L.push({ id: nid('o'), eq: sonho.id, cat: sonho.cat, origem: 'sem', interesse: 'nenhum', req: Math.round(requisito(sonho)) });
+  return L;
+}
+function aceitaOferta(o) {
+  G.eqId = o.eq; G.cat = o.cat; G.pilotoId = o.piloto;
+  G.contrato = { eq: o.eq, ate: G.ano + o.anos, sal: o.sal, bonus: o.bonus };
+  if (o.origem !== 'renovacao') G.respeito = 50 + (o.origem === 'piloto' ? 5 : 0);
+  G.flags.promessa = null; G.flags.sondado = null;
+}
+function proximoAno() {
+  G.ano++;
+  novaTemporada();
+}
+
+/* ---------- salvar ---------- */
+const CHAVE = 'boxbox_carreira_v1';
+function salva() { try { localStorage.setItem(CHAVE, JSON.stringify({ G, _id })); } catch (e) { } }
+function carrega() { try { const s = localStorage.getItem(CHAVE); if (!s) return null; const d = JSON.parse(s); if (!(d && d.G && d.G.v === 1)) return null; _nomes.clear(); for (const p of Object.values(d.G.P)) _nomes.add(p.nome + ' ' + p.sob); return d; } catch (e) { return null; } }
+function apaga() { try { localStorage.removeItem(CHAVE); } catch (e) { } }
