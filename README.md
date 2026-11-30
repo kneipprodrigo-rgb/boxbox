@@ -36,6 +36,9 @@ Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de 
   - Relações: afinidade com os pilotos e respeito do chefe de equipe.
   - Contratos: propostas de outras equipes e salário.
   - Mercado de transferências entre temporadas.
+  - As três categorias correm no mesmo ano, nos fins de semana da F1: a central mostra quem venceu nas outras e a classificação de F1, F2 e F3.
+  - Subida de pilotos: os melhores da F3 recebem proposta da F2, de preferência da mesma equipe; a F2 alimenta a F1. Como na regra real, o campeão da F2 não pode continuar na categoria: sobe ou vira reserva. Quem perde a vaga na F1 espera até dois anos como reserva.
+  - Se o seu piloto sobe e a amizade é forte, ele pede à nova equipe para levar você junto.
 
 ### Sobre o rádio por voz
 
