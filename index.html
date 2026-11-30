@@ -1455,7 +1455,7 @@ function guiaBloqueia(id, aoFechar) {
 /* ===================== MEDIÇÃO DE USO ===================== */
 // Contagem anônima de visitas e de marcos do jogo (GoatCounter: sem cookies e sem dados pessoais).
 // Só funciona no site publicado no GitHub Pages e só depois de preencher o endereço da conta abaixo.
-const GOATCOUNTER = '';  // exemplo: 'https://boxbox.goatcounter.com/count'
+const GOATCOUNTER = 'https://boxbox.goatcounter.com/count';
 function ligaContador() {
   if (!GOATCOUNTER || !/github\.io$/.test(location.hostname) || document.querySelector('script[data-goatcounter]')) return;
   const s = document.createElement('script');

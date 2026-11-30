@@ -71,4 +71,4 @@ python3 build.py
 - Nomes de equipes, pilotos, categorias e circuitos são usados apenas para identificação. Este é um jogo independente, sem ligação com a FIA, a Formula One, a Fórmula 2, a Fórmula 3 ou as equipes.
 - Os números de desempenho dos pilotos e carros são estimativas do jogo, não dados oficiais.
 - Falas de rádio, chefes de equipe e jornalistas são fictícios.
-- No site do GitHub Pages, o jogo pode contar visitas e marcos (carreira iniciada, corrida ao vivo, temporada concluída) com o GoatCounter, que não usa cookies nem guarda dados pessoais. A contagem só liga depois de preencher o endereço da conta na constante `GOATCOUNTER`, em `guia.js`.
+- No site do GitHub Pages, o jogo pode contar visitas e marcos (carreira iniciada, corrida ao vivo, temporada concluída) com o GoatCounter, que não usa cookies nem guarda dados pessoais. Os números ficam em [boxbox.goatcounter.com](https://boxbox.goatcounter.com/) (o endereço está na constante `GOATCOUNTER`, em `guia.js`).
