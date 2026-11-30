@@ -31,13 +31,17 @@ function pontoPista(pi, f) {
 }
 
 /* ---------- montagem da corrida ---------- */
-function vidaPneu(cat, circ, pn) { const v = PNEUS[pn].vida * CATS[cat].voltas / 22 / circ.desg; return Math.max(3, v); }
-function desgPneu(cat, pn) { return PNEUS[pn].desg * 22 / CATS[cat].voltas; }
+function vidaPneu(cat, circ, pn) { return Math.max(3, VIDA_PNEU[cat][pn] / (pn === 'I' ? 1 : circ.desg)); }
+// compostos secos disponíveis: a F3 só tem o composto da etapa
+const compostos = (cat, circ) => cat === 'base' ? [circ.compF3] : ['H', 'D', 'M'];
+const voltasDe = (cat, circ) => circ.voltas[cat] || CATS[cat].voltas;
+function tempoFmt(s) { if (!isFinite(s) || s <= 0 || s > 1e6) return '–'; const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(3).padStart(6, '0')}`; }
 function novaCorrida(cfg) {
   // cfg: { cat, circ, grid:[ids], setup (0-1, seu carro), largada (pneu do seu piloto), meu (id), comp (id do companheiro) }
-  const cat = CATS[cfg.cat], circ = cfg.circ, L = cat.voltas, T = cat.T0 * circ.esc;
-  const chove = R() < circ.chuva, ini = rint(2, Math.max(3, L - 6));
-  const clima = chove ? { ini, pico: rnd(0.4, 0.95), dur: rint(3, Math.max(4, Math.round(L * 0.45))), rampa: 1.4 } : null;
+  const cat = CATS[cfg.cat], circ = cfg.circ, L = voltasDe(cfg.cat, circ), T = circ.volta * FATOR_VOLTA[cfg.cat];
+  const cr = cfg.clima || { chove: R() < circ.chuva, ini: rint(2, Math.max(3, L - 6)), pico: rnd(0.4, 0.95), dur: rint(3, Math.max(4, Math.round(L * 0.45))) };
+  const chove = cr.chove, ini = cr.ini;
+  const clima = chove ? { ini, pico: cr.pico, dur: cr.dur, rampa: 1.4 } : null;
   const S = {
     cat: cfg.cat, circ, L, T, t: 0, carros: [], msgs: [], fimLider: false, w: 0, clima, sc: null, scFeito: 0,
     meu: cfg.meu, comp: cfg.comp, decisoes: 0, feitos: {}, ordemFim: [], scPlan: R() < circ.sc * 0.45 ? rint(2, L - 3) : -1,
@@ -45,26 +49,25 @@ function novaCorrida(cfg) {
   };
   cfg.grid.forEach((id, i) => {
     const p = piloto(id), e = equipe(p.eq), meu = id === cfg.meu;
-    const pn = meu ? cfg.largada : (R() < 0.6 ? 'D' : R() < 0.6 ? 'M' : 'H');
+    const pn = cfg.cat === 'base' ? circ.compF3 : meu ? cfg.largada : (R() < 0.6 ? 'D' : R() < 0.6 ? 'M' : 'H');
     S.carros.push({ id, p, e, meu, dist: -0.004 - i * 0.0042, pneu: pn, idade: 0, usados: new Set([pn]), parado: 0, noBox: 0, dnf: null, fim: false,
       volta: 0, melhor: 1e9, ultima: 0, tIni: 0, modo: 'normal', modoAte: 0, setup: meu ? cfg.setup : rnd(0.55, 0.92) * (0.85 + e.perf / 600), v: 0,
-      pen: 0, pits: 0, boxPara: null, forma: meu ? rnd(-0.1, 0.1) : rnd(-0.35, 0.35), tFim: 0, tentativa: -9, defesa: 0, posGrid: i + 1, alvoPit: meu ? null : vidaPneu(cfg.cat, circ, pn) * rnd(0.78, 1.0), seguido: null, atras: null });
+      pen: 0, pits: 0, boxPara: null, forma: meu ? rnd(-0.1, 0.1) : rnd(-0.35, 0.35), tFim: 0, tentativa: -9, defesa: 0, posGrid: i + 1, alvoPit: meu ? null : cfg.cat === 'base' ? 1e9 : vidaPneu(cfg.cat, circ, pn) * rnd(0.78, 1.0), uso: 0, ultima: 0, melhor: 1e9, seguido: null, atras: null });
   });
   S.carros.forEach(c => c.v = 1 / tempoVolta(S, c));
   return S;
 }
 function tempoVolta(S, c) {
   const p = c.p, e = c.e, pn = PNEUS[c.pneu], md = MODOS[c.modo];
-  const vida = vidaPneu(S.cat, S.circ, c.pneu);
-  const desg = desgPneu(S.cat, c.pneu) * S.circ.desg * (1.25 - p.pneus / 200) * md.desg;
-  let t = S.T + (62 - e.perf) * 0.042 + (74 - p.ritmo) * 0.032 + md.dt + (1 - c.setup) * 0.75 - 0.03 * c.volta + c.forma;
+  const vida = vidaPneu(S.cat, S.circ, c.pneu), w8 = PESO_VOLTA[S.cat];
+  let t = S.T + (62 - e.perf) * w8.c + (74 - p.ritmo) * w8.p + md.dt + (1 - c.setup) * 0.75 - 0.012 * c.volta + c.forma;
   if (c.pneu === 'I') t += 2.6 - 3.1 * S.w + 0.9 * S.w * (1 - p.chuva / 100);
   else t += pn.base + 9 * S.w * (1.2 - p.chuva / 200);
-  t += desg * c.idade + (c.idade > vida ? (c.idade - vida) * 0.9 : 0);
+  t += PERDA_PNEU[S.cat][c.pneu] * Math.min(1, c.uso / vida) + (c.uso > vida ? (c.uso - vida) * (S.cat === 'base' ? 0.5 : 0.9) : 0);
   return t;
 }
 const vida = (S, c) => vidaPneu(S.cat, S.circ, c.pneu);
-const desgaste = (S, c) => clamp(Math.round(c.idade / vida(S, c) * 100), 0, 160);
+const desgaste = (S, c) => clamp(Math.round(c.uso / vida(S, c) * 100), 0, 160);
 function msg(S, txt, tipo = '', meu = false) { S.msgs.push({ t: S.t, volta: Math.max(1, S.voltaLider), txt, tipo, meu }); }
 
 /* ---------- um passo da simulação ---------- */
@@ -134,6 +137,7 @@ function cruzaLinha(S, c) {
   const tv = S.t - c.tIni; c.tIni = S.t;
   if (c.volta > 1 && tv > 0 && !S.sc && c.parado <= 0) { c.ultima = tv; if (tv < c.melhor) c.melhor = tv; if (tv < S.melhorVolta.t && c.volta > 1) S.melhorVolta = { t: tv, id: c.id }; }
   c.idade++;
+  c.uso += MODOS[c.modo].desg * (1.15 - c.p.pneus / 400) * (S.sc ? 0.4 : 1);
   if (c.modoAte && c.volta >= c.modoAte) { c.modo = 'normal'; c.modoAte = 0; if (c.meu) msg(S, 'Modo de volta ao normal.', '', true); }
   // fim de corrida
   const lider = S.carros.filter(x => !x.dnf).sort((a, b) => b.dist - a.dist)[0];
@@ -143,17 +147,17 @@ function cruzaLinha(S, c) {
   }
   if (S.scPlan === c.volta && c === lider) chamaSC(S, 1);
   // incidentes
-  const md = MODOS[c.modo], w = S.w;
-  if (R() < (1 - c.p.cons / 100) * 0.035 * (1 + 2 * w) * md.risco) { c.parado += rnd(1.5, 4); if (c.meu || c.id === S.comp) msg(S, `${c.p.sob} erra e perde tempo.`, 'ruim', c.meu); }
-  if (R() < 0.0022 * (c.p.agres / 60) * (1 + 3 * w) * md.risco) { c.dnf = 'batida'; msg(S, `${c.p.sob} bate e abandona!`, 'ruim', c.meu); chamaSC(S, 0.55 + S.circ.sc * 0.3); return; }
-  if (R() < 0.0011 * (c.estoura || 1)) { c.dnf = 'quebra'; msg(S, `${c.p.sob} para com o carro quebrado.`, 'ruim', c.meu); chamaSC(S, 0.25); return; }
+  const md = MODOS[c.modo], w = S.w, kL = Math.min(1, 26 / S.L);
+  if (R() < (1 - c.p.cons / 100) * 0.035 * kL * (1 + 2 * w) * md.risco) { c.parado += rnd(1.5, 4); if (c.meu || c.id === S.comp) msg(S, `${c.p.sob} erra e perde tempo.`, 'ruim', c.meu); }
+  if (R() < 0.0022 * kL * (c.p.agres / 60) * (1 + 3 * w) * md.risco) { c.dnf = 'batida'; msg(S, `${c.p.sob} bate e abandona!`, 'ruim', c.meu); chamaSC(S, 0.55 + S.circ.sc * 0.3); return; }
+  if (R() < 0.0011 * kL * (c.estoura || 1)) { c.dnf = 'quebra'; msg(S, `${c.p.sob} para com o carro quebrado.`, 'ruim', c.meu); chamaSC(S, 0.25); return; }
   // estratégia dos carros da IA
   if (!c.meu) decideIA(S, c);
   if (c.boxPara) {
     const pn = c.boxPara; c.boxPara = null;
     const perda = CATS[S.cat].pit * (S.sc ? 0.55 : 1) + rnd(-0.6, 1.4);
-    c.parado += perda; c.noBox = 1; c.pneu = pn; c.idade = 0; c.usados.add(pn); c.pits++;
-    if (!c.meu) c.alvoPit = vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
+    c.parado += perda; c.noBox = 1; c.pneu = pn; c.idade = 0; c.uso = 0; c.usados.add(pn); c.pits++;
+    if (!c.meu) c.alvoPit = S.cat === 'base' && pn !== 'I' ? 1e9 : vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
     if (c.meu) msg(S, `Box! Pneus ${PNEUS[pn].nome.toLowerCase()}s, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true);
   }
   c.ruido = rnd(-1, 1) * (1 - c.p.cons / 100) * 0.8;
@@ -162,13 +166,13 @@ function cruzaLinha(S, c) {
 function decideIA(S, c) {
   const resta = S.L - c.volta, w = S.w;
   if (c.pneu !== 'I' && w > 0.3 && R() < 0.65) { c.boxPara = 'I'; return; }
-  if (c.pneu === 'I' && w < 0.18 && R() < 0.6) { c.boxPara = resta > vidaPneu(S.cat, S.circ, 'D') ? 'H' : resta > 4 ? 'D' : 'M'; return; }
+  if (c.pneu === 'I' && w < 0.18 && R() < 0.6) { c.boxPara = S.cat === 'base' ? S.circ.compF3 : resta > vidaPneu(S.cat, S.circ, 'D') ? 'H' : resta > 4 ? 'D' : 'M'; return; }
   if (c.pneu === 'I') return;
   if (resta <= 1) return;
   const precisa = CATS[S.cat].obrig && c.usados.size < 2 && !c.usados.has('I');
-  const sc = S.sc && c.idade > vida(S, c) * 0.45 && resta > 3 && R() < 0.6;
-  if (c.idade >= c.alvoPit || sc || (precisa && resta <= 3)) {
-    const opc = ['H', 'D', 'M'].filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.95 && (!precisa || !c.usados.has(p) || c.usados.size > 1));
+  const sc = S.cat !== 'base' && S.sc && c.uso > vida(S, c) * 0.45 && resta > 3 && R() < 0.6;
+  if (c.uso >= c.alvoPit || sc || (precisa && resta <= 3)) {
+    const opc = compostos(S.cat, S.circ).filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.95 && (!precisa || !c.usados.has(p) || c.usados.size > 1));
     c.boxPara = opc.length ? opc[opc.length - 1] : (c.pneu === 'H' ? 'D' : 'H');
     if (precisa && c.usados.has(c.boxPara)) c.boxPara = ['H', 'D', 'M'].find(p => !c.usados.has(p));
   }
@@ -203,11 +207,11 @@ function checaRadio(S) {
   const frente = ord[pos - 1], tras = ord[pos + 1];
   const precisa = CATS[S.cat].obrig && c.usados.size < 2 && !c.usados.has('I') && S.w < 0.2;
   const est = S.estrat;
-  const recPneu = () => { const o = ['H', 'D', 'M'].filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p))); return o.length ? o[o.length - 1] : 'H'; };
+  const recPneu = () => { const o = compostos(S.cat, S.circ).filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p))); return o.length ? o[o.length - 1] : 'H'; };
   // safety car
   if (S.sc && !f['sc' + S.scFeito] && resta > 2 && !c.boxPara) {
     f['sc' + S.scFeito] = 1;
-    const rec = c.idade > vida(S, c) * 0.4 || precisa ? 0 : 1, pn = S.w > 0.3 ? 'I' : recPneu();
+    const rec = c.uso > vida(S, c) * 0.4 || precisa ? 0 : 1, pn = S.w > 0.3 ? 'I' : recPneu();
     return { tipo: 'sc', titulo: 'Safety car!', quem: 'Muro', fala: 'Safety car na pista. A parada sai quase pela metade do preço. Chama ele?',
       ops: [{ t: `Box agora (${PNEUS[pn].nome})`, sub: 'parada barata, perde posições', f: () => { c.boxPara = pn; } }, { t: 'Fica na pista', sub: 'segura a posição', f: () => { } }], rec };
   }
@@ -232,7 +236,14 @@ function checaRadio(S) {
   }
   // pneus no fim
   const lim = vida(S, c) - (est >= 3 ? 1 : 0);
-  if (c.pneu !== 'I' && c.idade >= lim && resta > 2 && !c.boxPara && (!f.pneuDepois || c.volta >= f.pneuDepois) && f.ultPneu !== c.volta) {
+  if (S.cat === 'base' && c.pneu !== 'I' && c.uso >= vida(S, c) * 0.8 && resta > 2 && !f.f3pneu && !c.boxPara) {
+    f.f3pneu = 1;
+    return { tipo: 'pneu', titulo: 'Pneu caindo', quem: c.p.sob, fala: `"Os pneus estão indo embora e ainda faltam ${resta} voltas." (desgaste ${desgaste(S, c)}%) Na F3 é um jogo de pneu só, sem parada obrigatória.`,
+      ops: [{ t: 'Poupar até o fim', sub: 'perde ritmo, mas o pneu chega', f: () => { c.modo = 'poupar'; c.modoAte = S.L + 1; } },
+        { t: `Box: ${PNEUS[S.circ.compF3].nome.toLowerCase()}s novos`, sub: `parada de ~${CATS[S.cat].pit}s`, f: () => { c.boxPara = S.circ.compF3; } },
+        { t: 'Segue no ritmo', sub: 'arrisca o pneu acabar', f: () => { } }], rec: resta > vida(S, c) * 0.5 ? 1 : 0 };
+  }
+  if (S.cat !== 'base' && c.pneu !== 'I' && c.uso >= lim && resta > 2 && !c.boxPara && (!f.pneuDepois || c.volta >= f.pneuDepois) && f.ultPneu !== c.volta) {
     f.ultPneu = c.volta;
     const pn = recPneu(), alt = pn === 'H' ? 'D' : 'H';
     return { tipo: 'pneu', titulo: 'Janela de parada', quem: c.p.sob, fala: `"Os pneus estão no fim${desgaste(S, c) > 100 ? ', não tem mais aderência nenhuma' : ''}!" (desgaste ${desgaste(S, c)}%)`,
@@ -254,7 +265,7 @@ function checaRadio(S) {
     if (juntos && cp.dist < c.dist && 1 / cp.v < 1 / c.v - 0.35 && ord.indexOf(cp) === pos + 1) {
       f.ordem = 1;
       return { tipo: 'ordem', titulo: 'Ordem de equipe', quem: `${equipe(G.eqId).chefe} (chefe)`, fala: `O ${cp.p.sob} está mais rápido. Peça para o ${c.p.sob} abrir passagem.`,
-        ops: [{ t: 'Passa a ordem', sub: '+respeito do chefe, piloto não vai gostar', f: () => { c.dist = cp.dist - 0.004; mexeResp(6, 'obedeceu a ordem'); mexeAfin(c.id, c.p.temp === 'explosivo' ? -14 : c.p.temp === 'calmo' ? -4 : -8, 'teve de ceder'); mexeAfin(cp.id, 6, 'você abriu passagem'); msg(S, `${c.p.sob} abre passagem para ${cp.p.sob}.`, '', true); } },
+        ops: [{ t: 'Passa a ordem', sub: '+respeito do chefe, piloto não vai gostar', f: () => { c.dist = cp.dist - 0.004; mexeResp(6, 'obedeceu a ordem'); mexeAfin(c.id, mec(c.p) === 'explosivo' ? -14 : mec(c.p) === 'calmo' ? -4 : -8, 'teve de ceder'); mexeAfin(cp.id, 6, 'você abriu passagem'); msg(S, `${c.p.sob} abre passagem para ${cp.p.sob}.`, '', true); } },
           { t: 'Deixa eles brigarem', sub: '+afinidade, chefe vai se irritar', f: () => { mexeResp(-8, 'ignorou a ordem'); mexeAfin(c.id, 6, 'você bancou ele'); } }], rec: G.respeito < 50 ? 0 : 1 };
     }
   }
@@ -264,9 +275,9 @@ function checaRadio(S) {
     if (S.t - c.seguido > S.T * 1.3 && (f.ataque || 0) < 2) {
       c.seguido = null; f.ataque = (f.ataque || 0) + 1;
       return { tipo: 'ataque', titulo: `Atrás de ${frente.p.sob}`, quem: c.p.sob, fala: `"Tenho ritmo para passar o carro da frente. Posso atacar?" (${frente.p.sob} está ${((frente.dist - c.dist) * S.T).toFixed(1).replace('.', ',')}s à frente)`,
-        ops: [{ t: 'Modo ataque por 3 voltas', sub: 'mais ritmo, mais desgaste e risco', f: () => { c.modo = 'ataque'; c.modoAte = c.volta + 3; mexeAfin(c.id, c.p.temp === 'explosivo' ? 4 : 2); } },
-          { t: 'Paciência, o pneu dele vai cair', sub: c.p.temp === 'explosivo' ? 'ele vai reclamar' : 'mais seguro', f: () => { if (c.p.temp === 'explosivo') mexeAfin(c.id, -4, 'queria atacar'); } }],
-        rec: c.idade < vida(S, c) * 0.6 ? 0 : 1 };
+        ops: [{ t: 'Modo ataque por 3 voltas', sub: 'mais ritmo, mais desgaste e risco', f: () => { c.modo = 'ataque'; c.modoAte = c.volta + 3; mexeAfin(c.id, mec(c.p) === 'explosivo' ? 4 : 2); } },
+          { t: 'Paciência, o pneu dele vai cair', sub: mec(c.p) === 'explosivo' ? 'ele vai reclamar' : 'mais seguro', f: () => { if (mec(c.p) === 'explosivo') mexeAfin(c.id, -4, 'queria atacar'); } }],
+        rec: c.uso < vida(S, c) * 0.6 ? 0 : 1 };
     }
   } else c.seguido = null;
   // defesa
@@ -276,13 +287,13 @@ function checaRadio(S) {
       c.atras = null; f.defesa = (f.defesa || 0) + 1;
       return { tipo: 'defesa', titulo: `${tras.p.sob} chegou`, quem: c.p.sob, fala: `"O ${tras.p.sob} está colado e mais rápido. O que eu faço?"`,
         ops: [{ t: 'Defende por dentro', sub: 'segura mais, risco de toque', f: () => { c.defesa = S.t + 2 * S.T; } },
-          { t: 'Não briga, pensa no campeonato', sub: 'perde a posição sem risco', f: () => { if (c.p.temp === 'explosivo') mexeAfin(c.id, -5, 'odeia ceder'); } }], rec: resta < 5 ? 0 : 1 };
+          { t: 'Não briga, pensa no campeonato', sub: 'perde a posição sem risco', f: () => { if (mec(c.p) === 'explosivo') mexeAfin(c.id, -5, 'odeia ceder'); } }], rec: resta < 5 ? 0 : 1 };
     }
   } else c.atras = null;
   // reclamação no rádio
   if (!f.reclama && c.volta === (f.voltaReclama ??= rint(4, Math.max(5, S.L - 4))) && R() < 0.55) {
     f.reclama = 1;
-    const tp = c.p.temp;
+    const tp = mec(c.p);
     return { tipo: 'reclama', titulo: 'Rádio quente', quem: c.p.sob, fala: pick(['"Esse carro está impossível! Saindo de frente em todas as curvas!"', '"Por que a gente não parou antes? Estou perdendo tempo aqui!"', '"Alguém me explica essa estratégia?!"']),
       ops: [{ t: '"Calma, você está indo muito bem."', sub: tp === 'frio' ? 'ele prefere números' : 'acalma', f: () => { mexeAfin(c.id, tp === 'sensivel' ? 8 : tp === 'frio' ? -2 : 4, 'apoio no rádio'); if (tp === 'sensivel') c.setup = Math.min(1, c.setup + 0.05); } },
         { t: '"Foca e pilota. Os dados mostram que é o melhor plano."', sub: tp === 'sensivel' ? 'ele pode se fechar' : 'firme', f: () => { mexeAfin(c.id, tp === 'frio' ? 6 : tp === 'sensivel' ? -7 : tp === 'explosivo' ? -3 : 1, 'resposta firme'); if (tp === 'frio') c.setup = Math.min(1, c.setup + 0.05); } }],

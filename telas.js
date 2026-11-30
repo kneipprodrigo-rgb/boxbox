@@ -8,7 +8,7 @@ function topo() {
   const e = equipe(G.eqId);
   t.innerHTML = `<span class="chip" style="--c:${CATS[G.cat].cor}">${CATS[G.cat].curto}</span><span class="chip eq" style="--c:${e.cor}">${esc(e.nome)}</span><span class="chip">${G.ano}</span>`;
 }
-function tela(html) { $('#tela').innerHTML = html; window.scrollTo({ top: 0 }); topo(); }
+function tela(html) { document.body.classList.remove('corrida-on'); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); $('#tela').innerHTML = html; window.scrollTo({ top: 0 }); topo(); }
 function barra(v, cor = '#ffb000', rot = '') { return `<div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}" aria-label="${esc(rot)}"><i style="width:${clamp(v)}%;background:${cor}"></i></div>`; }
 const corAfin = a => a >= 70 ? '#2ecc71' : a >= 45 ? '#ffb000' : '#ff5a4f';
 const txtAfin = a => a >= 80 ? 'te adora' : a >= 65 ? 'confia em você' : a >= 45 ? 'neutro' : a >= 25 ? 'desconfiado' : 'em atrito';
@@ -57,7 +57,7 @@ function telaInicio() {
   <div class="zebra" aria-hidden="true"></div>
   <section class="vit-pistas"><div class="vit-cab"><h2>As 24 pistas de 2026</h2><p class="nota">Traçados reais. A F2 corre em 16 delas e a F3 em 10.</p></div>
     <ol class="pistas-grid">${CIRCUITOS.map((c, i) => `<li>${miniPista(c, 150, 94, '#e8eef5')}<b><i>${i + 1}</i>${esc(c.cidade)}</b><small>${esc(c.pista)}</small><span class="cs">${['mundial', 'acesso', 'base'].filter(k => CALENDARIO[k].includes(c.id)).map(k => `<u style="--c:${CATS[k].cor}">${CATS[k].curto}</u>`).join('')}</span></li>`).join('')}</ol></section>
-  <p class="nota rodape">Equipes, pistas e calendários reais de 2026; pilotos reais na F1 e na F2 (na F3 são fictícios). As notas dos pilotos, os chefes de equipe, os jornalistas e as falas de rádio são do jogo. Traçados a partir de dados abertos (bacinger/f1-circuits). A carreira fica salva neste navegador.</p>`);
+  <p class="nota rodape">Equipes, pistas, calendários e número de voltas reais de 2026; pilotos reais na F1 e na F2 (na F3 são fictícios). As notas e o estilo de pilotagem dos pilotos reais são estimativas do jogo; chefes de equipe, jornalistas e falas de rádio são inventados. Traçados a partir de dados abertos (bacinger/f1-circuits). A carreira fica salva neste navegador.</p>`);
   let cat = 'base';
   const nome = () => ($('#inNome').value.trim() || 'Engenheiro');
   document.querySelectorAll('.cat-op').forEach(b => b.onclick = () => {
@@ -197,7 +197,7 @@ function telaCentral(aviso) {
     <article class="cartao prox">
       <span class="k">Rodada ${t.rodada + 1} de ${t.cal.length} · ${cat.nome}</span>
       <div class="prox-in">${miniPista(circ, 240, 150, e.cor)}<div><h2>${esc(circ.gp)}</h2><p>${esc(circ.pista)} · ${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]}</p>
-        <div class="chips"><span class="chip">${cat.voltas} voltas</span><span class="chip">${String(circ.km).replace('.', ',')} km</span><span class="chip">${circ.ultra > .6 ? 'fácil ultrapassar' : circ.ultra > .35 ? 'ultrapassagem média' : 'difícil ultrapassar'}</span><span class="chip">${circ.desg > 1.15 ? 'gasta muito pneu' : circ.desg < .9 ? 'gasta pouco pneu' : 'desgaste normal'}</span><span class="chip ${circ.chuva > .3 ? 'chuva' : ''}">chuva: ${prevChuva(circ)}</span></div></div></div>
+        <div class="chips"><span class="chip">${voltasDe(G.cat, circ)} voltas</span><span class="chip">${String(circ.km).replace('.', ',')} km</span><span class="chip">${circ.ultra > .6 ? 'fácil ultrapassar' : circ.ultra > .35 ? 'ultrapassagem média' : 'difícil ultrapassar'}</span><span class="chip">${circ.desg > 1.15 ? 'gasta muito pneu' : circ.desg < .9 ? 'gasta pouco pneu' : 'desgaste normal'}</span><span class="chip ${climaRodada(circ).pct > 40 ? 'chuva' : ''}">chuva: ${prevChuva(circ)}</span></div></div></div>
       <div class="acoes"><button class="bt am" id="btFds" type="button">Ir para o fim de semana</button><button class="bt cl" id="btSim" type="button">Simular corrida</button></div>
     </article>
     <article class="cartao piloto" style="--c:${e.cor}">
@@ -223,11 +223,23 @@ function telaCentral(aviso) {
   document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { abaCentral = b.dataset.aba; document.querySelectorAll('[data-aba]').forEach(x => x.setAttribute('aria-selected', x === b)); desenhaAba(); });
   desenhaAba();
 }
+// clima da rodada: sorteado uma vez e guardado, para a previsão bater com o que acontece na corrida
+function climaRodada(circ) {
+  const t = G.temp; t.clima ??= {};
+  const k = t.rodada + ':' + circ.id;
+  if (!t.clima[k]) {
+    const L = voltasDe(G.cat, circ), chove = R() < circ.chuva, ini = rint(2, Math.max(3, L - 6));
+    const est = G.eng.st.estrategia, erro = est >= 3 ? 5 : est >= 2 ? 10 : 16;
+    const pct = chove ? clamp(Math.round(rnd(62, 88) + rnd(-erro, erro)), 35, 98) : clamp(Math.round(circ.chuva * 45 + rnd(0, 12) + rnd(-erro, erro) * 0.5), 0, 30);
+    t.clima[k] = { chove, ini, pico: rnd(0.4, 0.95), dur: rint(3, Math.max(4, Math.round(L * 0.45))), pct, erro };
+  }
+  return t.clima[k];
+}
 function prevChuva(circ) {
-  const pr = Math.round(circ.chuva * 100);
-  if (G.eng.st.estrategia >= 3) return `${pr}%`;
-  const m = G.eng.st.estrategia >= 2 ? 10 : 20;
-  return `${Math.max(0, pr - m)} a ${Math.min(100, pr + m)}%`;
+  const c = climaRodada(circ), est = G.eng.st.estrategia;
+  const faixa = est >= 3 ? `${c.pct}%` : `${Math.max(0, c.pct - c.erro)} a ${Math.min(100, c.pct + c.erro)}%`;
+  const L = voltasDe(G.cat, circ), quando = c.chove && est >= 2 ? `, a partir da volta ~${clamp(c.ini + rint(-2, 2), 1, L)}` : '';
+  return faixa + quando;
 }
 function desenhaAba() {
   const a = $('#aba'), t = G.temp;
@@ -260,14 +272,15 @@ function fimDeSemana(circ) {
   const dito = acerta ? ideal.bal : pick(BAL.filter(b => b !== ideal.bal));
   const fala = { dianteira: '"O carro sai de frente nas curvas lentas, não quer virar."', traseira: '"A traseira está solta na saída das curvas, mal consigo acelerar."', neutro: '"O equilíbrio está bom. Só falta um pouco de velocidade."' }[dito];
   const asaFala = G.eng.st.acerto >= 2.5 ? ` Pelos dados, ${circ.asa === 'baixa' ? 'as retas pedem pouca asa' : circ.asa === 'alta' ? 'as curvas lentas pedem muita asa' : 'o meio-termo de asa funciona'}.` : '';
-  const vidas = ['M', 'D', 'H'].map(pn => `${PNEUS[pn].nome}: ~${Math.round(vidaPneu(G.cat, circ, pn))} voltas`).join(' · ');
+  const comps = compostos(G.cat, circ).slice().reverse(), f3 = G.cat === 'base';
+  const vidas = comps.map(pn => `${PNEUS[pn].nome}: ~${Math.round(vidaPneu(G.cat, circ, pn))} voltas`).join(' · ');
   tela(`<section class="painel largo fds"><span class="k">Treino livre · ${esc(circ.gp)}</span>
-    <div class="fds-topo">${miniPista(circ, 200, 120, e.cor)}<div><h2>Acerto do carro</h2><p>${esc(circ.pista)} · ${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]} · ${CATS[G.cat].voltas} voltas · chance de chuva ${prevChuva(circ)}</p></div></div>
+    <div class="fds-topo">${miniPista(circ, 200, 120, e.cor)}<div><h2>Acerto do carro</h2><p>${esc(circ.pista)} · ${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]} · ${voltasDe(G.cat, circ)} voltas · previsão: ${prevChuva(circ)} de chuva</p></div></div>
     <div class="radio-fala"><b>${esc(p.sob)} no rádio:</b> ${esc(fala)}${asaFala ? `<span class="nota">${esc(asaFala)}</span>` : ''}<small>A leitura do piloto é mais confiável quanto maior a afinidade (${afin(p.id)}) e a sua estrela em Acerto.</small></div>
     <form id="fAcerto" class="acerto">
       <fieldset><legend>Asa</legend>${['baixa', 'media', 'alta'].map(a => `<label><input type="radio" name="asa" value="${a}" ${a === 'media' ? 'checked' : ''}> ${ASA_TXT[a]}</label>`).join('')}</fieldset>
       <fieldset><legend>Balanço</legend>${BAL.map(b => `<label><input type="radio" name="bal" value="${b}" ${b === 'neutro' ? 'checked' : ''}> ${BAL_TXT[b]}</label>`).join('')}</fieldset>
-      <fieldset><legend>Pneu de largada</legend>${['M', 'D', 'H'].map(pn => `<label><input type="radio" name="pn" value="${pn}" ${pn === 'D' ? 'checked' : ''}> <span class="pn ${pn}">${pnL(pn)}</span> ${PNEUS[pn].nome}</label>`).join('')}<small>${vidas}${CATS[G.cat].obrig ? ' · regra: usar dois compostos no seco' : ''}</small></fieldset>
+      <fieldset><legend>Pneu de largada</legend>${comps.map(pn => `<label><input type="radio" name="pn" value="${pn}" ${pn === 'D' || f3 ? 'checked' : ''}> <span class="pn ${pn}">${pnL(pn)}</span> ${PNEUS[pn].nome}</label>`).join('')}<small>${vidas} (corrida de ${voltasDe(G.cat, circ)} voltas)${f3 ? ' · na F3 a Pirelli leva um composto só por etapa e não há parada obrigatória: o jogo é poupar pneu' : CATS[G.cat].obrig ? ' · regra: usar dois compostos no seco' : ''}${G.cat === 'acesso' ? ' · pneu da F2 desgasta mais rápido que o da F1' : ''}</small></fieldset>
       <button class="bt am grande" type="submit">Ir para a classificação</button>
     </form></section>`);
   $('#fAcerto').onsubmit = ev => {
@@ -281,7 +294,8 @@ function fimDeSemana(circ) {
 }
 function tempoQuali(p, setup, ultima) {
   const e = equipe(p.eq);
-  let t = (62 - e.perf) * 0.042 + (74 - p.ritmo) * 0.032 + (1 - setup) * 0.75 + rnd(-1, 1) * (1 - p.cons / 100) * 0.6;
+  const w8 = PESO_VOLTA[G.cat];
+  let t = (62 - e.perf) * w8.c + (74 - p.ritmo) * w8.p + (1 - setup) * 0.75 + rnd(-1, 1) * (1 - p.cons / 100) * 0.6;
   if (ultima === 'limite') t += R() < 0.18 ? rnd(0.6, 1.4) : -0.18;
   return t;
 }
@@ -300,7 +314,7 @@ function classificacaoTela(circ, setup, largada, acertos) {
       <ol class="grid-q">${g.map((x, i) => `<li class="${x.p.id === G.pilotoId ? 'meu' : x.p.eq === G.eqId ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.p.eq).cor}"></i><span>${esc(nomeP(x.p))}<small>${esc(equipe(x.p.eq).nome)}</small></span><em>${i ? '+' + (x.t - t0).toFixed(3).replace('.', ',') : 'pole'}</em></li>`).join('')}</ol>
       <div class="acoes"><button class="bt am grande" id="btLarga" type="button">Luzes apagadas: largar!</button></div></section>`);
     $('#btLarga').onclick = () => {
-      const S = novaCorrida({ cat: G.cat, circ, grid: g.map(x => x.p.id), setup, largada, meu: G.pilotoId, comp: companheiros()[0] });
+      const S = novaCorrida({ cat: G.cat, circ, grid: g.map(x => x.p.id), setup, largada, meu: G.pilotoId, comp: companheiros()[0], clima: climaRodada(circ) });
       S.exp = esperado(G.pilotoId); S.grid = pos;
       corridaAoVivo(S, S => telaResultado(S));
     };
@@ -310,7 +324,7 @@ function classificacaoTela(circ, setup, largada, acertos) {
 function simulaRapido(circ) {
   const ideal = circ.asa, setup = clamp(0.62 + G.eng.st.acerto * 0.05 + rnd(-0.08, 0.08), 0, 1);
   const g = gridDe(setup, 'segura');
-  const S = novaCorrida({ cat: G.cat, circ, grid: g.map(x => x.p.id), setup, largada: 'D', meu: G.pilotoId, comp: companheiros()[0] });
+  const S = novaCorrida({ cat: G.cat, circ, grid: g.map(x => x.p.id), setup, largada: compostos(G.cat, circ).includes('D') ? 'D' : circ.compF3, meu: G.pilotoId, comp: companheiros()[0], clima: climaRodada(circ) });
   S.exp = esperado(G.pilotoId); S.grid = g.findIndex(x => x.p.id === G.pilotoId) + 1; S.simulada = 1;
   simulaInteira(S);
   telaResultado(S);
@@ -326,6 +340,7 @@ function telaResultado(S) {
   const dif = c.dnf ? -6 : exp - pos;
   mexeResp(clamp(Math.round(dif * 0.9), -6, 7) - (c.dnf === 'quebra' && c.estoura ? 4 : 0), c.dnf ? 'abandono' : dif >= 0 ? 'resultado acima do esperado' : 'resultado abaixo do esperado');
   mexeRep((clamp(dif * 0.25, -1.5, 2) + (pos === 1 ? 1.5 : pos && pos <= 3 ? 0.6 : 0)) * (dif > 0 ? 1 - G.eng.rep / 125 : 1) * (CATS[G.cat].nivel === 1 ? 1 : 1.3), pos === 1 ? 'vitória' : pos && pos <= 3 ? 'pódio' : 'desempenho');
+  if (pos && pos <= 3 && piloto(G.pilotoId).temp === 'carismatico') mexeRep(0.8, 'seu piloto carismático virou assunto na imprensa');
   mexeAfin(c.id, clamp(Math.round(dif * 0.5), -4, 3) + (pos && pos <= 3 ? 1 : 0) - (afin(c.id) > 85 ? 1 : 0), 'resultado da corrida');
   const salCorrida = G.contrato.sal / CATS[G.cat].corridas, bonus = pos && pos <= 3 ? G.contrato.bonus : 0;
   G.eng.ganhos += salCorrida + bonus; G.eng.corridas++; G.eng.xp += 10;
@@ -398,7 +413,7 @@ const CARTAS = [
       { t: 'Descansa a equipe', f: () => { mexeResp(1, 'cuidou do time'); return 'Todo mundo dormiu bem.'; } }] },
   { id: 'abalado', cond: () => G.flags.ultimoDnf === 'batida', quem: () => piloto(G.pilotoId).sob, papel: () => 'seu piloto', txt: () => 'Eu errei. Estraguei o fim de semana de todo mundo.',
     ops: [{ t: 'Conversa longa, cabeça erguida', f: () => { mexeAfin(G.pilotoId, 7, 'apoio depois da batida'); return 'Ele saiu da conversa outro.'; } },
-      { t: 'Erro faz parte. Próxima.', f: () => { const t = piloto(G.pilotoId).temp; mexeAfin(G.pilotoId, t === 'frio' ? 3 : t === 'sensivel' ? -4 : 0, 'resposta curta'); return 'Página virada.'; } }] },
+      { t: 'Erro faz parte. Próxima.', f: () => { const t = mec(piloto(G.pilotoId)); mexeAfin(G.pilotoId, t === 'frio' ? 3 : t === 'sensivel' ? -4 : 0, 'resposta curta'); return 'Página virada.'; } }] },
   { id: 'trocar_eng', cond: () => afin(G.pilotoId) < 25 && companheiros().length, quem: () => equipe(G.eqId).chefe, papel: () => 'chefe da equipe', txt: () => `O ${piloto(G.pilotoId).sob} pediu outro engenheiro.`,
     ops: [{ t: 'Peço mais uma chance', f: () => { if (R() < 0.3 + G.eng.st.radio * 0.12) { mexeAfin(G.pilotoId, 15, 'nova chance'); return 'Vocês conversaram e decidiram tentar de novo.'; } trocaPiloto(); return `Não deu. Agora você trabalha com o ${piloto(G.pilotoId).sob}.`; } },
       { t: 'Aceito trocar de piloto', f: () => { trocaPiloto(); mexeResp(2, 'maturidade'); return `Agora você trabalha com o ${piloto(G.pilotoId).sob}.`; } }] },

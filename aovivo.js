@@ -2,51 +2,69 @@
 function corridaAoVivo(S, aoFim) {
   const c0 = S.carros.find(c => c.meu), circ = S.circ;
   window.scrollTo({ top: 0 });
+  document.body.classList.add('corrida-on');
+  const pnL = p => p === 'D' ? 'M' : p === 'M' ? 'S' : p, opsBox = compostos(S.cat, circ).concat('I');
   $('#tela').innerHTML = `<section class="corrida" aria-label="Corrida ao vivo">
     <div class="c-topo">
-      <div><span class="k">${esc(circ.gp)} · ${esc(circ.cidade)}</span><b id="cVolta">Largada</b></div>
+      <div class="c-tit"><span class="k">${esc(circ.gp)} · ${esc(circ.pista)}</span><b id="cVolta">Largada</b></div>
       <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span></div>
-      <div class="c-vel" role="group" aria-label="Velocidade">${[1, 2, 4, 8].map(v => `<button type="button" class="bt mini" data-v="${v}" aria-pressed="${v === 2}">${v}x</button>`).join('')}
-        <button type="button" class="bt mini cl" id="cPula">Pular para o fim</button></div>
+      <div class="c-vel" role="group" aria-label="Velocidade">${[1, 2, 4, 8].map(v => `<button type="button" class="bt mini" data-v="${v}" aria-pressed="${v === 1}">${v}x</button>`).join('')}
+        <button type="button" class="bt mini cl" id="cPula">Pular para o fim</button>${document.fullscreenEnabled ? '<button type="button" class="bt mini cl" id="cFull">Tela cheia</button>' : ''}</div>
     </div>
-    <div class="c-meio">
-      <div class="c-pista"><canvas id="cCv" role="img" aria-label="Pista com a posição de todos os carros"></canvas><div class="c-band oculto" id="cBand"></div></div>
-      <div class="c-torre"><div class="t-cab"><span>Pos</span><span>Piloto</span><span>Dif.</span><span>Pneu</span></div><ol id="cTorre"></ol></div>
-    </div>
-    <div class="c-baixo">
-      <div class="c-meu" id="cMeu"></div>
-      <div class="c-radio"><h3>Rádio e pista</h3><ol id="cFeed" aria-live="polite"></ol></div>
+    <div class="c-corpo">
+      <div class="c-pista">
+        <div class="c-ctrl" id="cCtrl">
+          <span class="c-pos" id="cPos">P–</span>
+          <span class="c-pn" id="cPn"></span>
+          <div class="seg" role="group" aria-label="Modo do motor">${Object.entries(MODOS).map(([k, m]) => `<button type="button" class="bt mini" data-modo="${k}" aria-pressed="false">${m.nome}</button>`).join('')}</div>
+          <div class="c-boxw"><button type="button" class="bt mini am" id="cBox">BOX</button>
+            <div class="m-box oculto" id="cBoxOp" role="menu">${opsBox.map(p => `<button type="button" class="bt mini" role="menuitem" data-pn="${p}"><span class="pn ${p}">${pnL(p)}</span> ${PNEUS[p].nome} <small>~${Math.round(vidaPneu(S.cat, circ, p))} voltas</small></button>`).join('')}</div></div>
+        </div>
+        <div class="c-tela"><canvas id="cCv" role="img" aria-label="Pista com a posição de todos os carros"></canvas><div class="c-band oculto" id="cBand"></div></div>
+        <div class="c-hud" id="cHud"></div>
+      </div>
+      <aside class="c-lado">
+        <div class="c-torre"><div class="t-cab"><span>Pos</span><span>Piloto</span><span>Dif.</span><span>Pneu</span></div><ol id="cTorre"></ol><p class="c-vr" id="cVR"></p></div>
+        <div class="c-radio"><h3>Rádio e pista</h3><ol id="cFeed" aria-live="polite"></ol></div>
+      </aside>
     </div>
     <div class="c-dec oculto" id="cDec" role="dialog" aria-modal="false" aria-labelledby="cDecT"></div>
   </section>`;
   const cv = $('#cCv'), ctx = cv.getContext('2d'), W = 640, H = 400, dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
   const pi = pista(circ), BOXD = pi.box * (pi.larg / 2 + 5), CL = Math.max(9, Math.min(13, pi.larg * 0.9)), CW = CL * 0.52;
-  let vel = 2, vivo = true, pausa = null, tPrev = performance.now(), ultDom = 0, nMsg = 0, chuvaGotas = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H]);
+  let vel = 1, vivo = true, pausa = null, tPrev = performance.now(), ultDom = 0, nMsg = 0, chuvaGotas = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H]);
   document.querySelectorAll('.c-vel [data-v]').forEach(b => b.onclick = () => { vel = +b.dataset.v; document.querySelectorAll('.c-vel [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   $('#cPula').onclick = () => { if (pausa) return; vivo = false; simulaInteira(S); termina(); };
   const termina = () => { vivo = false; if (!S.penAplicada) { S.penAplicada = 1; if (!corridaAcabou(S)) simulaInteira(S); else penalidades(S); } desenha(); dom(); aoFim(S); };
 
+  const c = c0;
+  document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { c.modo = b.dataset.modo; c.modoAte = 0; S.recalc = 0; painelMeu(); });
+  $('#cBox').onclick = () => { if (c.boxPara) { c.boxPara = null; msg(S, 'Box cancelado.', '', true); painelMeu(); } else $('#cBoxOp').classList.toggle('oculto'); };
+  document.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => { c.boxPara = b.dataset.pn; $('#cBoxOp').classList.add('oculto'); msg(S, `Box, box! ${PNEUS[c.boxPara].nome} na próxima volta.`, '', true); painelMeu(); });
+  if (!window.__bbFechaBox) { window.__bbFechaBox = 1; document.addEventListener('click', ev => { const op = $('#cBoxOp'); if (op && !op.classList.contains('oculto') && !ev.target.closest('.c-boxw')) op.classList.add('oculto'); }); }
+  if ($('#cFull')) {
+    $('#cFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => { $('#cFull').remove(); }); };
+    document.onfullscreenchange = () => { const b = $('#cFull'); if (b) b.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; };
+  }
   function painelMeu() {
-    const c = c0, ord = ordemAtual(S), pos = ord.indexOf(c) + 1, fr = ord[pos - 2], tr = ord[pos];
-    const lider = ord[0], dg = (a, b) => ((a.dist - b.dist) * S.T).toFixed(1).replace('.', ',');
-    const dz = desgaste(S, c);
-    $('#cMeu').innerHTML = `<div class="m-top"><span class="m-pos">${c.dnf ? 'ABAND.' : 'P' + pos}</span><div><b>${esc(nomeP(c.p))}</b><small>${esc(c.e.nome)} · #${c.p.num}</small></div>
-        <div class="m-gap">${fr && !c.dnf ? `<span>à frente: ${esc(fr.p.cod)} ${dg(fr, c)}s</span>` : ''}${tr && !tr.dnf && !c.dnf ? `<span>atrás: ${esc(tr.p.cod)} ${dg(c, tr)}s</span>` : ''}</div></div>
-      <p class="m-rel">Afinidade com ${esc(c.p.sob)}: <b style="color:${corAfin(afin(c.id))}">${afin(c.id)}</b> · Respeito do chefe: <b>${Math.round(G.respeito)}</b></p>
-      <div class="m-pneu"><span class="pn ${c.pneu}">${c.pneu === 'D' ? 'M' : c.pneu === 'M' ? 'S' : c.pneu}</span><div><b>${PNEUS[c.pneu].nome}</b> · ${c.idade} volta${c.idade === 1 ? '' : 's'}
-        <div class="barra" aria-label="Desgaste ${dz}%"><i style="width:${Math.min(100, dz)}%;background:${dz > 100 ? '#ff5a4f' : dz > 75 ? '#ffb000' : '#2ecc71'}"></i></div><small>desgaste ${dz}%${c.boxPara ? ` · <b class="amb">BOX na próxima volta (${PNEUS[c.boxPara].nome})</b>` : ''}</small></div></div>
-      <div class="m-ctrl"><div class="seg" role="group" aria-label="Modo do motor">${Object.entries(MODOS).map(([k, m]) => `<button type="button" class="bt mini ${c.modo === k ? 'on' : ''}" data-modo="${k}" aria-pressed="${c.modo === k}">${m.nome}</button>`).join('')}</div>
-        <button type="button" class="bt mini am" id="cBox" ${c.dnf || c.fim ? 'disabled' : ''}>${c.boxPara ? 'Cancelar box' : 'BOX'}</button></div>
-      <div class="m-box oculto" id="cBoxOp">${['M', 'D', 'H', 'I'].map(p => `<button type="button" class="bt mini" data-pn="${p}"><span class="pn ${p}">${p === 'D' ? 'M' : p === 'M' ? 'S' : p}</span> ${PNEUS[p].nome} <small>~${Math.round(vidaPneu(S.cat, circ, p))} v</small></button>`).join('')}</div>`;
-    document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { c.modo = b.dataset.modo; c.modoAte = 0; S.recalc = 0; painelMeu(); });
-    $('#cBox').onclick = () => { if (c.boxPara) { c.boxPara = null; painelMeu(); } else $('#cBoxOp').classList.toggle('oculto'); };
-    document.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => { c.boxPara = b.dataset.pn; msg(S, `Box, box! ${PNEUS[c.boxPara].nome} na próxima volta.`, '', true); painelMeu(); });
+    const ord = ordemAtual(S), pos = ord.indexOf(c) + 1, fr = ord[pos - 2], tr = ord[pos];
+    const dg = (a, b) => ((a.dist - b.dist) * S.T).toFixed(1).replace('.', ',');
+    const dz = desgaste(S, c), cor = dz > 100 ? '#ff5a4f' : dz > 75 ? '#ffb000' : '#2ecc71';
+    $('#cPos').textContent = c.dnf ? 'ABAND.' : 'P' + pos;
+    $('#cPn').innerHTML = `<span class="pn ${c.pneu}">${pnL(c.pneu)}</span><span><b>${PNEUS[c.pneu].nome}</b> · ${c.idade} v<span class="mini-barra" aria-label="Desgaste ${dz}%"><i style="width:${Math.min(100, dz)}%;background:${cor}"></i></span></span><small>${dz}%</small>`;
+    document.querySelectorAll('[data-modo]').forEach(b => { const on = c.modo === b.dataset.modo; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = !!(c.dnf || c.fim); });
+    const bx = $('#cBox'); bx.textContent = c.boxPara ? `Cancelar box (${PNEUS[c.boxPara].nome})` : 'BOX'; bx.disabled = !!(c.dnf || c.fim);
+    $('#cHud').innerHTML = `<b>${esc(nomeP(c.p))}</b> <small>${esc(c.e.nome)} · #${c.p.num}</small>
+      <span>${fr && !c.dnf ? `à frente: ${esc(fr.p.cod)} +${dg(fr, c)}s` : c.dnf ? '' : 'liderando'}${tr && !tr.dnf && !c.dnf ? ` · atrás: ${esc(tr.p.cod)} −${dg(c, tr)}s` : ''}</span>
+      <span>Última ${tempoFmt(c.ultima)} · Melhor ${tempoFmt(c.melhor)}</span>
+      <span>Afinidade <b style="color:${corAfin(afin(c.id))}">${afin(c.id)}</b> · Respeito do chefe <b>${Math.round(G.respeito)}</b></span>`;
   }
   function dom() {
     const ord = ordemAtual(S), lider = ord[0];
     $('#cVolta').textContent = S.fimLider ? 'Bandeirada' : `Volta ${Math.min(S.L, Math.max(1, S.voltaLider))} de ${S.L}`;
-    $('#cClima').textContent = S.w > 0.6 ? 'Chuva forte' : S.w > 0.25 ? 'Chuva' : S.w > 0.05 ? 'Garoa' : S.chuvaRadar && G.eng.st.estrategia >= 3 && S.voltaLider < S.chuvaRadar && S.chuvaRadar - S.voltaLider <= 3 ? `Radar: chuva em ~${S.chuvaRadar - S.voltaLider} volta(s)` : 'Seco';
+    $('#cClima').textContent = S.w > 0.6 ? 'Chuva forte' : S.w > 0.25 ? 'Chuva' : S.w > 0.05 ? 'Garoa' : S.chuvaRadar && G.eng.st.estrategia >= 2 && S.voltaLider < S.chuvaRadar && S.chuvaRadar - S.voltaLider <= 5 ? `Radar: chuva em ~${S.chuvaRadar - S.voltaLider} volta(s)` : 'Seco';
+    const vr = S.melhorVolta.id && S.carros.find(x => x.id === S.melhorVolta.id); $('#cVR').innerHTML = vr ? `Volta mais rápida: <b>${esc(vr.p.cod)}</b> ${tempoFmt(S.melhorVolta.t)}` : '';
     $('#cClima').className = 'chip' + (S.w > 0.05 ? ' chuva' : '');
     $('#cSC').classList.toggle('oculto', !S.sc);
     $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pn ${c.pneu}">${c.pneu === 'D' ? 'M' : c.pneu === 'M' ? 'S' : c.pneu}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : `<em>${c.idade}</em>`}</li>`).join('');
@@ -114,7 +132,7 @@ function corridaAoVivo(S, aoFim) {
     if (!vivo || !cv.isConnected) return;
     const dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
     if (!pausa) {
-      let sim = dt * 14 * vel * circ.esc;
+      let sim = dt * vel * S.T * S.L / DUR_CORRIDA[S.cat];
       while (sim > 0 && !pausa) {
         const st = Math.min(0.5, sim); sim -= st;
         passo(S, st);

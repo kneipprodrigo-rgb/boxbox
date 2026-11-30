@@ -32,14 +32,17 @@ function gerarPiloto(cat, idade) {
   const ritmo = rint(c.ritmo[0], c.ritmo[1]);
   idade = idade || rint(c.idade[0], c.idade[1]);
   const p = { id: nid('p'), nome, sob, nac, idade, cat, eq: null, ritmo, cons: rint(55, 92), chuva: rint(45, 95), pneus: rint(50, 92), agres: rint(30, 90),
-    pot: clamp(ritmo + (idade < 22 ? rint(4, 20) : idade < 27 ? rint(0, 8) : 0), 0, 99), temp: pick(['calmo', 'explosivo', 'frio', 'sensivel']), contrato: 0, titulos: 0, vit: 0 };
+    pot: clamp(ritmo + (idade < 22 ? rint(4, 20) : idade < 27 ? rint(0, 8) : 0), 0, 99), temp: pick(PERSONALIDADES), contrato: 0, titulos: 0, vit: 0 };
+  p.agres = clamp(p.agres + ({ explosivo: 15, cauteloso: -18, calmo: -6 }[p.temp] || 0), 25, 95);
   return p;
 }
 function pilotoReal(cat, [nome, sob, nac, nasc, num, cd, ritmo, cons, chuva, pneus, agres], ano) {
   _nomes.add(nome + ' ' + sob);
   const idade = ano - nasc;
-  return { id: nid('p'), nome, sob, nac, idade, cat, eq: null, ritmo, cons, chuva, pneus, agres, num, cod: cd, real: 1,
-    pot: clamp(ritmo + (idade < 22 ? 5 : idade < 26 ? 2 : 0), 0, 99), temp: 'padrao', contrato: 0, titulos: 0, vit: 0 };
+  const p = { id: nid('p'), nome, sob, nac, idade, cat, eq: null, ritmo, cons, chuva, pneus, agres, num, cod: cd, real: 1,
+    pot: clamp(ritmo + (idade < 22 ? 5 : idade < 26 ? 2 : 0), 0, 99), contrato: 0, titulos: 0, vit: 0 };
+  p.temp = estiloReal(p);
+  return p;
 }
 function cod(p, usados) {
   const base = p.sob.normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase();
@@ -130,7 +133,8 @@ function registraResultado(circId, ordem, dnf, extra) {
 }
 // posição esperada de cada piloto (carro + piloto)
 function forcaGrid(cat) {
-  return pilotosCat(cat).map(p => ({ id: p.id, f: equipe(p.eq).perf * 0.6 + valorPiloto(p) * 0.4 })).sort((a, b) => b.f - a.f);
+  const w = PESO_RAPIDO[cat];
+  return pilotosCat(cat).map(p => ({ id: p.id, f: equipe(p.eq).perf * w.c + valorPiloto(p) * w.p })).sort((a, b) => b.f - a.f);
 }
 function esperado(id) { return forcaGrid(G.cat).findIndex(x => x.id === id) + 1; }
 
@@ -139,7 +143,8 @@ function corridaRapida(cat, circ) {
   const lista = pilotosCat(cat).map(p => {
     const e = equipe(p.eq), w = R() < circ.chuva * 0.6 ? 1 : 0;
     const dnf = R() < 0.06 + (w ? 0.04 : 0);
-    return { id: p.id, dnf, s: e.perf * 0.58 + p.ritmo * 0.32 + (w ? p.chuva * 0.1 : p.cons * 0.1) + rnd(-7, 7) };
+    const k = PESO_RAPIDO[cat];
+    return { id: p.id, dnf, s: e.perf * k.c + p.ritmo * (k.p - 0.1) + (w ? p.chuva * 0.1 : p.cons * 0.1) + rnd(-6.5, 6.5) * (cat === 'mundial' ? 1 : 1.25) };
   });
   const ordem = lista.filter(x => !x.dnf).sort((a, b) => b.s - a.s).map(x => x.id);
   return { ordem, dnf: lista.filter(x => x.dnf).map(x => x.id) };
@@ -198,6 +203,17 @@ function mercado(out) {
       if (fica) p.contrato = ano + rint(1, 2);
       else { e.pil = e.pil.filter(x => x !== p.id); vagas[p.cat].push(e.id); p.livre = p.cat; p.eqAnt = e.id; p.eq = null; }
     }
+  }
+  // transferências já anunciadas na vida real (só na primeira virada de ano)
+  if (ano === ANO_INICIAL) for (const t of TRANSF_2027) {
+    const p = Object.values(P).find(x => x.real && x.sob === t.sob && x.eq), e = equipesCat('mundial').find(x => x.nome === t.para);
+    if (!p || !e || p.cat === 'mundial') continue;
+    const sai = e.pil.map(piloto).find(x => x.sob === t.sai);
+    if (sai) { e.pil = e.pil.filter(x => x !== sai.id); sai.eq = null; sai.fora = ano; nov.push(`${nomeP(sai)} deixa a ${e.nome}.`); }
+    else if (e.pil.length >= CATS.mundial.porEq) continue;
+    const ea = equipe(p.eq); ea.pil = ea.pil.filter(x => x !== p.id); vagas[p.cat].push(ea.id);
+    nov.push(`${nomeP(p)} sobe da ${CATS[p.cat].nome} para a ${e.nome} (${t.nota}).`);
+    p.cat = 'mundial'; p.eq = e.id; p.contrato = ano + 3; p.livre = null; e.pil.push(p.id);
   }
   // preenche vagas de cima para baixo; o melhor da categoria de baixo sobe
   const livres = cat => Object.values(P).filter(p => !p.eq && p.livre === cat);
