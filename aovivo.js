@@ -7,7 +7,7 @@ function corridaAoVivo(S, aoFim) {
   $('#tela').innerHTML = `<section class="corrida" aria-label="Corrida ao vivo">
     <div class="c-topo">
       <div class="c-tit"><span class="k">${esc(circ.gp)} · ${S.sprint ? 'Sprint' : G.cat === 'mundial' ? esc(circ.pista) : 'Corrida principal'}</span><b id="cVolta">Largada</b></div>
-      <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span></div>
+      <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span><span class="chip pitc oculto" id="cPit" aria-live="polite"></span></div>
       <div class="c-vel" role="group" aria-label="Velocidade">${[1, 2, 4, 8].map(v => `<button type="button" class="bt mini" data-v="${v}" aria-pressed="${v === 1}">${v}x</button>`).join('')}
         <button type="button" class="bt mini cl r-tog" id="cRadio" aria-pressed="${RADIO.on}">Rádio por voz</button><button type="button" class="bt mini cl" id="cPula">Pular para o fim</button>${document.fullscreenEnabled ? '<button type="button" class="bt mini cl" id="cFull">Tela cheia</button>' : ''}</div>
     </div>
@@ -40,18 +40,19 @@ function corridaAoVivo(S, aoFim) {
 
   const c = c0;
   document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { c.modo = b.dataset.modo; c.modoAte = 0; S.recalc = 0; painelMeu(); });
-  $('#cBox').onclick = () => { if (c.boxPara) { c.boxPara = null; msg(S, 'Box cancelado.', '', true); painelMeu(); } else $('#cBoxOp').classList.toggle('oculto'); };
-  document.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => { c.boxPara = b.dataset.pn; $('#cBoxOp').classList.add('oculto'); msg(S, `Box, box! ${PNEUS[c.boxPara].nome} na próxima volta.`, '', true); painelMeu(); });
+  $('#cBox').onclick = () => { if (c.boxPara) { c.boxPara = null; msg(S, 'Você: Cancela o box, fica na pista.', 'eu', true); painelMeu(); } else $('#cBoxOp').classList.toggle('oculto'); };
+  document.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => { c.boxPara = b.dataset.pn; $('#cBoxOp').classList.add('oculto'); msg(S, `Você: Box, box! ${PNEUS[c.boxPara].nome} na próxima volta.`, 'eu', true); painelMeu(); });
   if (!window.__bbFechaBox) { window.__bbFechaBox = 1; document.addEventListener('click', ev => { const op = $('#cBoxOp'); if (op && !op.classList.contains('oculto') && !ev.target.closest('.c-boxw')) op.classList.add('oculto'); }); }
   if ($('#cFull')) {
     $('#cFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => { $('#cFull').remove(); }); };
     document.onfullscreenchange = () => { const b = $('#cFull'); if (b) b.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; };
   }
   /* ---------- rádio por voz ---------- */
-  let rPos = null, rPneu = c.pneu, rIdade = 0, rUlt = 0, rFim = false, rLider = false, rVolta = 0;
+  let rPneu = c.pneu, rIdade = 0, rUlt = 0, rFim = false, rLider = false, rMsg = S.msgs.length;
   const pts = PONTOS_CAT[S.cat][S.sprint ? 'sprint' : 'principal'].length;
   function ligaRadio(raiz) { ligaBarraRadio(raiz, { texto: radioTexto, aviso: t => { msg(S, t, 'ruim'); dom(); }, pausa: on => { pausaRadio = on; tPrev = performance.now(); } }); }
-  function fala(txt, quem = 'piloto', prio = false) { falaRadio(txt, quem, c.p, prio); }
+  // tudo o que o piloto e o muro dizem aparece no rádio com o nome de quem falou
+  function fala(txt, quem = 'piloto', prio = false) { msg(S, quem === 'piloto' ? `${c.p.sob}: “${txt}”` : `Muro: ${txt}`, quem === 'piloto' ? 'pil' : 'info', quem === 'piloto'); falaRadio(txt, quem, c.p, prio); }
   function radioTexto(txt) {
     msg(S, `Você: “${txt}”`, 'eu', true);
     if (pausa && escolheAtual) {
@@ -66,8 +67,8 @@ function corridaAoVivo(S, aoFim) {
     if (it.tipo === 'box') {
       let pn = it.pn || pneuSugerido(), nota = '';
       if (S.cat === 'base' && pn !== 'I' && pn !== S.circ.compF3) { nota = ` Na F3 só temos o ${PNEUS[S.circ.compF3].nome.toLowerCase()} nesta etapa.`; pn = S.circ.compF3; }
-      c.boxPara = pn; msg(S, `Box, box! ${PNEUS[pn].nome} na próxima volta.${nota}`, '', true);
-      fala(respostaR('box', c.p)); if (nota) fala(nota, 'muro');
+      c.boxPara = pn; msg(S, `Box chamado: ${PNEUS[pn].nome.toLowerCase()} na próxima volta.`, '', true);
+      if (nota) fala(nota.trim(), 'muro'); fala(respostaR('box', c.p));
     } else if (it.tipo === 'cancela') {
       if (c.boxPara) { c.boxPara = null; msg(S, 'Box cancelado.', '', true); fala(respostaR('cancela', c.p)); } else fala('Não tinha box chamado. Sigo na pista.');
     } else if (it.tipo === 'modo') {
@@ -75,12 +76,12 @@ function corridaAoVivo(S, aoFim) {
     } else if (it.tipo === 'info') {
       const dz = desgaste(S, c), dg = (a, b) => (a.dist - b.dist) * S.T;
       let t = '', quem = 'muro';
-      if (it.sobre === 'pneu') { t = sentimentoPneu(dz); quem = 'piloto'; msg(S, `Pneu ${PNEUS[c.pneu].nome.toLowerCase()} com ${c.idade} voltas · desgaste ${dz}%.`, ''); }
-      else if (it.sobre === 'gap') t = `${fr ? `À frente, ${fr.p.sob}, a ${segTxt(dg(fr, c))}.` : 'Você está liderando.'}${tr && !tr.dnf ? ` Atrás, ${tr.p.sob}, a ${segTxt(dg(c, tr))}.` : ''}`;
+      if (it.sobre === 'pneu') { t = sentimentoPneu(dz); quem = 'piloto'; msg(S, `Telemetria: pneu ${PNEUS[c.pneu].nome.toLowerCase()} com ${c.idade} voltas, desgaste ${dz}%.`, ''); }
+      else if (it.sobre === 'gap') t = `${fr ? `À frente, ${fr.p.sob}, a ${segTxt(dg(fr, c))}.` : 'Estamos liderando.'}${tr && !tr.dnf ? ` Atrás, ${tr.p.sob}, a ${segTxt(dg(c, tr))}.` : ''}`;
       else if (it.sobre === 'pos') t = `Estamos em P${pos}. Faltam ${resta} voltas.`;
       else if (it.sobre === 'voltas') t = resta <= 1 ? 'Última volta!' : `Faltam ${resta} voltas.`;
       else t = S.w > 0.05 ? `Está chovendo agora${c.pneu === 'I' ? '' : ' e estamos de pneu liso'}.` : G.eng.st.estrategia >= 2 && S.chuvaRadar && S.chuvaRadar > S.voltaLider && S.chuvaRadar - S.voltaLider <= 5 ? `O radar mostra chuva em cerca de ${S.chuvaRadar - S.voltaLider} voltas.` : G.eng.st.estrategia >= 2 ? 'O radar não mostra chuva nas próximas voltas.' : 'Sem chuva por enquanto. Com mais estrela em Estratégia o radar avisa antes.';
-      msg(S, t, quem === 'piloto' ? '' : 'info', quem === 'piloto'); fala(t, quem);
+      fala(t, quem);
     } else if (it.tipo === 'elogio') {
       fala(respostaR('elogio', c.p));
       if ((S.rElogio || 0) < 2 && c.volta - (S.rElogioV ?? -99) >= 5) { S.rElogio = (S.rElogio || 0) + 1; S.rElogioV = c.volta; mexeAfin(c.id, mec(c.p) === 'sensivel' ? 3 : 2, 'apoio no rádio'); }
@@ -93,18 +94,36 @@ function corridaAoVivo(S, aoFim) {
     const o = compostos(S.cat, S.circ).filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p)));
     return o.length ? o[o.length - 1] : precisa ? ['H', 'D', 'M'].find(p => !c.usados.has(p)) : compostos(S.cat, S.circ)[0];
   }
+  // o muro avisa quando o carro logo à frente, o de trás ou o companheiro vão para o box
+  const pitsAntes = Object.fromEntries(S.carros.map(x => [x.id, x.pits]));
+  let ordAntes = null;
+  function alertaBox(ord) {
+    const ref = ordAntes || ord, m0 = ref.indexOf(c);
+    for (const x of S.carros) {
+      if (x.pits > pitsAntes[x.id] && !x.meu && !c.dnf && !c.fim && !S.fimLider) {
+        const i0 = ref.indexOf(x), pn = PNEUS[x.pneu].nome.toLowerCase() + 's', velho = c.idade >= 6, resta = S.L - c.volta;
+        const rel = i0 === m0 - 1 ? 'frente' : i0 === m0 + 1 ? 'tras' : x.id === S.comp ? 'comp' : null;
+        if (rel === 'frente') fala(`${x.p.sob}, logo à frente, foi para o box e pôs ${pn}.${velho && resta > 3 ? ' Podemos parar na próxima volta ou ficar fora e tentar o overcut.' : ''}`, 'muro');
+        else if (rel === 'tras') fala(`${x.p.sob}, logo atrás, foi para o box e pôs ${pn}.${velho && resta > 3 ? ' É o undercut: para cobrir, temos que parar na próxima volta.' : ''}`, 'muro');
+        else if (rel === 'comp') fala(`${x.p.sob}, nosso companheiro, parou e pôs ${pn}.`, 'muro');
+      }
+      pitsAntes[x.id] = x.pits;
+    }
+    ordAntes = ord;
+  }
   // falas espontâneas do piloto (poucas, para não poluir)
   function radioEventos() {
     if (!RADIO.on || pausa || c.dnf || c.fim) return;
     const ord = ordemAtual(S), pos = ord.indexOf(c) + 1, agora = performance.now(), livre = agora - rUlt > 9000;
-    if (rPos === null) { rPos = pos; rVolta = c.volta; return; }
+    // reage só ao que de fato aconteceu na pista (ultrapassagens registradas pela simulação)
+    const novas = S.msgs.slice(rMsg); rMsg = S.msgs.length;
+    const passou = novas.some(m => m.txt.startsWith(`${c.p.sob} passa `)), perdeu = novas.some(m => m.txt.endsWith(` passa ${c.p.sob}.`));
     if ((c.pneu !== rPneu || c.idade < rIdade) && livre) { fala(pick(['Pneus novos, o carro voltou a ter aderência.', 'Boa parada, pessoal!'])); rUlt = agora; }
-    else if (c.volta !== rVolta && livre && S.voltaLider > 1) {
+    else if (livre && S.voltaLider > 1) {
       if (pos === 1 && !rLider) { rLider = true; fala('Estamos liderando! Vamos manter.'); rUlt = agora; }
-      else if (pos < rPos && R() < 0.6) { fala(pick(['Passei! Mais um.', 'Ganhamos uma posição!', 'Essa foi boa!'])); rUlt = agora; }
-      else if (pos > rPos + (c.noBox ? 9 : 0) && R() < 0.5) { fala(pick(['Perdi a posição.', 'Não deu para segurar.'])); rUlt = agora; }
+      else if (passou && R() < 0.6) { fala(pick(['Passei! Mais um.', 'Ganhamos uma posição!', 'Essa foi boa!'])); rUlt = agora; }
+      else if (perdeu && !passou && R() < 0.5) { fala(pick(['Perdi a posição.', 'Não deu para segurar.'])); rUlt = agora; }
     }
-    if (c.volta !== rVolta) { rPos = pos; rVolta = c.volta; }
     rPneu = c.pneu; rIdade = c.idade;
   }
   function radioFim() {
@@ -130,20 +149,23 @@ function corridaAoVivo(S, aoFim) {
     const bx = $('#cBox'); bx.textContent = c.boxPara ? `Cancelar box (${PNEUS[c.boxPara].nome})` : 'BOX'; bx.disabled = !!(c.dnf || c.fim);
     $('#cHud').innerHTML = `<b>${esc(nomeP(c.p))}</b> <small>${esc(c.e.nome)} · #${c.p.num}</small>
       <span>${fr && !c.dnf ? `à frente: ${esc(fr.p.cod)} +${dg(fr, c)}s` : c.dnf ? '' : 'liderando'}${tr && !tr.dnf && !c.dnf ? ` · atrás: ${esc(tr.p.cod)} −${dg(c, tr)}s` : ''}</span>
-      <span>Última ${tempoFmt(c.ultima)} · Melhor ${tempoFmt(c.melhor)}</span>
+      <span>Última ${tempoFmt(c.ultima)} · Melhor ${tempoFmt(c.melhor)} · ${c.pits} parada${c.pits === 1 ? '' : 's'}</span>
       <span>Afinidade <b style="color:${corAfin(afin(c.id))}">${afin(c.id)}</b> · Respeito do chefe <b>${Math.round(G.respeito)}</b></span>`;
   }
   function dom() {
     const ord = ordemAtual(S), lider = ord[0];
     $('#cVolta').textContent = S.fimLider ? 'Bandeirada' : `Volta ${Math.min(S.L, Math.max(1, S.voltaLider))} de ${S.L}`;
     $('#cClima').textContent = S.w > 0.6 ? 'Chuva forte' : S.w > 0.25 ? 'Chuva' : S.w > 0.05 ? 'Garoa' : S.chuvaRadar && G.eng.st.estrategia >= 2 && S.voltaLider < S.chuvaRadar && S.chuvaRadar - S.voltaLider <= 5 ? `Radar: chuva em ~${S.chuvaRadar - S.voltaLider} volta(s)` : 'Seco';
-    const vr = S.melhorVolta.id && S.carros.find(x => x.id === S.melhorVolta.id); $('#cVR').innerHTML = vr ? `Volta mais rápida: <b>${esc(vr.p.cod)}</b> ${tempoFmt(S.melhorVolta.t)}` : '';
+    const vr = S.melhorVolta.id && S.carros.find(x => x.id === S.melhorVolta.id); $('#cVR').innerHTML = (vr ? `Volta mais rápida: <b>${esc(vr.p.cod)}</b> ${tempoFmt(S.melhorVolta.t)} · ` : '') + 'número ao lado do pneu = paradas';
     $('#cClima').className = 'chip' + (S.w > 0.05 ? ' chuva' : '');
     $('#cSC').classList.toggle('oculto', !S.sc);
-    $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pn ${c.pneu}">${c.pneu === 'D' ? 'M' : c.pneu === 'M' ? 'S' : c.pneu}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : `<em>${c.idade}</em>`}</li>`).join('');
+    const pitando = ord.filter(x => !x.dnf && x.pitAte > S.t), chip = $('#cPit');
+    chip.classList.toggle('oculto', !pitando.length); chip.textContent = pitando.length ? `No box: ${pitando.slice(0, 6).map(x => x.p.cod).join(' · ')}${pitando.length > 6 ? ` +${pitando.length - 6}` : ''}` : '';
+    alertaBox(ord);
+    $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''} ${!c.dnf && c.pitAte > S.t ? 'pit' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pnw" title="${c.pits} parada(s)"><span class="pn ${c.pneu}">${c.pneu === 'D' ? 'M' : c.pneu === 'M' ? 'S' : c.pneu}</span>${c.pits ? `<sup>${c.pits}</sup>` : ''}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : !c.dnf && c.pitAte > S.t ? '<u class="sai">SAIU</u>' : `<em>${c.idade}</em>`}</li>`).join('');
     const novas = S.msgs.slice(nMsg); nMsg = S.msgs.length;
     for (const m of novas) $('#cFeed').insertAdjacentHTML('afterbegin', `<li class="${m.tipo} ${m.meu ? 'meu' : ''}"><b>V${m.volta}</b><span>${esc(m.txt)}</span></li>`);
-    const f = $('#cFeed'); while (f.children.length > 40) f.lastChild.remove();
+    const f = $('#cFeed'); while (f.children.length > 60) f.lastChild.remove();
     painelMeu();
   }
   function desenha() {
@@ -174,11 +196,13 @@ function corridaAoVivo(S, aoFim) {
       rr(ctx, -CL / 2, -CW / 2, CL, CW, 2.2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = c.e.cor2; ctx.fillRect(-1, -CW / 2, 2, CW);
       ctx.restore();
+      const pitou = c.pitAte > S.t && !c.fim;
+      if (pitou) { ctx.strokeStyle = '#3aa0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, CL * 0.95, 0, 7); ctx.stroke(); } // anel azul: está parando ou acabou de parar
       if (c.meu || c.id === S.comp || c === ord[0]) {
-        const t = c === ord[0] && !c.meu ? `P1 ${c.p.cod}` : c.p.cod;
+        const t = (c === ord[0] && !c.meu ? `P1 ${c.p.cod}` : c.p.cod) + (pitou ? ' · BOX' : '');
         ctx.font = '700 11px "Barlow Condensed", "Arial Narrow", sans-serif';
         const w = ctx.measureText(t).width + 8;
-        ctx.fillStyle = c.meu ? '#ffb000' : 'rgba(10,14,20,.85)'; rr(ctx, x - w / 2, y - 22, w, 14, 4); ctx.fill();
+        ctx.fillStyle = c.meu ? '#ffb000' : pitou ? '#1d5f9e' : 'rgba(10,14,20,.85)'; rr(ctx, x - w / 2, y - 22, w, 14, 4); ctx.fill();
         ctx.fillStyle = c.meu ? '#111' : '#e8eef5'; ctx.fillText(t, x - w / 2 + 4, y - 11);
       }
     }
