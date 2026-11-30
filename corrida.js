@@ -296,11 +296,11 @@ function checaRadio(S) {
       ops: [{ t: 'Box: intermediários', sub: 'mais rápido no úmido', f: () => { c.boxPara = 'I'; } }, { t: 'Fica no pneu de chuva', sub: 'se voltar a apertar', f: () => { } }], rec: 0 };
   }
   // secando
-  if (S.w < 0.2 && molhado(c.pneu) && S.clima && !f.seca && !c.boxPara && resta > 1) {
+  if (S.w < 0.2 && molhado(c.pneu) && S.clima && !f.seca && !c.boxPara && resta > 1 && (!f.secaDepois || c.volta >= f.secaDepois)) {
     f.seca = 1;
     const pn = recPneu();
     return { tipo: 'seca', titulo: 'Pista secando', quem: c.p.sob, fala: c.pneu === 'I' ? '"Os intermediários estão derretendo, já tem trilho seco."' : '"O pneu de chuva está derretendo, já tem trilho seco."',
-      ops: [{ t: `Box: ${PNEUS[pn].pl}`, sub: 'volta para o pneu liso', f: () => { c.boxPara = pn; } }, { t: 'Espera mais um pouco', sub: '', f: () => { f.seca = 0; f.secaDepois = c.volta + 2; } }], rec: 0 };
+      ops: [{ t: `Box: ${PNEUS[pn].pl}`, sub: 'volta para o pneu liso', f: () => { c.boxPara = pn; } }, { t: 'Fica na pista', sub: 'espera secar mais; o muro volta a perguntar em 2 voltas', f: () => { f.seca = 0; f.secaDepois = c.volta + 2; } }], rec: 0 };
   }
   // pneus no fim
   const lim = vida(S, c) - (est >= 3 ? 1 : 0);
