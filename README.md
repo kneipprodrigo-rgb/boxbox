@@ -15,6 +15,12 @@ Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de 
   - F2: sprint com os 10 primeiros invertidos; a pole vale 2 pontos.
   - F3: sprint com os 12 primeiros invertidos; um composto de pneu por etapa.
   - Mônaco na F2 e na F3: classificação em dois grupos, com grid alternado.
+- **Pneus do fim de semana:** a alocação real de 2026. A F1 tem 13 jogos (2 duros, 3 médios e 8 macios), ou 12 no fim de semana com sprint, mais um macio extra para quem chega ao Q3; a F2 tem 5 (3 prime e 2 option); a F3 tem 4 do único composto da etapa. Na F1 você escolhe quais jogos devolver nos treinos, com uma opção recomendada. Cada saída na classificação gasta um jogo, e antes de cada sprint ou corrida você escolhe o pneu de largada entre os jogos novos e usados que sobraram.
+- **Largada:** as cinco luzes acendem e apagam na tela, a arrancada roda em câmera lenta e cada piloto tem um atributo de largada que, junto com o pneu, faz ganhar ou perder posições.
+- **Evolução:**
+  - Pilotos: evoluem pela idade, pelo potencial e pelo desempenho na temporada; jovens que andam acima do carro crescem mais rápido, inclusive durante o ano.
+  - Carros da F1: pacotes de atualização a cada quatro etapas (quem está atrás no campeonato desenvolve um pouco mais).
+  - F2 e F3: o carro é igual para todos, então só a operação das equipes varia pouco de um ano para o outro.
 - **Classificação ao vivo:** você decide quando o piloto sai do box, quantas voltas rápidas ele faz e se ataca no limite. Acompanha a volta setor por setor, com setores coloridos, delta, linha de corte, evolução da pista, tráfego e bandeiras.
 - **Corrida ao vivo:**
   - Comandos: modos poupar, normal e atacar; chamada de box com escolha de composto.

@@ -18,7 +18,13 @@ function textoFormato(cat, circId, sprint) {
 function pneuQuali(Q) {
   if (Q.cat === 'base') return Q.circ.compF3;
   if (Q.cat === 'mundial' && Q.sprint && Q.si < 2) return 'D';
-  return 'M';
+  return compostos(Q.cat, Q.circ).slice(-1)[0];
+}
+// jogo que o seu piloto usaria ao sair: no SQ1 e no SQ2 o médio tem de ser novo; o macio extra só vale no Q3
+function jogoParaSair(Q) {
+  if (!Q.jogos) return { uso: 0, livre: 1 };
+  const pn = pneuQuali(Q), soNovo = Q.cat === 'mundial' && Q.sprint && Q.si < 2, q3 = Q.cat === 'mundial' && !Q.sprint && Q.si === 2;
+  return jogosDe(Q.jogos, pn).filter(j => (!j.q3 || q3) && (!soNovo || j.uso === 0)).sort((a, b) => (b.q3 ? 1 : 0) - (a.q3 ? 1 : 0) || a.uso - b.uso)[0] || null;
 }
 const EST_Q = { box: 'No box', saida: 'Volta de saída', lancada: 'Volta rápida', volta: 'Voltando ao box', fora: 'Carro parado' };
 const TAG_Q = { box: 'box', saida: 'saída', lancada: 'rápida', volta: 'entrando', fora: 'fora' };
@@ -35,7 +41,7 @@ function novaQuali(cfg) {
   carros.forEach(c => c.b -= minB);
   const sess = formatoQuali(cat, circ.id, cfg.sprint), totalMin = sess.reduce((a, s) => a + s.min, 0);
   const Q = { cat, circ, T, ref: T / 1.04, sess, si: 0, t: 0, tTot: 0, tTotMax: totalMin * 60, evoMax: circ.tipo === 'rua' ? 0.9 : 0.5,
-    pen2: cat === 'mundial' ? 0.28 : 0.1, sprint: !!cfg.sprint, carros, msgs: [], bestS: [1e9, 1e9, 1e9], bestV: 1e9, amarela: null, vermelha: 0,
+    pen2: cat === 'mundial' ? 0.28 : 0.1, sprint: !!cfg.sprint, jogos: cfg.jogos || null, carros, msgs: [], bestS: [1e9, 1e9, 1e9], bestV: 1e9, amarela: null, vermelha: 0,
     fimSessao: false, pausaEntre: false, acabou: false, eliminados: [], resultados: [], autoMeu: !!cfg.auto };
   iniciaSessao(Q);
   return Q;
@@ -67,6 +73,8 @@ function iniciaSessao(Q) {
     c.estado = c.batido ? 'fora' : 'box'; c.dist = 0; c.boxAte = 0; c.runs = 0; c.volta = null; c.rest = 0; c.best[Q.si] = 1e9; c.pbS = [1e9, 1e9, 1e9]; c.sai = []; c.auto = 0;
     if (c.ativo && !c.batido && (!c.meu || Q.autoMeu) && ativosQ(Q).includes(c)) { c.auto = 1; planejaSaidas(Q, c); }
   }
+  const eu = Q.carros.find(c => c.meu);
+  if (Q.jogos && eu && eu.ativo && Q.cat === 'mundial' && !Q.sprint && Q.si === 2 && !Q.jogos.some(j => j.q3)) { Q.jogos.push({ id: 'q3extra', pn: 'M', uso: 0, q3: true }); msgQ(Q, 'No Q3, a Pirelli entrega um jogo extra de macios (só vale nesta sessão).', 'info', true); }
   msgQ(Q, `${s.nome}: sinal verde no fim do pit lane. ${s.min} minutos${s.corta ? `; os ${s.corta} últimos estão fora` : ''}.`, 'sc');
   const c0 = Q.carros.find(c => c.meu);
   if (c0 && c0.ativo && s.grupo !== undefined && c0.grupo !== s.grupo) msgQ(Q, `${c0.p.sob} está no ${s.grupo ? 'Grupo A' : 'Grupo B'}: agora é só observar os rivais.`, '', true);
@@ -76,6 +84,7 @@ function montaVolta(Q, c) {
   const evo = -Q.evoMax * Math.min(1, Q.tTot / Q.tTotMax), pn = pneuQuali(Q), p = c.p;
   let t = Q.ref + c.b + evo + (pn === 'D' ? 0.55 : pn === 'H' ? 1.1 : 0) + rnd(-1, 1) * (1 - p.cons / 100) * 0.5 + rnd(-0.08, 0.08);
   if (c.voltasRun > 0) t += Q.pen2 * c.voltasRun; // pneu já usado na volta anterior
+  if (c.meu && c.usoRun) t += c.usoRun * 0.12;      // saiu com um jogo já usado
   let erro = null;
   if (c.modo === 'limite') { t -= 0.14; if (R() < (1 - p.cons / 100) * 0.38 + 0.03) erro = R() < 0.45 ? 'limite' : 'erro'; }
   else if (R() < (1 - p.cons / 100) * 0.06) erro = 'erro';
@@ -89,6 +98,7 @@ function montaVolta(Q, c) {
 }
 function saiPista(Q, c) {
   const juntos = ativosQ(Q).filter(o => o !== c && o.estado === 'saida' && o.dist < 0.15).length;
+  if (c.meu) { const j = jogoParaSair(Q); if (!j) return false; c.jogoQ = j; c.usoRun = j.uso; j.uso += 0.5; }
   c.estado = 'saida'; c.dist = 0; c.runs++; c.rest = c.plano; c.voltasRun = 0;
   if (c.meu) msgQ(Q, juntos >= 4 ? `Saindo no meio de um bolo de ${juntos + 1} carros: vai ter tráfego na volta de saída.` : `${c.p.sob} liberado. Volta de saída para aquecer o pneu.`, juntos >= 4 ? 'ruim' : '', true);
 }
@@ -102,6 +112,7 @@ const FALA = {
 function terminaLancada(Q, c) {
   const v = c.volta, tempo = tempoV(v) + v.amarela, nome = c.p.cod, antes = c.best[Q.si];
   c.volta = null; c.rest--; c.voltasRun++;
+  if (c.meu && c.jogoQ) c.jogoQ.uso += 1;
   if (v.erro === 'limite') msgQ(Q, `${nome}: volta de ${tempoFmt(tempo)} anulada por limite de pista.`, c.meu ? 'ruim' : '', c.meu);
   else {
     if (tempo < antes) c.best[Q.si] = tempo;
@@ -153,7 +164,7 @@ function passoQ(Q, dt) {
       c.sai.shift();
       // quem já está seguro longe da zona de corte às vezes poupa o último jogo de pneus
       const pos = posQ(Q, c), seguro = !c.meu && s.corta && c.best[Q.si] < 1e9 && pos <= ativosQ(Q).length - s.corta - 4 && c.e.perf > 80 && R() < 0.5;
-      if (!(seguro && !c.sai.length)) { if (!c.meu) c.modo = c.sai.length ? 'normal' : R() < 0.6 ? 'limite' : 'normal'; saiPista(Q, c); }
+      if (!(seguro && !c.sai.length)) { if (!c.meu) c.modo = c.sai.length ? 'normal' : R() < 0.6 ? 'limite' : 'normal'; if (saiPista(Q, c) === false && c.meu) c.sai = []; }
     }
     if (c.estado === 'box' || c.estado === 'fora') continue;
     const durV = c.estado === 'saida' ? T * 1.35 : c.estado === 'volta' ? T * 1.3 : tempoV(c.volta);
@@ -202,7 +213,7 @@ function fechaSessao(Q) {
     msgQ(Q, `Fim do ${s.nome}. Eliminados: ${fora.map(c => c.p.cod).join(', ')}.`, 'sc');
   } else msgQ(Q, `Fim ${s.nome === 'Classificação' ? 'da classificação' : 'do ' + s.nome}.`, 'sc');
   Q.pausaEntre = true;
-  if (Q.si === Q.sess.length - 1) { Q.acabou = true; Q.grid = gridQuali(Q); }
+  if (Q.si === Q.sess.length - 1) { Q.acabou = true; Q.grid = gridQuali(Q); if (Q.jogos) for (let i = Q.jogos.length - 1; i >= 0; i--) if (Q.jogos[i].q3) Q.jogos.splice(i, 1); }
 }
 function proxSessao(Q) { Q.si++; iniciaSessao(Q); }
 // grid final: top 10 do Q3, depois eliminados do Q2 e do Q1; Mônaco: grupos alternados
@@ -272,7 +283,7 @@ function telaQuali(cfg, aoFim) {
     painel();
   });
   document.querySelectorAll('[data-qm]').forEach(b => b.onclick = () => { c0.modo = b.dataset.qm; painel(); });
-  const podeSair = () => c0.ativo && ativosQ(Q).includes(c0) && c0.estado === 'box' && !Q.fimSessao && Q.vermelha <= 0 && Q.t >= c0.boxAte && c0.runs < c0.maxRuns && !Q.pausaEntre;
+  const podeSair = () => c0.ativo && ativosQ(Q).includes(c0) && c0.estado === 'box' && !Q.fimSessao && Q.vermelha <= 0 && Q.t >= c0.boxAte && c0.runs < c0.maxRuns && !Q.pausaEntre && !!jogoParaSair(Q);
   $('#qSai').onclick = () => {
     if (c0.estado === 'box') { if (podeSair()) saiPista(Q, c0); }
     else if (c0.estado === 'lancada') { c0.estado = 'volta'; c0.volta = null; c0.rest = 0; msgQ(Q, 'Você: Aborta a volta, vem para o box.', 'eu', true); }
@@ -340,14 +351,14 @@ function telaQuali(cfg, aoFim) {
     faixa.textContent = Q.vermelha > 0 ? 'BANDEIRA VERMELHA' : 'BANDEIRA QUADRICULADA';
     $('#qPos').textContent = !c0.ativo ? 'ELIM.' : !ativo ? 'grupo ' + (c0.grupo ? 'B' : 'A') : c0.best[Q.si] < 1e9 ? 'P' + pos : 'sem tempo';
     $('#qPos').classList.toggle('pq', !c0.ativo || !ativo || c0.best[Q.si] >= 1e9);
-    const pn = pneuQuali(Q), restam = Math.max(0, c0.maxRuns - c0.runs);
-    $('#qEst').innerHTML = `<b>${EST_Q[c0.estado]}</b><span class="pn ${pn}" title="${esc(PNEUS[pn].nome)}">${pnL(pn)}</span><small>${restam} jogo${restam === 1 ? '' : 's'} novo${restam === 1 ? '' : 's'}</small>`;
+    const pn = pneuQuali(Q), lj = Q.jogos ? jogosDe(Q.jogos, pn).filter(j => !j.q3 || (Q.cat === 'mundial' && !Q.sprint && Q.si === 2)) : [], nv = lj.filter(j => j.uso === 0).length;
+    $('#qEst').innerHTML = `<b>${EST_Q[c0.estado]}</b><span class="pn ${pn}" title="${esc(PNEUS[pn].nome)}">${pnL(pn)}</span><small>${Q.jogos ? `${nv} ${PNEUS[pn].nome.toLowerCase()}${nv === 1 ? '' : 's'} novo${nv === 1 ? '' : 's'}${lj.length - nv ? ` + ${lj.length - nv} usado${lj.length - nv > 1 ? 's' : ''}` : ''}` : ''}</small>`;
     document.querySelectorAll('[data-plano]').forEach(b => { const on = c0.plano === +b.dataset.plano; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     document.querySelectorAll('[data-qm]').forEach(b => { const on = c0.modo === b.dataset.qm; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     const bs = $('#qSai');
     if (c0.estado === 'box') {
       bs.disabled = !podeSair();
-      bs.textContent = !bs.disabled ? 'Mandar para a pista' : !c0.ativo ? 'Eliminado' : !ativo ? 'Fora deste grupo' : Q.fimSessao || Q.pausaEntre ? 'Sessão encerrada' : Q.vermelha > 0 ? 'Aguardando a pista' : c0.runs >= c0.maxRuns ? 'Sem pneus novos' : `Trocando pneus · ${Math.ceil(c0.boxAte - Q.t)}s`;
+      bs.textContent = !bs.disabled ? 'Mandar para a pista' : !c0.ativo ? 'Eliminado' : !ativo ? 'Fora deste grupo' : Q.fimSessao || Q.pausaEntre ? 'Sessão encerrada' : Q.vermelha > 0 ? 'Aguardando a pista' : !jogoParaSair(Q) ? (Q.cat === 'mundial' && Q.sprint && Q.si < 2 ? 'Sem médio novo' : 'Sem jogos de ' + PNEUS[pneuQuali(Q)].nome.toLowerCase()) : c0.runs >= c0.maxRuns ? 'Limite de saídas' : `Trocando pneus · ${Math.ceil(c0.boxAte - Q.t)}s`;
     } else if (c0.estado === 'lancada') { bs.disabled = false; bs.textContent = 'Abortar a volta'; }
     else if (c0.estado === 'saida') { bs.disabled = false; bs.textContent = 'Cancelar e voltar'; }
     else { bs.disabled = true; bs.textContent = c0.estado === 'fora' ? 'Carro parado' : 'Voltando ao box'; }

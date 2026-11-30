@@ -18,6 +18,11 @@ function estrelas(n) {
 }
 const valorPiloto = p => p.ritmo * 0.62 + p.cons * 0.14 + p.pneus * 0.1 + p.chuva * 0.14;
 const estPiloto = p => (valorPiloto(p) - 50) / 9.6;
+// largada: estimativa do jogo a partir de consistência, agressividade e ritmo (pilotos reais); fictícios ganham uma variação própria
+const largBase = p => clamp(Math.round(p.cons * 0.45 + p.agres * 0.25 + p.ritmo * 0.3), 35, 97);
+const largDe = p => p.larg ?? largBase(p);
+// potencial em estrelas: para os mais jovens é uma estimativa, que fica precisa com a idade
+const estPot = p => (p.pot - 50) / 9.6 + (p.idade <= 22 ? ((hashStr(String(p.id)) % 3) - 1) * 0.5 : 0);
 const estEquipe = e => (e.perf - 56) / 7.6;
 
 /* ---------- geração ---------- */
@@ -34,6 +39,7 @@ function gerarPiloto(cat, idade) {
   const p = { id: nid('p'), nome, sob, nac, idade, cat, eq: null, ritmo, cons: rint(55, 92), chuva: rint(45, 95), pneus: rint(50, 92), agres: rint(30, 90),
     pot: clamp(ritmo + (idade < 22 ? rint(4, 20) : idade < 27 ? rint(0, 8) : 0), 0, 99), temp: pick(PERSONALIDADES), contrato: 0, titulos: 0, vit: 0 };
   p.agres = clamp(p.agres + ({ explosivo: 15, cauteloso: -18, calmo: -6 }[p.temp] || 0), 25, 95);
+  p.larg = clamp(largBase(p) + rint(-8, 8), 35, 97);
   return p;
 }
 function pilotoReal(cat, [nome, sob, nac, nasc, num, cd, ritmo, cons, chuva, pneus, agres], ano) {
@@ -42,6 +48,7 @@ function pilotoReal(cat, [nome, sob, nac, nasc, num, cd, ritmo, cons, chuva, pne
   const p = { id: nid('p'), nome, sob, nac, idade, cat, eq: null, ritmo, cons, chuva, pneus, agres, num, cod: cd, real: 1,
     pot: clamp(ritmo + (idade < 22 ? 5 : idade < 26 ? 2 : 0), 0, 99), contrato: 0, titulos: 0, vit: 0 };
   p.temp = estiloReal(p);
+  p.larg = largBase(p);
   return p;
 }
 function cod(p, usados) {
@@ -116,6 +123,9 @@ function novaTemporada() {
   G.fds = null;
   for (const p of pilotosCat(cat)) G.temp.pts[p.id] = 0;
   for (const e of equipesCat(cat)) G.temp.ptsE[e.id] = 0;
+  for (const e of Object.values(G.E)) e.perf0 = e.perf;
+  for (const p of Object.values(G.P)) p.evoTemp = 0;
+  G.temp.novidades = [];
   if (!G.eng.equipes.includes(G.eqId)) G.eng.equipes.push(G.eqId);
 }
 function tabelaPilotos(t = G.temp) {
@@ -138,7 +148,15 @@ function registraResultado(circId, ordem, dnf, extra, tipo = 'principal') {
   somaPontos(t, t.cat, tipo, ordem, extra && extra.vr);
   if (tipo !== 'sprint' && ordem[0]) piloto(ordem[0]).vit++;
   t.res.push({ circ: circId, ordem, dnf, tipo, rodada: t.rodada, ...extra });
-  if (tipo !== 'sprint') t.rodada++;
+  if (tipo !== 'sprint') {
+    t.rodada++;
+    t.novidades ??= [];
+    for (const p of evolucaoNaTemporada(t, ordem)) t.novidades.push({ rodada: t.rodada, tipo: 'piloto', id: p.id, txt: `${nomeP(p)} evolui com as boas corridas: ritmo ${p.ritmo - 1} → ${p.ritmo}.` });
+    if (t.cat === 'mundial' && t.rodada % 4 === 0 && t.rodada < t.cal.length) {
+      const r = atualizacoesF1(t), meu = r.find(x => x.id === G.eqId), fmt = g => (g >= 0 ? '+' : '') + g.toFixed(1).replace('.', ',');
+      t.novidades.push({ rodada: t.rodada, tipo: 'carros', r, txt: `Pacotes de atualização na F1: ${r.slice(0, 3).map(x => `${equipe(x.id).nome} ${fmt(x.g)}`).join(' · ')}${meu ? `. Sua equipe: ${fmt(meu.g)}${meu.falhou ? ' (a peça não funcionou)' : ''}` : ''}.` });
+    }
+  }
 }
 const inverteGrid = (ids, n) => ids.slice(0, n).reverse().concat(ids.slice(n));
 function qualiRapida(cat) {
@@ -208,13 +226,11 @@ function fimTemporada() {
 function mercado(out) {
   const ano = G.ano, nov = [], P = G.P;
   const vagas = { mundial: [], acesso: [], base: [] };
-  // envelhece, evolui, aposenta
+  // envelhece e evolui (idade, potencial e desempenho na temporada); depois vêm aposentadorias e contratos
+  for (const p of Object.values(P)) if (p.eq) p.idade++;
+  out.evolucao = evoluiPilotos(out);
   for (const p of Object.values(P)) {
     if (!p.eq) continue;
-    p.idade++;
-    if (p.idade <= 24) p.ritmo = clamp(p.ritmo + rint(0, 4), 0, p.pot);
-    else if (p.idade <= 31) p.ritmo = clamp(p.ritmo + rint(-1, 2), 0, p.pot);
-    else p.ritmo = clamp(p.ritmo - rint(0, 3), 40, 99);
     const aposenta = (p.cat === 'mundial' && p.idade >= 34 && R() < (p.idade - 32) * 0.16) || (p.cat === 'acesso' && p.idade >= 26 && R() < 0.5) || (p.cat === 'base' && p.idade >= 21 && R() < 0.55);
     if (aposenta) {
       const e = equipe(p.eq); e.pil = e.pil.filter(x => x !== p.id); vagas[p.cat].push(e.id); p.eq = null; p.fora = ano;
@@ -271,13 +287,79 @@ function mercado(out) {
     sai.eq = ea.id; p.eq = melhor.id; p.contrato = ano + 2; p.eqAnt = ea.id;
     nov.push(`Bomba no mercado: ${nomeP(p)} deixa a ${ea.nome} e assina com a ${melhor.nome}; ${nomeP(sai)} faz o caminho inverso.`);
   }
-  // carros evoluem
+  // carros: na F1, quem não foi acompanhada no ano recebe os pacotes de atualização de uma vez;
+  // na virada do ano o desenvolvimento continua e o grid tende a se aproximar. F2 e F3 têm carro igual para todos.
+  out.carros = [];
   for (const e of Object.values(G.E)) {
-    const c = CATS[e.cat], mid = (c.perf[0] + c.perf[1]) / 2, amp = e.cat === 'mundial' ? 4 : 1.5;
-    e.perf = clamp(Math.round(e.perf + rnd(-amp, amp) + (mid - e.perf) * 0.12), c.perf[0] - 2, c.perf[1] + 2);
+    const c = CATS[e.cat], mid = (c.perf[0] + c.perf[1]) / 2;
+    if (e.cat === 'mundial' && out.cat !== 'mundial') for (let k = 0; k < 5; k++) e.perf = clamp(e.perf + pacote(e, rint(0, equipesCat('mundial').length - 1), equipesCat('mundial').length).g, c.perf[0] - 2, c.perf[1] + 2);
+    const amp = e.cat === 'mundial' ? 2.5 : 1.2;
+    e.perf = clamp(Math.round((e.perf + rnd(-amp, amp) + (mid - e.perf) * 0.06) * 10) / 10, c.perf[0] - 2, c.perf[1] + 2);
   }
+  // o nível médio de cada categoria volta ao de referência: quem evoluiu mais que os outros fica na frente, sem inflar todo mundo
+  for (const cat of ORDEM_CATS) {
+    const eqs = equipesCat(cat), ref = EQUIPES0[cat].reduce((a, x) => a + x[3], 0) / EQUIPES0[cat].length, media = eqs.reduce((a, e) => a + e.perf, 0) / (eqs.length || 1);
+    for (const e of eqs) e.perf = clamp(Math.round((e.perf - (media - ref)) * 10) / 10, CATS[cat].perf[0] - 2, CATS[cat].perf[1] + 2);
+  }
+  for (const e of Object.values(G.E)) out.carros.push({ id: e.id, cat: e.cat, de: e.perf0 ?? e.perf, para: e.perf });
   for (const c of ORDEM_CATS) codigos(c);
   return nov;
+}
+/* ---------- evolução de pilotos e carros ---------- */
+// fim de temporada: idade dá o ritmo natural, o desempenho acelera ou freia, e o teto é o potencial
+function evoluiPilotos(out) {
+  const lista = [], fg = {};
+  for (const c of ORDEM_CATS) fg[c] = forcaGrid(c).map(x => x.id);
+  for (const p of Object.values(G.P)) {
+    if (!p.eq || !out.tabelas[p.cat]) continue;
+    const tab = out.tabelas[p.cat].pilotos, n = tab.length || 1, pos = tab.findIndex(x => x.p.id === p.id), exp = fg[p.cat].indexOf(p.id);
+    const d = pos >= 0 && exp >= 0 ? clamp((exp - pos) / Math.max(4, n * 0.4), -1, 1) : 0;
+    const meus = pos >= 0 ? tab[pos].pts : 0, cps = tab.filter(x => x.p.eq === p.eq && x.p.id !== p.id);
+    const tm = cps.length ? (cps.every(x => meus > x.pts) ? 1 : cps.every(x => meus < x.pts) ? -1 : 0) : 0;
+    const desemp = d * 0.65 + tm * 0.35, i = p.idade;
+    let g = i <= 21 ? rnd(1.5, 4) : i <= 24 ? rnd(0.5, 3) : i <= 29 ? rnd(-0.5, 1.5) : i <= 32 ? rnd(-1.5, 0.5) : rnd(-3, -0.5);
+    g += desemp * (i <= 25 ? 2.2 : 1.2);
+    if (p.id === G.pilotoId) g += (afin(p.id) >= 70 ? 0.6 : 0) + G.eng.st.radio * 0.15;   // engenheiro que ele confia ajuda
+    if (i <= 29) p.pot = clamp(p.pot + (desemp > 0.4 ? rint(0, i <= 25 ? 3 : 1) : desemp < -0.4 && i <= 25 ? -rint(0, 2) : 0), p.ritmo, 99);
+    const antes = p.ritmo, larg0 = largDe(p);
+    p.ritmo = g >= 0 ? Math.min(Math.max(p.pot, p.ritmo), p.ritmo + Math.round(g)) : clamp(p.ritmo + Math.round(g), 40, 99);
+    if (i <= 30) { p.cons = clamp(p.cons + (R() < 0.45 + desemp * 0.3 ? 1 : 0) + (i <= 24 && R() < 0.35 ? 1 : 0), 30, 96); p.pneus = clamp(p.pneus + (R() < 0.45 ? 1 : 0), 30, 96); }
+    else if (i >= 34 && R() < 0.3) p.cons = clamp(p.cons - 1, 30, 96);
+    if (i <= 26 && R() < 0.35) p.chuva = clamp(p.chuva + 1, 30, 97);
+    if (i >= 29 && R() < 0.3) p.agres = clamp(p.agres - 1, 25, 95);
+    p.larg = clamp(larg0 + (i <= 26 && R() < 0.4 ? 1 : 0) - (i >= 35 && R() < 0.3 ? 1 : 0), 35, 97);
+    p.pot = Math.max(p.pot, p.ritmo);
+    p.evo = { ano: out.ano, de: antes, para: p.ritmo, desemp: Math.round(desemp * 100) / 100 };
+    (p.histRitmo ??= []).push([out.ano, p.ritmo]); if (p.histRitmo.length > 8) p.histRitmo.shift();
+    lista.push({ id: p.id, cat: p.cat, de: antes, para: p.ritmo, desemp });
+  }
+  return lista;
+}
+// pacote de atualização de um carro de F1: quem está mais atrás no campeonato tem mais túnel de vento
+function pacote(e, rank, n) {
+  const atr = 1 + (n > 1 ? rank / (n - 1) : 0.5) * 0.35;
+  let g = rnd(-0.4, 1.6) * atr * (e.id === G.eqId ? 1 + G.eng.st.acerto * 0.04 : 1), falhou = false;
+  if (R() < 0.12) { g = -rnd(0.3, 1.0); falhou = true; }
+  return { g: Math.round(g * 10) / 10, falhou };
+}
+// a cada 4 etapas da F1, todas as equipes levam um pacote novo
+function atualizacoesF1(t) {
+  const eqs = equipesCat('mundial'), ord = tabelaEquipes(t).map(x => x.e.id), n = eqs.length, c = CATS.mundial, res = [];
+  for (const e of eqs) {
+    const r = ord.indexOf(e.id), pk = pacote(e, r < 0 ? n / 2 : r, n);
+    e.perf = clamp(Math.round((e.perf + pk.g) * 10) / 10, c.perf[0] - 2, c.perf[1] + 2);
+    res.push({ id: e.id, g: pk.g, falhou: pk.falhou });
+  }
+  return res.sort((a, b) => b.g - a.g);
+}
+// durante o ano, jovens que andam acima do esperado ganham ritmo (até 2 pontos por temporada)
+function evolucaoNaTemporada(t, ordem) {
+  const fg = forcaGrid(t.cat).map(x => x.id), out = [];
+  ordem.forEach((id, i) => {
+    const p = piloto(id); if (!p || p.idade > 23 || p.ritmo >= p.pot || (p.evoTemp || 0) >= 2) return;
+    if (fg.indexOf(id) - i >= 3 && R() < 0.18) { p.ritmo++; p.evoTemp = (p.evoTemp || 0) + 1; out.push(p); }
+  });
+  return out;
 }
 function requisito(e) {
   const pos = equipesCat(e.cat).sort((a, b) => b.perf - a.perf).findIndex(x => x.id === e.id), n = equipesCat(e.cat).length;

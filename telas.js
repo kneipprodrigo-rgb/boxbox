@@ -192,7 +192,9 @@ function telaCentral(aviso) {
   const t = G.temp, cat = CATS[G.cat], e = equipe(G.eqId), p = piloto(G.pilotoId), cps = companheiros().map(piloto);
   if (t.rodada >= t.cal.length) return telaFimAno();
   const circ = CIRC[t.cal[t.rodada]], meta = metaChefe();
-  tela(`${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}
+  const nov = (t.novidades || []).filter(n => !n.visto && (n.tipo === 'carros' || n.id === G.pilotoId || pilotosCat(G.cat).some(x => x.id === n.id)));
+  nov.forEach(n => n.visto = 1);
+  tela(`${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}${nov.length ? `<div class="novid" role="status">${nov.slice(-4).map(n => `<p><b>${n.tipo === 'carros' ? 'Desenvolvimento' : 'Evolução'}</b> ${esc(n.txt)}</p>`).join('')}</div>` : ''}
   <section class="central">
     <article class="cartao prox">
       <span class="k">Rodada ${t.rodada + 1} de ${t.cal.length} · ${cat.nome}</span>
@@ -204,6 +206,8 @@ function telaCentral(aviso) {
       <span class="k">Seu piloto</span>
       <div class="pil"><span class="num">${p.num}</span><div><h3>${esc(nomeP(p))}</h3><small>${p.nac} · ${p.idade} anos${TEMPERAMENTOS[p.temp].nome ? ' · ' + TEMPERAMENTOS[p.temp].nome : ''}</small>${estrelas(estPiloto(p))}</div></div>
       ${TEMPERAMENTOS[p.temp].txt ? `<p class="nota">${TEMPERAMENTOS[p.temp].txt}.</p>` : ''}
+      <dl class="atrib">${[['Ritmo', p.ritmo], ['Consistência', p.cons], ['Chuva', p.chuva], ['Pneus', p.pneus], ['Largada', largDe(p)]].map(([n, v]) => `<dt>${n}</dt><dd><span class="mb"><i style="width:${v}%"></i></span><b>${v}</b></dd>`).join('')}<dt>Potencial</dt><dd>${estrelas(estPot(p))}<small>${p.idade <= 22 ? 'estimativa' : p.ritmo >= p.pot ? 'no auge' : ''}</small></dd></dl>
+      ${p.evo ? `<p class="nota">Evolução em ${p.evo.ano}: ${p.evo.para === p.evo.de ? `ritmo estável em ${p.evo.para}` : `ritmo ${p.evo.de} → ${p.evo.para}`}.</p>` : ''}
       <div class="lin"><span>Afinidade</span>${barra(afin(p.id), corAfin(afin(p.id)), 'Afinidade')}<b>${afin(p.id)}</b></div>
       ${cps.map(c => `<div class="lin peq"><span>Companheiro: ${esc(nomeP(c))}</span>${barra(afin(c.id), corAfin(afin(c.id)), 'Afinidade')}<b>${afin(c.id)}</b></div>`).join('')}
     </article>
@@ -215,7 +219,7 @@ function telaCentral(aviso) {
       <p class="nota">Meta do chefe (${esc(e.chefe)}): equipe entre as <b>${meta}</b> primeiras. Contrato até ${G.contrato.ate} · ${fmtDin(G.contrato.sal)}/ano · ganhos na carreira: ${fmtDin(G.eng.ganhos)}</p>
     </article>
   </section>
-  <section class="abas"><div class="tabs" role="tablist">${[['class', 'Classificação'], ['cal', 'Calendário'], ['rel', 'Relações'], ['car', 'Carreira'], ['grid', 'Grid']].map(([k, n]) => `<button role="tab" type="button" aria-selected="${abaCentral === k}" data-aba="${k}">${n}</button>`).join('')}</div><div id="aba"></div></section>
+  <section class="abas"><div class="tabs" role="tablist">${[['class', 'Classificação'], ['cal', 'Calendário'], ['evo', 'Evolução'], ['rel', 'Relações'], ['car', 'Carreira'], ['grid', 'Grid']].map(([k, n]) => `<button role="tab" type="button" aria-selected="${abaCentral === k}" data-aba="${k}">${n}</button>`).join('')}</div><div id="aba"></div></section>
   <p class="rodape"><button class="link" id="btSair" type="button">Sair para o início</button></p>`);
   $('#btFds').onclick = () => fluxoFds(circ);
   $('#btSim').onclick = () => simulaRapido(circ);
@@ -249,6 +253,17 @@ function desenhaAba() {
       <div><h3>Equipes</h3><ol class="tab">${te.map((x, i) => `<li class="${x.e.id === G.eqId ? 'meu' : ''}"><b>${i + 1}</b><i style="background:${x.e.cor}"></i><span>${esc(x.e.nome)}</span><em>${x.pts}</em></li>`).join('')}</ol></div></div>`;
   } else if (abaCentral === 'cal') {
     a.innerHTML = `<ol class="cal">${t.cal.map((cid, i) => { const r = t.res.filter(x => x.tipo !== 'sprint')[i], c = CIRC[cid]; const meu = r && r.meu; return `<li class="${i === t.rodada ? 'agora' : ''}"><b>${i + 1}</b><span>${esc(c.gp)}<small>${esc(c.cidade)}</small></span>${r ? `<em>${r.ordem[0] ? esc(piloto(r.ordem[0]).sob) : '–'}</em><strong>${meu ? (meu.pos ? 'P' + meu.pos : 'ABAND.') : ''}</strong>` : '<em></em><strong></strong>'}</li>`; }).join('')}</ol>`;
+  } else if (abaCentral === 'evo') {
+    const fmt = g => (g >= 0 ? '+' : '') + g.toFixed(1).replace('.', ',');
+    const eqs = equipesCat(G.cat).sort((x, y) => y.perf - x.perf);
+    const pils = pilotosCat(G.cat).sort((x, y) => valorPiloto(y) - valorPiloto(x));
+    const novs = (t.novidades || []).slice().reverse().slice(0, 8);
+    a.innerHTML = `<div class="duas"><div><h3>Carros nesta temporada</h3>
+      <p class="nota">${G.cat === 'mundial' ? 'A cada 4 etapas as equipes levam pacotes de atualização. Quem está mais atrás no campeonato tem mais tempo de túnel de vento, e às vezes a peça não funciona.' : 'Na ' + CATS[G.cat].nome + ' todos usam o mesmo carro: a diferença entre equipes vem da operação e muda pouco durante o ano.'}</p>
+      <ol class="tab evo-c">${eqs.map(e => { const d = e.perf - (e.perf0 ?? e.perf); return `<li class="${e.id === G.eqId ? 'meu' : ''}"><i style="background:${e.cor}"></i><span>${esc(e.nome)}</span>${estrelas(estEquipe(e))}<em class="${d > 0.05 ? 'sobe' : d < -0.05 ? 'desce' : ''}">${Math.abs(d) < 0.05 ? '=' : fmt(d)}</em></li>`; }).join('')}</ol></div>
+      <div><h3>Pilotos</h3><p class="nota">Jovens crescem mais rápido, ainda mais quando andam acima do carro; depois dos 30 o ritmo começa a cair. O potencial é o teto (para os mais novos, uma estimativa).</p>
+      <ol class="tab evo-p">${pils.map(p => `<li class="${p.id === G.pilotoId ? 'meu' : p.eq === G.eqId ? 'comp' : ''}"><i style="background:${equipe(p.eq).cor}"></i><span>${esc(nomeP(p))}<small>${p.idade} anos · ritmo ${p.ritmo}${p.evoTemp ? ` (+${p.evoTemp} no ano)` : ''}${p.evo ? ` · ${p.evo.ano}: ${p.evo.para > p.evo.de ? '+' + (p.evo.para - p.evo.de) : p.evo.para < p.evo.de ? p.evo.para - p.evo.de : 'estável'}` : ''}</small></span>${estrelas(estPot(p))}</li>`).join('')}</ol></div></div>
+      ${novs.length ? `<h3>Últimas notícias</h3><ul class="news">${novs.map(n => `<li>Etapa ${n.rodada}: ${esc(n.txt)}</li>`).join('')}</ul>` : ''}`;
   } else if (abaCentral === 'rel') {
     const ids = new Set([...pilotosCat(G.cat).map(p => p.id), ...Object.keys(G.afin).filter(id => piloto(id) && piloto(id).eq)]);
     const lista = [...ids].map(piloto).sort((x, y) => afin(y.id) - afin(x.id));
@@ -272,27 +287,43 @@ function fimDeSemana(circ) {
   const dito = acerta ? ideal.bal : pick(BAL.filter(b => b !== ideal.bal));
   const fala = { dianteira: '"O carro sai de frente nas curvas lentas, não quer virar."', traseira: '"A traseira está solta na saída das curvas, mal consigo acelerar."', neutro: '"O equilíbrio está bom. Só falta um pouco de velocidade."' }[dito];
   const asaFala = G.eng.st.acerto >= 2.5 ? ` Pelos dados, ${circ.asa === 'baixa' ? 'as retas pedem pouca asa' : circ.asa === 'alta' ? 'as curvas lentas pedem muita asa' : 'o meio-termo de asa funciona'}.` : '';
-  const comps = compostos(G.cat, circ).slice().reverse(), f3 = G.cat === 'base';
-  const vidas = comps.map(pn => `${PNEUS[pn].nome}: ~${Math.round(vidaPneu(G.cat, circ, pn))} voltas`).join(' · ');
+  const sp = temSprint(G.cat, circ.id), al = alocacao(G.cat, circ, sp), dev = devolucoes(G.cat, sp), rec = devolucaoRecomendada(G.cat, circ, sp), podeEscolher = G.cat === 'mundial';
+  const tot = Object.values(al).reduce((a, b) => a + b, 0);
+  const regraJogos = G.cat === 'mundial' ? `Regra de 2026: a Pirelli entrega ${tot} jogos secos por piloto${sp ? ' no fim de semana com sprint' : ''} (${al.H} duros, ${al.D} médios e ${al.M} macios), e quem chega ao Q3 ganha um macio extra só para o Q3. A divisão é fixa; a decisão da equipe é quais jogos gastar e quando. ${dev} jogo${dev > 1 ? 's são devolvidos' : ' é devolvido'} nos treinos livres: escolha qual${dev > 1 ? 'is' : ''}.`
+    : G.cat === 'acesso' ? 'Regra da F2: 5 jogos secos por piloto, 3 do composto mais duro (prime) e 2 do mais macio (option). Um prime volta para a Pirelli depois do treino livre. Na corrida principal é obrigatório usar os dois.'
+    : 'Regra da F3: 4 jogos secos do único composto da etapa para a classificação, a sprint e a corrida principal.';
   tela(`<section class="painel largo fds"><span class="k">Treino livre · ${esc(circ.gp)}</span>
     <div class="fds-topo">${miniPista(circ, 200, 120, e.cor)}<div><h2>Acerto do carro</h2><p>${esc(circ.pista)} · ${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]} · ${temSprint(G.cat, circ.id) ? `sprint de ${voltasSprint(G.cat, circ)} voltas e ${G.cat === 'mundial' ? 'GP' : 'corrida principal'} de ${voltasDe(G.cat, circ)}` : `${voltasDe(G.cat, circ)} voltas`} · previsão: ${prevChuva(circ)} de chuva</p></div></div>
     <div class="radio-fala"><b>${esc(p.sob)} no rádio:</b> ${esc(fala)}${asaFala ? `<span class="nota">${esc(asaFala)}</span>` : ''}<small>A leitura do piloto é mais confiável quanto maior a afinidade (${afin(p.id)}) e a sua estrela em Acerto.</small></div>
     <form id="fAcerto" class="acerto">
       <fieldset><legend>Asa</legend>${['baixa', 'media', 'alta'].map(a => `<label><input type="radio" name="asa" value="${a}" ${a === 'media' ? 'checked' : ''}> ${ASA_TXT[a]}</label>`).join('')}</fieldset>
       <fieldset><legend>Balanço</legend>${BAL.map(b => `<label><input type="radio" name="bal" value="${b}" ${b === 'neutro' ? 'checked' : ''}> ${BAL_TXT[b]}</label>`).join('')}</fieldset>
-      <fieldset><legend>Pneu de largada</legend>${comps.map(pn => `<label><input type="radio" name="pn" value="${pn}" ${pn === 'D' || f3 ? 'checked' : ''}> <span class="pn ${pn}">${pnL(pn)}</span> ${PNEUS[pn].nome}</label>`).join('')}<small>${vidas} (corrida de ${voltasDe(G.cat, circ)} voltas)${f3 ? ' · na F3 a Pirelli leva um composto só por etapa e não há parada obrigatória: o jogo é poupar pneu' : CATS[G.cat].obrig ? ' · regra: usar dois compostos no seco' : ''}${G.cat === 'acesso' ? ' · pneu da F2 desgasta mais rápido que o da F1' : ''}</small></fieldset>
+      <fieldset class="plano-pn"><legend>Pneus do fim de semana</legend>
+        <p class="nota">${esc(regraJogos)}</p>
+        <div class="pn-lista">${Object.entries(al).reverse().map(([pn, n]) => `<div class="pn-lin"><span class="pn ${pn}">${pnL(pn)}</span><b>${PNEUS[pn].nome}${G.cat === 'acesso' ? (pn === compostos(G.cat, circ)[0] ? ' (prime)' : ' (option)') : ''}</b><span>${n} jogo${n > 1 ? 's' : ''}</span>${podeEscolher ? `<label>devolver nos treinos <select name="dev_${pn}" data-dev>${Array.from({ length: Math.min(n, dev) + 1 }, (_, k) => `<option value="${k}" ${(rec[pn] || 0) === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>` : (rec[pn] ? `<span class="nota">${rec[pn]} devolvido no treino (regra)</span>` : '')}<small>~${Math.round(vidaPneu(G.cat, circ, pn))} voltas</small></div>`).join('')}</div>
+        ${podeEscolher ? `<p class="nota" id="devMsg"></p><button type="button" class="bt mini cl" id="btRecPn">Usar o recomendado</button>` : ''}
+        <p class="nota"><b>Recomendado:</b> ${esc(textoRecomendado(G.cat, circ, sp))}${G.cat === 'base' ? ' Na F3 não há parada obrigatória: o jogo é poupar pneu.' : CATS[G.cat].obrig ? ' Regra: na corrida principal, usar os dois' + (G.cat === 'mundial' ? ' (ou mais) compostos' : ' compostos') + ' no seco.' : ''} O pneu de largada você escolhe no grid, antes de cada corrida.</p>
+      </fieldset>
       <button class="bt am grande" type="submit">Ir para a classificação</button>
     </form></section>`);
   $('#fAcerto').onsubmit = ev => {
     ev.preventDefault();
-    const f = new FormData(ev.target), asa = f.get('asa'), bal = f.get('bal'), largada = f.get('pn');
+    const f = new FormData(ev.target), asa = f.get('asa'), bal = f.get('bal');
+    const devolve = podeEscolher ? Object.fromEntries(Object.keys(al).map(pn => [pn, +(f.get('dev_' + pn) || 0)])) : rec;
+    if (podeEscolher && Object.values(devolve).reduce((a, b) => a + b, 0) !== dev) { $('#devMsg').textContent = `Escolha exatamente ${dev} jogo${dev > 1 ? 's' : ''} para devolver.`; $('#devMsg').className = 'nota ruim'; $('#devMsg').focus?.(); return; }
     const ord = ['baixa', 'media', 'alta'], da = Math.abs(ord.indexOf(asa) - ord.indexOf(ideal.asa)), db = Math.abs(BAL.indexOf(bal) - BAL.indexOf(ideal.bal));
     const setup = clamp(0.5 + (da === 0 ? 0.25 : da === 1 ? 0.1 : 0) + (db === 0 ? 0.18 : db === 1 ? 0.06 : 0) + G.eng.st.acerto * 0.02 + G.bonusAcerto, 0, 1);
     G.bonusAcerto = 0;
-    G.fds = { rodada: G.temp.rodada, circ: circ.id, setup, largada, acertos: { asa: da === 0, bal: db === 0 }, tempos: {} };
+    G.fds = { rodada: G.temp.rodada, circ: circ.id, setup, acertos: { asa: da === 0, bal: db === 0 }, tempos: {}, jogos: criaJogos(G.cat, circ, sp, devolve) };
     salva();
     fluxoFds(circ);
   };
+  if (podeEscolher) {
+    const conta = () => { const s = [...document.querySelectorAll('[data-dev]')].reduce((a, x) => a + +x.value, 0), m = $('#devMsg'); m.textContent = s === dev ? `Pronto: ${dev} jogo${dev > 1 ? 's' : ''} para devolver.` : `Faltam ${dev - s > 0 ? dev - s : 0} de ${dev}${s > dev ? ` (você marcou ${s})` : ''}.`; m.className = 'nota ' + (s === dev ? 'bom' : 'ruim'); };
+    document.querySelectorAll('[data-dev]').forEach(x => x.onchange = conta);
+    $('#btRecPn').onclick = () => { document.querySelectorAll('[data-dev]').forEach(x => x.value = rec[x.name.slice(4)] || 0); conta(); };
+    conta();
+  }
 }
 function tempoQuali(p, setup, ultima) {
   const e = equipe(p.eq);
@@ -338,9 +369,9 @@ function classificacaoTela(circ, modo) {
     salva();
     telaGrid(circ, modo === 'principal' ? 'principal' : 'sprint');
   };
-  const rapida = ult => { const g = gridDe(setup, ult); vai(g.map(x => x.p.id), Object.fromEntries(g.map(x => [x.p.id, x.t - g[0].t]))); };
+  const rapida = ult => { const g = gridDe(setup, ult), ids = g.map(x => x.p.id); gastaJogosQuali(f, circ, modo, ids.indexOf(G.pilotoId) + 1); vai(ids, Object.fromEntries(g.map(x => [x.p.id, x.t - g[0].t]))); };
   $('#qLim').onclick = () => rapida('limite'); $('#qSeg').onclick = () => rapida('segura');
-  $('#qVivo').onclick = () => telaQuali({ cat: G.cat, circ, setup, meu: G.pilotoId, sprint }, r => vai(r.ids, r.tempos));
+  $('#qVivo').onclick = () => telaQuali({ cat: G.cat, circ, setup, meu: G.pilotoId, sprint, jogos: jogosFds(f, circ) }, r => vai(r.ids, r.tempos));
 }
 function telaGrid(circ, tipo) {
   const f = G.fds, ids = tipo === 'sprint' ? f.gSprint : f.gPrincipal, p = piloto(G.pilotoId), pos = ids.indexOf(G.pilotoId) + 1;
@@ -350,36 +381,51 @@ function telaGrid(circ, tipo) {
   const notas = [];
   if (inv) notas.push(`Os ${INVERTE[G.cat]} primeiros da classificação largam em ordem invertida.`);
   if (f.pole && G.cat !== 'mundial') notas.push(`Pole da corrida principal: ${nomeP(piloto(f.pole))} (+${PONTOS_CAT[G.cat].pole} pontos)${tipo === 'sprint' ? `; ${esc(p.sob)} larga em ${f.gPrincipal.indexOf(G.pilotoId) + 1}º no domingo` : ''}.`);
+  const js = jogosFds(f, circ), recJ = largadaRecomendada(G.cat, circ, js, tipo === 'sprint');
+  // uma opção por composto e estado (novo ou o usado menos gasto)
+  const ops = compostos(G.cat, circ).slice().reverse().flatMap(pn => { const nv = melhorJogo(js, pn, null, true), us = jogosDe(js, pn).filter(j => j.uso > 0).sort((a, b) => a.uso - b.uso)[0]; return [nv, us].filter(Boolean); });
   notas.push(`${L} voltas · pontos para os ${tab.length} primeiros (${tab.join('-')})${PONTOS_CAT[G.cat].vr ? ' e 1 pela volta mais rápida dentro do top 10' : ''}${tipo === 'sprint' ? ' · sem parada obrigatória' : ''}.`);
   tela(`<section class="painel largo"><span class="k">${tipo !== 'sprint' && G.cat === 'mundial' ? 'Grid do GP' : 'Grid da ' + nome} · ${esc(circ.gp)}</span><h2>${esc(p.sob)} larga em ${pos}º</h2>
     ${notas.map(n => `<p class="nota">${esc(n)}</p>`).join('')}
+    <fieldset class="larg-pn"><legend>Pneu de largada</legend>
+      <p class="nota">Jogos que sobraram: ${resumoJogos(G.cat, circ, js).map(r => `${r.total} ${PNEUS[r.pn].nome.toLowerCase()}${r.total > 1 ? 's' : ''} (${r.novos} novo${r.novos === 1 ? '' : 's'})`).join(' · ') || 'nenhum'}.</p>
+      <div class="larg-ops">${ops.map((j, i) => `<label class="larg-op${j.id === recJ?.id ? ' rec' : ''}"><input type="radio" name="largPn" value="${j.id}" ${j.id === (recJ || ops[0]).id ? 'checked' : ''}><span class="pn ${j.pn}">${pnL(j.pn)}</span><span><b>${PNEUS[j.pn].nome} ${j.uso === 0 ? 'novo' : `usado (${pctUso(G.cat, circ, j)}% gasto)`}</b><small>aguenta ~${Math.max(1, Math.round(vidaPneu(G.cat, circ, j.pn) - j.uso))} de ${L} voltas${j.id === recJ?.id ? ' · recomendado' : ''}</small></span></label>`).join('')}</div>
+      <p class="nota">${tipo === 'sprint' ? 'Na sprint não há parada obrigatória: o ideal é um pneu que aguente a prova inteira.' : CATS[G.cat].obrig ? 'Na corrida principal você vai ter que parar e usar o outro composto.' : 'Sem parada obrigatória: dá para ir até o fim se o pneu aguentar.'} Os jogos que você gastar aqui não voltam no resto do fim de semana.</p>
+    </fieldset>
     <ol class="grid-q">${ids.map((id, i) => { const x = piloto(id); return `<li class="${id === G.pilotoId ? 'meu' : x.eq === G.eqId ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.eq).cor}"></i><span>${esc(nomeP(x))}<small>${esc(equipe(x.eq).nome)}</small></span><em>${tempos ? (i ? '+' + tempos[id].toFixed(3).replace('.', ',') : 'pole') : inv && i < INVERTE[G.cat] ? `${INVERTE[G.cat] - i}º na classif.` : ''}</em></li>`; }).join('')}</ol>
     <div class="acoes"><button class="bt am grande" id="btLarga" type="button">Luzes apagadas: largar ${tipo === 'sprint' ? 'a sprint' : G.cat === 'mundial' ? 'o GP' : 'a corrida principal'}!</button></div></section>`);
-  $('#btLarga').onclick = () => largaCorrida(circ, tipo);
+  $('#btLarga').onclick = () => { const sel = document.querySelector('[name=largPn]:checked'); f.largadaJogo = sel ? sel.value : recJ && recJ.id; salva(); largaCorrida(circ, tipo); };
 }
 function largaCorrida(circ, tipo) {
   const f = G.fds, sprint = tipo === 'sprint', ids = sprint ? f.gSprint : f.gPrincipal;
-  const S = novaCorrida({ cat: G.cat, circ, grid: ids, setup: f.setup, largada: f.largada, meu: G.pilotoId, comp: companheiros()[0], clima: sprint ? null : climaRodada(circ), sprint });
+  const S = novaCorrida(cfgCorrida(f, circ, ids, sprint));
   S.grid = ids.indexOf(G.pilotoId) + 1; S.exp = sprint ? Math.round((esperado(G.pilotoId) + S.grid) / 2) : esperado(G.pilotoId);
-  corridaAoVivo(S, S => telaResultado(S));
+  corridaAoVivo(S, S => { salva(); telaResultado(S); });
+}
+// configuração da corrida com o jogo de pneus escolhido para a largada
+function cfgCorrida(f, circ, ids, sprint) {
+  const js = jogosFds(f, circ), j = js.find(x => x.id === f.largadaJogo && !x.fora) || largadaRecomendada(G.cat, circ, js, sprint);
+  f.largadaJogo = null;
+  return { cat: G.cat, circ, grid: ids, setup: f.setup, largada: j ? j.pn : compostos(G.cat, circ).slice(-1)[0], usoIni: j ? j.uso : 0, jogoId: j ? j.id : null, jogos: js, meu: G.pilotoId, comp: companheiros()[0], clima: sprint ? null : climaRodada(circ), sprint };
 }
 function simulaRapido(circ) {
   let f = fdsAtual(circ);
   if (!f) {
     const setup = clamp(0.62 + G.eng.st.acerto * 0.05 + rnd(-0.08, 0.08), 0, 1);
-    f = G.fds = { rodada: G.temp.rodada, circ: circ.id, setup, largada: compostos(G.cat, circ).includes('D') ? 'D' : circ.compF3, acertos: {}, tempos: {} };
+    f = G.fds = { rodada: G.temp.rodada, circ: circ.id, setup, acertos: {}, tempos: {} };
   }
-  const larg = (ids, sprint) => novaCorrida({ cat: G.cat, circ, grid: ids, setup: f.setup, largada: f.largada, meu: G.pilotoId, comp: companheiros()[0], clima: sprint ? null : climaRodada(circ), sprint });
-  if (G.cat !== 'mundial' && !f.gPrincipal) { const ids = gridDe(f.setup, 'segura').map(x => x.p.id); f.gPrincipal = ids; f.gSprint = inverteGrid(ids, INVERTE[G.cat]); f.pole = ids[0]; addPts(G.temp, ids[0], PONTOS_CAT[G.cat].pole); }
+  jogosFds(f, circ);
+  const larg = (ids, sprint) => novaCorrida(cfgCorrida(f, circ, ids, sprint));
+  if (G.cat !== 'mundial' && !f.gPrincipal) { const ids = gridDe(f.setup, 'segura').map(x => x.p.id); f.gPrincipal = ids; f.gSprint = inverteGrid(ids, INVERTE[G.cat]); f.pole = ids[0]; addPts(G.temp, ids[0], PONTOS_CAT[G.cat].pole); gastaJogosQuali(f, circ, 'unica', ids.indexOf(G.pilotoId) + 1); }
   let nota = '';
   if (temSprint(G.cat, circ.id) && !f.sprintFeito) {
-    if (!f.gSprint) f.gSprint = gridDe(f.setup, 'segura').map(x => x.p.id);
+    if (!f.gSprint) { f.gSprint = gridDe(f.setup, 'segura').map(x => x.p.id); gastaJogosQuali(f, circ, 'sprint', f.gSprint.indexOf(G.pilotoId) + 1); }
     const S1 = larg(f.gSprint, true); simulaInteira(S1);
     const r = classificacao(S1), c = S1.carros.find(x => x.meu), pos = c.dnf ? 0 : r.ordem.indexOf(c) + 1;
     registraResultado(circ.id, r.ordem.map(x => x.id), r.dnf.map(x => x.id), { meu: { pos, grid: f.gSprint.indexOf(G.pilotoId) + 1 }, vr: S1.melhorVolta.id }, 'sprint');
     f.sprintFeito = true; f.notaSprint = pos ? `Na sprint, ${pos}º lugar.` : 'Na sprint, abandono.';
   }
-  if (!f.gPrincipal) f.gPrincipal = gridDe(f.setup, 'segura').map(x => x.p.id);
+  if (!f.gPrincipal) { f.gPrincipal = gridDe(f.setup, 'segura').map(x => x.p.id); gastaJogosQuali(f, circ, 'principal', f.gPrincipal.indexOf(G.pilotoId) + 1); }
   const S = larg(f.gPrincipal, false);
   S.exp = esperado(G.pilotoId); S.grid = f.gPrincipal.indexOf(G.pilotoId) + 1; S.simulada = 1;
   simulaInteira(S);
@@ -502,6 +548,18 @@ const CARTAS = [
 function trocaPiloto() { const cp = companheiros()[0]; if (cp) { G.pilotoId = cp; } }
 
 /* ---------- fim de ano ---------- */
+// resumo da evolução no fim do ano: seu piloto, quem mais subiu e quem caiu na sua categoria, e os carros
+function evoFimAno(out) {
+  if (!out.evolucao) return '';
+  const meu = out.evolucao.find(x => x.id === G.pilotoId), cat = out.evolucao.filter(x => x.cat === out.cat && x.para !== x.de).sort((a, b) => (b.para - b.de) - (a.para - a.de));
+  const linha = x => { const p = piloto(x.id), d = x.para - x.de; return `<li class="${d > 0 ? 'bom' : 'ruim'}">${esc(nomeP(p))} (${p.idade} anos): ritmo ${x.de} → ${x.para}</li>`; };
+  const sobe = cat.filter(x => x.para > x.de).slice(0, 5), cai = cat.filter(x => x.para < x.de).slice(-3).reverse();
+  const carros = (out.carros || []).filter(x => x.cat === out.cat).map(x => ({ ...x, d: x.para - x.de })).sort((a, b) => b.d - a.d);
+  const fmt = g => (g >= 0 ? '+' : '') + g.toFixed(1).replace('.', ',');
+  return `<h3>Evolução</h3>${meu ? `<p>${esc(nomeP(piloto(meu.id)))}: ${meu.de === meu.para ? `ritmo estável em <b>${meu.para}</b>` : `ritmo ${meu.de} → <b>${meu.para}</b>`}${meu.desemp > 0.3 ? ', impulsionado pela boa temporada' : meu.desemp < -0.3 ? ', freado por uma temporada abaixo do esperado' : ''}.</p>` : ''}
+    <div class="duas"><div><h4>Quem mais evoluiu</h4><ul class="ganhos">${sobe.map(linha).join('') || '<li>Ninguém subiu.</li>'}</ul>${cai.length ? `<h4>Quem caiu</h4><ul class="ganhos">${cai.map(linha).join('')}</ul>` : ''}</div>
+    <div><h4>Carros no ano (${CATS[out.cat].curto})</h4><ul class="ganhos">${carros.map(x => `<li class="${x.d > 0 ? 'bom' : x.d < 0 ? 'ruim' : ''}">${esc(equipe(x.id).nome)}: ${fmt(x.d)}</li>`).join('')}</ul></div></div>`;
+}
 function telaFimAno() {
   const out = G.fimAno || (G.fimAno = fimTemporada());
   // meta do chefe
@@ -514,6 +572,7 @@ function telaFimAno() {
     ${out.avisos && out.avisos.length ? `<ul class="ganhos">${out.avisos.map(g => `<li class="${g.startsWith('-') ? 'ruim' : 'bom'}">${esc(g)}</li>`).join('')}</ul>` : ''}
     <h3>Evolua como engenheiro</h3><p class="nota">Você tem <b id="pts">${G.eng.pontosSkill}</b> ponto(s). Cada ponto vale meia estrela.</p>
     <div class="evol">${[['acerto', 'Acerto', 'leitura do piloto e qualidade do acerto'], ['estrategia', 'Estratégia', 'previsão do tempo, radar de chuva e dica nas decisões'], ['radio', 'Rádio', 'ganha afinidade mais rápido e perde menos']].map(([k, n, d]) => `<div><b>${n}</b> ${estrelas(G.eng.st[k])}<small>${d}</small><button class="bt mini am" data-sk="${k}" type="button" ${G.eng.pontosSkill && G.eng.st[k] < 5 ? '' : 'disabled'}>+½ estrela</button></div>`).join('')}</div>
+    ${evoFimAno(out)}
     <h3>Mercado de pilotos</h3><ul class="news">${out.mercado.slice(0, 10).map(n => `<li>${esc(n)}</li>`).join('') || '<li>Mercado calmo.</li>'}</ul>
     <div class="acoes"><button class="bt am grande" id="btProp" type="button">Ver propostas</button></div></section>`);
   document.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { if (G.eng.pontosSkill > 0) { G.eng.st[b.dataset.sk] = Math.min(5, G.eng.st[b.dataset.sk] + 0.5); G.eng.pontosSkill--; salva(); telaFimAno(); } });
