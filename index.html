@@ -62,7 +62,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 60px;overflow-x:clip}
 .oferta{background:var(--painel2);border:1px solid var(--linha);border-top:5px solid var(--c);border-radius:14px;padding:14px}
 .oferta header{display:flex;justify-content:space-between;align-items:center;gap:8px;font:700 22px/1.1 var(--cond)}
 .oferta dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:10px 0}.oferta dt{color:var(--sub);font-size:14px}.oferta dd{margin:0}.oferta dd small{display:block;color:var(--sub);font-size:13px}
-.orig{font:600 14px var(--corpo);color:var(--sub)}.orig.piloto{color:#7df0a8}.orig.renovacao{color:#9fd0ff}
+.orig{font:600 14px var(--corpo);color:var(--sub)}.orig.piloto{color:#7df0a8}.orig.renovacao{color:#9fd0ff}.orig.subida{color:#ffd21f}.oferta.subida{box-shadow:0 0 0 2px #ffd21f55}
 .oferta.sem{opacity:.75;border-style:dashed}
 /* central */
 .central{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:14px}
@@ -83,7 +83,7 @@ ol.tab,ol.res,ol.grid-q,ol.cal,ol.rel,ol.hist{list-style:none;margin:0;padding:0
 .tab li,.res li,.grid-q li,.cal li,.rel li,.hist li{display:grid;grid-template-columns:2.2em 6px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px;border-bottom:1px solid #1a2433;font-size:15px}
 .tab li>i,.res li>i,.grid-q li>i,.rel li>i,.hist li>i{width:6px;height:22px;border-radius:2px}
 .tab li b,.res li b,.grid-q li b,.cal li b,.hist li b{font:700 17px var(--cond);color:var(--sub);text-align:right}
-li.meu{background:rgba(255,176,0,.12);box-shadow:inset 3px 0 0 var(--amb)}li.comp{background:rgba(255,255,255,.04)}
+li.meu{background:rgba(255,176,0,.12);box-shadow:inset 3px 0 0 var(--amb)}li.comp{background:rgba(255,255,255,.04)}li.amigo{box-shadow:inset 3px 0 0 #2ecc71}.cat-class{margin:0 0 10px}.cat-class .bt.on{background:var(--texto);color:var(--fundo);border-color:var(--texto)}.novid.subida{background:#2a2410;border-color:#8a6d12}.novid.subida b{color:#ffd21f}
 li small{display:block;font-size:12.5px;color:var(--sub)}
 li em{font-style:normal;font-family:var(--mono);font-size:14px;text-align:right}
 li.dnf{opacity:.6}
@@ -693,6 +693,8 @@ function novaTemporada() {
   for (const e of Object.values(G.E)) e.perf0 = e.perf;
   for (const p of Object.values(G.P)) p.evoTemp = 0;
   G.temp.novidades = [];
+  G.outras = {};
+  for (const c of ORDEM_CATS) if (c !== cat) G.outras[c] = novaTempOutra(c);
   if (!G.eng.equipes.includes(G.eqId)) G.eng.equipes.push(G.eqId);
 }
 function tabelaPilotos(t = G.temp) {
@@ -723,6 +725,9 @@ function registraResultado(circId, ordem, dnf, extra, tipo = 'principal') {
       const r = atualizacoesF1(t), meu = r.find(x => x.id === G.eqId), fmt = g => (g >= 0 ? '+' : '') + g.toFixed(1).replace('.', ',');
       t.novidades.push({ rodada: t.rodada, tipo: 'carros', r, txt: `Pacotes de atualização na F1: ${r.slice(0, 3).map(x => `${equipe(x.id).nome} ${fmt(x.g)}`).join(' · ')}${meu ? `. Sua equipe: ${fmt(meu.g)}${meu.falhou ? ' (a peça não funcionou)' : ''}` : ''}.` });
     }
+    // as outras categorias correm no mesmo fim de semana (e as etapas da F1 entre as suas)
+    garanteOutras();
+    for (const n of resumoOutras(avancaOutras(idxF1(circId)))) t.novidades.push({ rodada: t.rodada, tipo: 'outras', ...n });
   }
 }
 const inverteGrid = (ids, n) => ids.slice(0, n).reverse().concat(ids.slice(n));
@@ -749,34 +754,74 @@ function corridaRapida(cat, circ, grid, sprint) {
   const ordem = lista.filter(x => !x.dnf).sort((a, b) => b.s - a.s).map(x => x.id);
   return { ordem, dnf: lista.filter(x => x.dnf).map(x => x.id) };
 }
-function temporadaRapida(cat) {
-  const t = { cat, ano: G.ano, rodada: 0, cal: CALENDARIO[cat], res: [], pts: {}, ptsE: {} };
+/* ---------- as três categorias no mesmo ano ----------
+   F2 e F3 correm nos fins de semana da F1, então o calendário da F1 é a linha do tempo: quando você termina
+   uma etapa, as outras categorias correm tudo o que acontece até aquele fim de semana. */
+const idxF1 = cid => CALENDARIO.mundial.indexOf(cid);
+function novaTempOutra(cat) {
+  const t = { cat, ano: G.ano, rodada: 0, cal: CALENDARIO[cat].slice(), res: [], pts: {}, ptsE: {} };
   for (const p of pilotosCat(cat)) t.pts[p.id] = 0;
   for (const e of equipesCat(cat)) t.ptsE[e.id] = 0;
-  for (const cid of t.cal) {
-    const circ = CIRC[cid], q = qualiRapida(cat);
-    if (temSprint(cat, cid)) {
-      const gs = cat === 'mundial' ? qualiRapida(cat) : inverteGrid(q, INVERTE[cat]);
-      const sp = corridaRapida(cat, circ, gs, true), vr = sp.ordem[rint(0, Math.min(9, sp.ordem.length - 1))];
-      somaPontos(t, cat, 'sprint', sp.ordem, vr);
-      t.res.push({ circ: cid, ordem: sp.ordem, dnf: sp.dnf, tipo: 'sprint', rodada: t.rodada });
-    }
-    addPts(t, q[0], PONTOS_CAT[cat].pole);
-    const { ordem, dnf } = corridaRapida(cat, circ, q), vr = ordem[rint(0, Math.min(9, ordem.length - 1))];
-    somaPontos(t, cat, 'principal', ordem, vr);
-    if (ordem[0]) piloto(ordem[0]).vit++;
-    t.res.push({ circ: cid, ordem, dnf, tipo: 'principal', rodada: t.rodada });
-    t.rodada++;
-  }
   return t;
+}
+// uma etapa simulada de uma categoria que você não acompanha
+function rodadaRapida(t) {
+  const cat = t.cat, cid = t.cal[t.rodada], circ = CIRC[cid], q = qualiRapida(cat);
+  if (temSprint(cat, cid)) {
+    const gs = cat === 'mundial' ? qualiRapida(cat) : inverteGrid(q, INVERTE[cat]);
+    const sp = corridaRapida(cat, circ, gs, true), vr = sp.ordem[rint(0, Math.min(9, sp.ordem.length - 1))];
+    somaPontos(t, cat, 'sprint', sp.ordem, vr);
+    t.res.push({ circ: cid, ordem: sp.ordem, dnf: sp.dnf, tipo: 'sprint', rodada: t.rodada });
+  }
+  addPts(t, q[0], PONTOS_CAT[cat].pole);
+  const { ordem, dnf } = corridaRapida(cat, circ, q), vr = ordem[rint(0, Math.min(9, ordem.length - 1))];
+  somaPontos(t, cat, 'principal', ordem, vr);
+  if (ordem[0]) piloto(ordem[0]).vit++;
+  t.res.push({ circ: cid, ordem, dnf, tipo: 'principal', rodada: t.rodada, pole: q[0] });
+  t.rodada++;
+  evolucaoNaTemporada(t, ordem);
+  if (cat === 'mundial' && t.rodada % 4 === 0 && t.rodada < t.cal.length) atualizacoesF1(t);
+  return { cat, circ: cid, vence: ordem[0] };
+}
+// corre as etapas das outras categorias até o fim de semana de índice `ate` no calendário da F1
+function avancaOutras(ate) {
+  const feitas = [];
+  for (const t of Object.values(G.outras || {})) while (t.rodada < t.cal.length && idxF1(t.cal[t.rodada]) <= ate) feitas.push(rodadaRapida(t));
+  return feitas;
+}
+// saves antigos: cria as outras temporadas e põe em dia com a sua
+function garanteOutras() {
+  if (G.outras && Object.values(G.outras).every(t => t.ano === G.ano)) return;
+  G.outras = {};
+  for (const c of ORDEM_CATS) if (c !== G.temp.cat) G.outras[c] = novaTempOutra(c);
+  const feitas = G.temp.res.filter(r => r.tipo !== 'sprint');
+  if (feitas.length) avancaOutras(idxF1(feitas[feitas.length - 1].circ));
+}
+const temporadaDe = cat => cat === G.temp.cat ? G.temp : (garanteOutras(), G.outras[cat]);
+// uma linha por categoria: quem venceu desde a sua última etapa e quem lidera
+function resumoOutras(feitas) {
+  const L = [];
+  for (const cat of ORDEM_CATS.slice().reverse()) {
+    const rs = feitas.filter(r => r.cat === cat && r.vence);
+    if (!rs.length) continue;
+    const t = G.outras[cat], lider = tabelaPilotos(t)[0], sob = id => piloto(id).sob, e = id => equipe(piloto(id).eq)?.nome || '';
+    const lista = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a[0];
+    const txt = rs.length === 1 ? `${CATS[cat].curto} · ${CIRC[rs[0].circ].cidade}: vitória de ${sob(rs[0].vence)} (${e(rs[0].vence)})`
+      : `${CATS[cat].curto} · ${rs.length} etapas (${lista(rs.map(r => CIRC[r.circ].cidade))}): vitórias de ${lista(rs.map(r => sob(r.vence)))}`;
+    L.push({ cat, txt: `${txt}. Líder: ${lider ? `${sob(lider.p.id)}, ${lider.pts} pts` : '–'}.` });
+  }
+  return L;
 }
 
 /* ---------- fim de temporada: evolução, mercado de pilotos e propostas ---------- */
 function fimTemporada() {
   const ano = G.ano, out = { ano, cat: G.cat, noticias: [], tabelas: {} };
   out.tabelas[G.cat] = { pilotos: tabelaPilotos(), equipes: tabelaEquipes() };
-  for (const c of ORDEM_CATS) if (c !== G.cat) { const t = temporadaRapida(c); out.tabelas[c] = { pilotos: tabelaPilotos(t), equipes: tabelaEquipes(t) }; }
+  garanteOutras(); avancaOutras(1e9);   // termina o ano das outras categorias
+  for (const c of ORDEM_CATS) if (c !== G.cat) { const t = G.outras[c]; out.tabelas[c] = { pilotos: tabelaPilotos(t), equipes: tabelaEquipes(t) }; }
   for (const c of ORDEM_CATS) { const camp = out.tabelas[c].pilotos[0]; if (camp) camp.p.titulos++; }
+  // guarda a equipe com que cada campeão venceu (o mercado pode mudá-lo de equipe logo depois)
+  out.campeoes = Object.fromEntries(ORDEM_CATS.map(c => { const x = out.tabelas[c].pilotos[0]; return [c, x ? { id: x.p.id, eq: x.p.eq } : null]; }));
   // sua temporada
   const minha = out.tabelas[G.cat].pilotos, posMeu = minha.findIndex(x => x.p.id === G.pilotoId) + 1;
   const posEq = out.tabelas[G.cat].equipes.findIndex(x => x.e.id === G.eqId) + 1;
@@ -794,54 +839,109 @@ function fimTemporada() {
 function mercado(out) {
   const ano = G.ano, nov = [], P = G.P;
   const vagas = { mundial: [], acesso: [], base: [] };
+  const tab = c => out.tabelas[c].pilotos;
+  // quem brigou lá na frente da F3 e da F2 não larga a carreira: vai disputar a subida
+  const emAlta = new Set([...tab('base').slice(0, 8), ...tab('acesso').slice(0, 5)].map(x => x.p.id));
   // envelhece e evolui (idade, potencial e desempenho na temporada); depois vêm aposentadorias e contratos
-  for (const p of Object.values(P)) if (p.eq) p.idade++;
+  for (const p of Object.values(P)) if (p.eq || p.reserva) p.idade++;
   out.evolucao = evoluiPilotos(out);
   for (const p of Object.values(P)) {
     if (!p.eq) continue;
-    const aposenta = (p.cat === 'mundial' && p.idade >= 34 && R() < (p.idade - 32) * 0.16) || (p.cat === 'acesso' && p.idade >= 26 && R() < 0.5) || (p.cat === 'base' && p.idade >= 21 && R() < 0.55);
+    const aposenta = !emAlta.has(p.id) && ((p.cat === 'mundial' && p.idade >= 34 && R() < (p.idade - 32) * 0.16) || (p.cat === 'acesso' && p.idade >= 26 && R() < 0.5) || (p.cat === 'base' && p.idade >= 21 && R() < 0.55));
     if (aposenta) {
       const e = equipe(p.eq); e.pil = e.pil.filter(x => x !== p.id); vagas[p.cat].push(e.id); p.eq = null; p.fora = ano;
       if (p.cat === 'mundial') nov.push(`${nomeP(p)} anuncia a aposentadoria aos ${p.idade} anos.`);
       continue;
     }
-    if (p.contrato <= ano) {               // contrato acabou: a equipe renova ou libera
+    if (p.contrato <= ano && emAlta.has(p.id)) p.contrato = ano + 1;   // segura quem está em alta enquanto o mercado anda
+    else if (p.contrato <= ano) {                   // contrato acabou: a equipe renova ou libera
       const e = equipe(p.eq), rank = forcaGrid(p.cat).findIndex(x => x.id === p.id), n = pilotosCat(p.cat).length;
       const fica = R() < (rank < n * 0.5 ? 0.7 : 0.4);
       if (fica) p.contrato = ano + rint(1, 2);
       else { e.pil = e.pil.filter(x => x !== p.id); vagas[p.cat].push(e.id); p.livre = p.cat; p.eqAnt = e.id; p.eq = null; }
     }
   }
+  // regra da F2: o campeão não pode correr de novo na categoria; sobe para a F1 ou sai
+  const campF2 = tab('acesso')[0]?.p;
+  if (campF2 && campF2.cat === 'acesso' && (campF2.eq || campF2.livre === 'acesso')) {
+    if (campF2.eq) { const e = equipe(campF2.eq); e.pil = e.pil.filter(x => x !== campF2.id); vagas.acesso.push(e.id); campF2.eqAnt = e.id; campF2.eq = null; }
+    campF2.livre = 'mundial'; campF2.campF2 = ano;
+    nov.push(`${nomeP(campF2)}, campeão da F2, não pode defender o título: pela regra, sobe para a F1 ou deixa a categoria.`);
+  }
   // transferências já anunciadas na vida real (só na primeira virada de ano)
   if (ano === ANO_INICIAL) for (const t of TRANSF_2027) {
-    const p = Object.values(P).find(x => x.real && x.sob === t.sob && x.eq), e = equipesCat('mundial').find(x => x.nome === t.para);
+    const p = Object.values(P).find(x => x.real && x.sob === t.sob && (x.eq || x.livre)), e = equipesCat('mundial').find(x => x.nome === t.para);
     if (!p || !e || p.cat === 'mundial') continue;
     const sai = e.pil.map(piloto).find(x => x.sob === t.sai);
     if (sai) { e.pil = e.pil.filter(x => x !== sai.id); sai.eq = null; sai.fora = ano; nov.push(`${nomeP(sai)} deixa a ${e.nome}.`); }
     else if (e.pil.length >= CATS.mundial.porEq) continue;
-    const ea = equipe(p.eq); ea.pil = ea.pil.filter(x => x !== p.id); vagas[p.cat].push(ea.id);
+    if (p.eq) { const ea = equipe(p.eq); ea.pil = ea.pil.filter(x => x !== p.id); vagas[p.cat].push(ea.id); p.eqAnt = ea.id; }
     nov.push(`${nomeP(p)} sobe da ${CATS[p.cat].nome} para a ${e.nome} (${t.nota}).`);
-    p.cat = 'mundial'; p.eq = e.id; p.contrato = ano + 3; p.livre = null; e.pil.push(p.id);
+    if (p.id === G.pilotoId) out.subiuMeu = { id: p.id, de: p.eqAnt, para: e.id };
+    p.cat = 'mundial'; p.eq = e.id; p.contrato = ano + 3; p.livre = null; p.campF2 = 0; p.assinou = ano; e.pil.push(p.id);
   }
-  // preenche vagas de cima para baixo; o melhor da categoria de baixo sobe
+  // preenche as vagas de uma categoria com os livres dela e os melhores da categoria de baixo
   const livres = cat => Object.values(P).filter(p => !p.eq && p.livre === cat);
-  for (const [cat, de] of [['mundial', 'acesso'], ['acesso', 'base'], ['base', null]]) {
+  const preenche = (cat, de) => {
     const eqs = [...new Set(vagas[cat])].map(equipe).sort((a, b) => b.perf - a.perf);
     for (const e of eqs) {
       while (e.pil.length < CATS[cat].porEq) {
-        let cand = livres(cat).map(p => ({ p, v: valorPiloto(p) + rnd(-4, 4) }));
-        if (de) cand = cand.concat(out.tabelas[de].pilotos.filter(x => x.p.eq && x.p.cat === de).map((x, i) => ({ p: x.p, v: valorPiloto(x.p) + Math.max(0, 9 - i * 2) - (i > 7 ? 6 : 0) + (x.p.pot - x.p.ritmo) * 0.4 + rnd(-4, 4), sobe: 1 })));
+        // livres: campeão da F2 tem prioridade; quem já correu na F1 leva vantagem de experiência sobre o novato
+        let cand = livres(cat).map(p => ({ p, v: valorPiloto(p) + (p.campF2 === ano ? 12 : cat === 'mundial' && p.cat === 'mundial' ? 4 : 0) + (p.reserva ? 3 : 0) + rnd(-4, 4) }));
+        if (de) cand = cand.concat(tab(de).filter(x => x.p.eq && x.p.cat === de).map((x, i) => ({ p: x.p, v: valorPiloto(x.p) + Math.max(0, 9 - i * 2) - (i > 7 ? 6 : 0) + (x.p.pot - x.p.ritmo) * 0.4 + rnd(-4, 4), sobe: 1, pos: tab(de).indexOf(x) + 1 })));
         if (!de) cand = cand.concat(Array.from({ length: 3 }, () => { const p = gerarPiloto('base', rint(16, 18)); p.eq = null; p.novato = 1; P[p.id] = p; return { p, v: valorPiloto(p) + rnd(-4, 4), novo: 1 }; }));
         cand.sort((a, b) => b.v - a.v);
         const ch = cand[0]; if (!ch) break;
         const p = ch.p;
-        if (ch.sobe) { const ea = equipe(p.eq); ea.pil = ea.pil.filter(x => x !== p.id); vagas[de].push(ea.id); nov.push(`${nomeP(p)} sobe da ${CATS[de].nome} para a ${CATS[cat].nome} pela ${e.nome}.`); }
+        if (ch.sobe) {
+          const ea = equipe(p.eq); ea.pil = ea.pil.filter(x => x !== p.id); vagas[de].push(ea.id);
+          nov.push(`${nomeP(p)} (${ch.pos}º na ${CATS[de].curto}) sobe para a ${CATS[cat].nome} pela ${e.nome}${e.nome === ea.nome ? ', a mesma equipe' : ''}.`);
+          if (p.id === G.pilotoId) out.subiuMeu = { id: p.id, de: ea.id, para: e.id };
+        }
+        else if (p.campF2 === ano || p.reserva) {
+          nov.push(`${nomeP(p)} ganha a vaga na ${e.nome}${p.reserva ? ' depois de um ano como reserva' : ''}.`);
+          if (p.id === G.pilotoId && p.campF2 === ano) out.subiuMeu = { id: p.id, de: p.eqAnt, para: e.id };
+        }
         else if (!ch.novo && p.eqAnt && p.eqAnt !== e.id && cat === 'mundial') nov.push(`${nomeP(p)} troca a ${equipe(p.eqAnt).nome} pela ${e.nome}.`);
-        p.cat = cat; p.eq = e.id; p.livre = null; p.novato = 0; p.contrato = ano + rint(1, 3); e.pil.push(p.id);
+        p.cat = cat; p.eq = e.id; p.livre = null; p.novato = 0; p.reserva = 0; p.campF2 = 0; p.contrato = ano + rint(1, 3); p.assinou = ano; e.pil.push(p.id);
       }
     }
-    for (const p of livres(cat)) { p.livre = null; p.fora = ano; }      // ninguém quis: sai do grid
+  };
+  // 1) F1: vagas para os melhores da F2 (o campeão da F2 tem prioridade)
+  preenche('mundial', 'acesso');
+  for (const p of livres('mundial')) {
+    if (p.campF2 === ano) { p.reserva = ano; nov.push(`${nomeP(p)}, campeão da F2, fica sem vaga na F1 e vira piloto reserva.`); continue; }
+    if (!p.reserva && p.cat === 'mundial' && p.idade <= 32) { p.reserva = ano; continue; }   // sem vaga: vira reserva e espera
+    if (p.reserva && ano - p.reserva < 2) continue;            // reserva ainda espera uma chance
+    p.livre = null; p.reserva = 0; p.fora = ano;
   }
+  // 2) F3 → F2: os melhores da F3 recebem proposta, de preferência da mesma equipe na F2
+  const chance = [1, 0.85, 0.75, 0.6, 0.5, 0.4, 0.3, 0.2];
+  let nSobe = 0;
+  tab('base').forEach((x, i) => {
+    const p = x.p;
+    if (!p.eq || p.cat !== 'base' || nSobe >= 7 || R() >= (chance[i] ?? 0) + (p.idade >= 20 ? 0.1 : 0)) return;
+    const ea = equipe(p.eq), mesma = equipesCat('acesso').find(e => e.nome === ea.nome), v = valorPiloto(p) + 6;  // a F2 aposta em quem vem de cima
+    const vaga = e => {
+      if (e.pil.length < CATS.acesso.porEq) return { e };
+      const fraco = e.pil.map(piloto).filter(q => q.assinou !== ano).sort((a, b) => valorPiloto(a) - valorPiloto(b))[0];
+      return fraco && valorPiloto(fraco) < v ? { e, sai: fraco } : null;
+    };
+    let alvo = null;
+    for (const e of [mesma, ...equipesCat('acesso').filter(e => e !== mesma).sort(() => R() - 0.5)]) if (e && (alvo = vaga(e))) break;
+    if (!alvo) return;
+    const { e, sai } = alvo;
+    if (sai) { e.pil = e.pil.filter(id => id !== sai.id); sai.eq = null; sai.livre = 'acesso'; sai.eqAnt = e.id; nov.push(`${nomeP(sai)} perde a vaga na ${e.nome} da F2.`); }
+    ea.pil = ea.pil.filter(id => id !== p.id); vagas.base.push(ea.id);
+    nov.push(`${nomeP(p)}, ${i === 0 ? 'campeão' : (i + 1) + 'º'} da F3, sobe para a F2 pela ${e.nome}${e.nome === ea.nome ? ', a mesma equipe' : ''}.`);
+    if (p.id === G.pilotoId) out.subiuMeu = { id: p.id, de: ea.id, para: e.id };
+    p.cat = 'acesso'; p.eq = e.id; p.livre = null; p.contrato = ano + rint(1, 2); p.assinou = ano; e.pil.push(p.id); nSobe++;
+  });
+  // 3) F2: vagas que sobraram; 4) F3: novatos
+  preenche('acesso', 'base');
+  for (const p of livres('acesso')) { p.livre = null; p.fora = ano; }      // ninguém quis: sai do grid
+  preenche('base', null);
+  for (const p of livres('base')) { p.livre = null; p.fora = ano; }
   for (const p of Object.values(P)) if (p.novato && !p.eq) delete P[p.id];   // novatos que não foram escolhidos
   // dança das cadeiras na F1: piloto em alta vai para equipe melhor
   const tm = out.tabelas.mundial.pilotos;
@@ -855,12 +955,11 @@ function mercado(out) {
     sai.eq = ea.id; p.eq = melhor.id; p.contrato = ano + 2; p.eqAnt = ea.id;
     nov.push(`Bomba no mercado: ${nomeP(p)} deixa a ${ea.nome} e assina com a ${melhor.nome}; ${nomeP(sai)} faz o caminho inverso.`);
   }
-  // carros: na F1, quem não foi acompanhada no ano recebe os pacotes de atualização de uma vez;
+  // carros: na F1 os pacotes chegaram durante o ano (a F1 corre junto, mesmo quando você está na F2 ou na F3);
   // na virada do ano o desenvolvimento continua e o grid tende a se aproximar. F2 e F3 têm carro igual para todos.
   out.carros = [];
   for (const e of Object.values(G.E)) {
     const c = CATS[e.cat], mid = (c.perf[0] + c.perf[1]) / 2;
-    if (e.cat === 'mundial' && out.cat !== 'mundial') for (let k = 0; k < 5; k++) e.perf = clamp(e.perf + pacote(e, rint(0, equipesCat('mundial').length - 1), equipesCat('mundial').length).g, c.perf[0] - 2, c.perf[1] + 2);
     const amp = e.cat === 'mundial' ? 2.5 : 1.2;
     e.perf = clamp(Math.round((e.perf + rnd(-amp, amp) + (mid - e.perf) * 0.06) * 10) / 10, c.perf[0] - 2, c.perf[1] + 2);
   }
@@ -953,13 +1052,19 @@ function ofertas(out) {
     if (G.respeito >= 40) add(equipe(G.eqId), 'renovacao', G.respeito >= 70 ? 'alto' : G.respeito >= 55 ? 'medio' : 'baixo', G.pilotoId && piloto(G.pilotoId).eq === G.eqId ? G.pilotoId : null, 1 + (G.respeito - 50) / 250);
     else out.semRenovacao = 1;
   }
-  // 2) pilotos que gostam de você e estão (ou foram) para outra equipe
+  // 2) seu piloto subiu de categoria: se a amizade é forte, ele pede à nova equipe para levar você
+  if (out.subiuMeu) {
+    const s = out.subiuMeu, e = equipe(s.para), a = afin(s.id), ch = clamp((a - 50) / 25, 0, 1) * (e.cat === 'mundial' ? 0.8 : 1);
+    if (e && R() < ch) { add(e, 'subida', 'alto', s.id, 1.08); out.convite = s.id; }
+    else out.semConvite = s.id;
+  }
+  // 3) pilotos que gostam de você e estão (ou foram) para outra equipe
   const fas = Object.entries(G.afin).filter(([id, a]) => a >= 70 && piloto(id) && piloto(id).eq && piloto(id).eq !== G.eqId).map(([id]) => piloto(id)).sort((a, b) => afin(b.id) - afin(a.id));
   for (const p of fas.slice(0, 2)) {
     const e = equipe(p.eq);
     if (rep >= requisito(e) - 30 && R() < 0.4 + (afin(p.id) - 70) / 50 + (G.flags.promessa === p.id ? 0.4 : 0)) add(e, 'piloto', 'alto', p.id, 1.05);
   }
-  // 3) desempenho: equipes da sua categoria e da de cima
+  // 4) desempenho: equipes da sua categoria e da de cima
   const nv = CATS[G.cat].nivel, alvo = Object.values(G.E).filter(e => CATS[e.cat].nivel <= nv && CATS[e.cat].nivel >= nv - 1 && e.id !== G.eqId);
   for (const e of alvo.map(e => ({ e, o: CATS[e.cat].nivel + R() * 0.9 })).sort((a, b) => a.o - b.o).map(x => x.e)) {
     const d = rep - requisito(e) + (G.flags.sondado === e.id ? 10 : 0);
@@ -977,7 +1082,7 @@ function ofertas(out) {
 function aceitaOferta(o) {
   G.eqId = o.eq; G.cat = o.cat; G.pilotoId = o.piloto;
   G.contrato = { eq: o.eq, ate: G.ano + o.anos, sal: o.sal, bonus: o.bonus };
-  if (o.origem !== 'renovacao') G.respeito = 50 + (o.origem === 'piloto' ? 5 : 0);
+  if (o.origem !== 'renovacao') G.respeito = 50 + (o.origem === 'piloto' || o.origem === 'subida' ? 5 : 0);
   G.flags.promessa = null; G.flags.sondado = null;
 }
 function proximoAno() {
@@ -2747,7 +2852,7 @@ function comeca(nome, cat) {
 }
 
 /* ---------- propostas (início e fim de ano) ---------- */
-const ORIGEM_TXT = { renovacao: 'Renovação', desempenho: 'Pelo seu desempenho', piloto: 'O piloto pediu você', sem: 'Sem interesse' };
+const ORIGEM_TXT = { renovacao: 'Renovação', desempenho: 'Pelo seu desempenho', piloto: 'O piloto pediu você', subida: 'Seu piloto subiu e chamou você', sem: 'Sem interesse' };
 const INT_TXT = { alto: 'Interesse alto', medio: 'Interesse médio', baixo: 'Interesse baixo', nenhum: 'Sem interesse' };
 function cartaoOferta(o, podeNegociar = true) {
   const e = equipe(o.eq);
@@ -2755,7 +2860,8 @@ function cartaoOferta(o, podeNegociar = true) {
     <p>Carro ${estrelas(estEquipe(e))}</p><p class="nota">Esta equipe ainda não te conhece. Reputação necessária: cerca de <b>${o.req}</b> (a sua: ${Math.round(G.eng.rep)}).</p></article>`;
   const p = piloto(o.piloto);
   return `<article class="oferta ${o.origem}" style="--c:${e.cor}" data-of="${o.id}"><header><b>${esc(e.nome)}</b><span class="chip" style="--c:${CATS[e.cat].cor}">${CATS[e.cat].curto}</span></header>
-    <p class="orig ${o.origem}">${ORIGEM_TXT[o.origem]}${o.origem === 'piloto' ? `: <b>${esc(nomeP(p))}</b>` : ''}</p>
+    <p class="orig ${o.origem}">${ORIGEM_TXT[o.origem]}${o.origem === 'piloto' || o.origem === 'subida' ? `: <b>${esc(nomeP(p))}</b>` : ''}</p>
+    ${o.origem === 'subida' ? `<p class="nota">${esc(p.sob)} sobe para a ${CATS[e.cat].nome} pela ${esc(e.nome)} e pediu à equipe para levar você junto.</p>` : ''}
     <dl><dt>Carro</dt><dd>${estrelas(estEquipe(e))}</dd>
       <dt>Seu piloto</dt><dd>${esc(nomeP(p))} ${estrelas(estPiloto(p))}<small>${TEMPERAMENTOS[p.temp].nome ? TEMPERAMENTOS[p.temp].nome + ' · ' : ''}afinidade ${afin(p.id)}</small></dd>
       <dt>Salário</dt><dd><b>${fmtDin(o.sal)}</b> por ano<small>+ ${fmtDin(o.bonus)} por pódio</small></dd>
@@ -2794,14 +2900,14 @@ function telaPropostas(ofs, inicio, fimAno) {
 function metaChefe() { const e = equipe(G.eqId), n = equipesCat(G.cat).length, r = equipesCat(G.cat).sort((a, b) => b.perf - a.perf).findIndex(x => x.id === e.id) + 1; return Math.min(n, Math.max(1, r + (r > 3 ? -1 : 0))); }
 
 /* ---------- central da carreira ---------- */
-let abaCentral = 'class';
+let abaCentral = 'class', catClass = null;
 function telaCentral(aviso) {
   const t = G.temp, cat = CATS[G.cat], e = equipe(G.eqId), p = piloto(G.pilotoId), cps = companheiros().map(piloto);
   if (t.rodada >= t.cal.length) return telaFimAno();
   const circ = CIRC[t.cal[t.rodada]], meta = metaChefe();
-  const nov = (t.novidades || []).filter(n => !n.visto && (n.tipo === 'carros' || n.id === G.pilotoId || pilotosCat(G.cat).some(x => x.id === n.id)));
+  const nov = (t.novidades || []).filter(n => !n.visto && (n.tipo === 'carros' || n.tipo === 'outras' || n.id === G.pilotoId || pilotosCat(G.cat).some(x => x.id === n.id)));
   nov.forEach(n => n.visto = 1);
-  tela(`${guiaHTML('central')}${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}${nov.length ? `<div class="novid" role="status">${nov.slice(-4).map(n => `<p><b>${n.tipo === 'carros' ? 'Desenvolvimento' : 'Evolução'}</b> ${esc(n.txt)}</p>`).join('')}</div>` : ''}
+  tela(`${guiaHTML('central')}${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}${nov.length ? `<div class="novid" role="status">${nov.slice(-6).map(n => `<p><b>${n.tipo === 'carros' ? 'Desenvolvimento' : n.tipo === 'outras' ? 'Outras categorias' : 'Evolução'}</b> ${esc(n.txt)}</p>`).join('')}</div>` : ''}
   <section class="central">
     <article class="cartao prox">
       <span class="k">Rodada ${t.rodada + 1} de ${t.cal.length} · ${cat.nome}</span>
@@ -2856,9 +2962,13 @@ function prevChuva(circ) {
 function desenhaAba() {
   const a = $('#aba'), t = G.temp;
   if (abaCentral === 'class') {
-    const tp = tabelaPilotos(), te = tabelaEquipes();
-    a.innerHTML = `<div class="duas"><div><h3>Pilotos</h3><ol class="tab">${tp.map((x, i) => `<li class="${x.p.id === G.pilotoId ? 'meu' : x.p.eq === G.eqId ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.p.eq).cor}"></i><span>${esc(nomeP(x.p))}</span><em>${x.pts}</em></li>`).join('')}</ol></div>
+    const cc = ORDEM_CATS.includes(catClass) ? catClass : G.cat, tt = temporadaDe(cc), tp = tabelaPilotos(tt), te = tabelaEquipes(tt);
+    const ult = tt.res.filter(r => r.tipo !== 'sprint').slice(-1)[0], amigo = p => p.id !== G.pilotoId && afin(p.id) >= 70;
+    a.innerHTML = `<div class="seg cat-class" role="group" aria-label="Campeonato">${ORDEM_CATS.slice().reverse().map(c => `<button type="button" class="bt mini ${c === cc ? 'on' : 'cl'}" data-cc="${c}" aria-pressed="${c === cc}">${CATS[c].curto}${c === G.cat ? ' · a sua' : ''}</button>`).join('')}</div>
+      ${cc !== G.cat ? `<p class="nota">${CATS[cc].nome}: ${tt.rodada} de ${tt.cal.length} etapas${ult ? ` · última: ${esc(CIRC[ult.circ].cidade)}, vitória de ${esc(piloto(ult.ordem[0]).sob)}` : ' · a temporada ainda não começou'}. Corre nos mesmos fins de semana da F1.${tp.some(x => amigo(x.p)) ? ' Em verde, pilotos que gostam de você.' : ''}</p>` : ''}
+      <div class="duas"><div><h3>Pilotos</h3><ol class="tab">${tp.map((x, i) => `<li class="${x.p.id === G.pilotoId ? 'meu' : x.p.eq === G.eqId ? 'comp' : amigo(x.p) ? 'amigo' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.p.eq) ? equipe(x.p.eq).cor : '#555'}"></i><span>${esc(nomeP(x.p))}</span><em>${x.pts}</em></li>`).join('')}</ol></div>
       <div><h3>Equipes</h3><ol class="tab">${te.map((x, i) => `<li class="${x.e.id === G.eqId ? 'meu' : ''}"><b>${i + 1}</b><i style="background:${x.e.cor}"></i><span>${esc(x.e.nome)}</span><em>${x.pts}</em></li>`).join('')}</ol></div></div>`;
+    a.querySelectorAll('[data-cc]').forEach(b => b.onclick = () => { catClass = b.dataset.cc; desenhaAba(); });
   } else if (abaCentral === 'cal') {
     a.innerHTML = `<ol class="cal">${t.cal.map((cid, i) => { const r = t.res.filter(x => x.tipo !== 'sprint')[i], c = CIRC[cid]; const meu = r && r.meu; return `<li class="${i === t.rodada ? 'agora' : ''}"><b>${i + 1}</b><span>${esc(c.gp)}<small>${esc(c.cidade)}</small></span>${r ? `<em>${r.ordem[0] ? esc(piloto(r.ordem[0]).sob) : '–'}</em><strong>${meu ? (meu.pos ? 'P' + meu.pos : 'ABAND.') : ''}</strong>` : '<em></em><strong></strong>'}</li>`; }).join('')}</ol>`;
   } else if (abaCentral === 'evo') {
@@ -2875,7 +2985,7 @@ function desenhaAba() {
   } else if (abaCentral === 'rel') {
     const ids = new Set([...pilotosCat(G.cat).map(p => p.id), ...Object.keys(G.afin).filter(id => piloto(id) && piloto(id).eq)]);
     const lista = [...ids].map(piloto).sort((x, y) => afin(y.id) - afin(x.id));
-    a.innerHTML = `<p class="nota">Afinidade alta faz o piloto confiar no seu rádio e, se ele mudar de equipe, pedir você. O respeito do chefe decide a renovação; a reputação traz propostas de outras equipes.</p>
+    a.innerHTML = `<p class="nota">Afinidade alta faz o piloto confiar no seu rádio e, se ele mudar de equipe ou subir de categoria, pedir você. O respeito do chefe decide a renovação; a reputação traz propostas de outras equipes.</p>
       <ol class="rel">${lista.map(p => `<li class="${p.id === G.pilotoId ? 'meu' : ''}"><i style="background:${equipe(p.eq).cor}"></i><span>${esc(nomeP(p))}<small>${esc(equipe(p.eq).nome)} · ${CATS[p.cat].curto}${TEMPERAMENTOS[p.temp].nome ? ' · ' + TEMPERAMENTOS[p.temp].nome : ''}</small></span>${barra(afin(p.id), corAfin(afin(p.id)), 'Afinidade')}<em>${afin(p.id)} · ${txtAfin(afin(p.id))}</em></li>`).join('')}</ol>`;
   } else if (abaCentral === 'car') {
     a.innerHTML = salaTrofeus() + `<h3>Carreira</h3><dl class="resumo"><dt>Corridas</dt><dd>${G.eng.corridas}</dd><dt>Vitórias</dt><dd>${G.eng.vit}</dd><dt>Pódios</dt><dd>${G.eng.pod}</dd><dt>Ganhos</dt><dd>${fmtDin(G.eng.ganhos)}</dd><dt>Títulos</dt><dd>${G.eng.titulos.length ? G.eng.titulos.map(esc).join('<br>') : '–'}</dd></dl>
@@ -3223,12 +3333,18 @@ function evoFimAno(out) {
     <div class="duas"><div><h4>Quem mais evoluiu</h4><ul class="ganhos">${sobe.map(linha).join('') || '<li>Ninguém subiu.</li>'}</ul>${cai.length ? `<h4>Quem caiu</h4><ul class="ganhos">${cai.map(linha).join('')}</ul>` : ''}</div>
     <div><h4>Carros no ano (${CATS[out.cat].curto})</h4><ul class="ganhos">${carros.map(x => `<li class="${x.d > 0 ? 'bom' : x.d < 0 ? 'ruim' : ''}">${esc(equipe(x.id).nome)}: ${fmt(x.d)}</li>`).join('')}</ul></div></div>`;
 }
+// seu piloto subiu de categoria: ele chamou você ou não
+function subidaMeu(out) {
+  const s = out.subiuMeu; if (!s) return '';
+  const p = piloto(s.id), e = equipe(s.para);
+  return `<div class="novid subida" role="status"><p><b>${esc(p.sob)} subiu</b> para a ${CATS[e.cat].nome} pela ${esc(e.nome)}${equipe(s.de) && equipe(s.de).nome === e.nome ? ', a mesma equipe' : ''}. ${out.convite ? 'A amizade de vocês pesou: ele pediu à equipe para levar você junto. A proposta está entre as ofertas.' : `A amizade (afinidade ${afin(p.id)}) ainda não era forte o bastante para ele pedir você. Com afinidade alta, o piloto que sobe leva o engenheiro.`}</p></div>`;
+}
 function telaFimAno() {
   evento('temporada-concluida');
   const out = G.fimAno || (G.fimAno = fimTemporada());
   // meta do chefe
   if (!out.metaAplicada) { out.metaAplicada = 1; const meta = metaChefe(); mexeResp(out.posEquipe <= meta ? 8 : -(out.posEquipe - meta) * 3, out.posEquipe <= meta ? 'meta do chefe cumprida' : 'meta do chefe não cumprida'); out.avisos = avisos.splice(0); salva(); }
-  const camp = c => { const x = out.tabelas[c].pilotos[0]; return x ? `${nomeP(x.p)} (${equipe(x.p.eq) ? equipe(x.p.eq).nome : ''})` : '–'; };
+  const camp = c => { const x = out.tabelas[c].pilotos[0], eq = equipe((out.campeoes && out.campeoes[c] && out.campeoes[c].eq) || x?.p.eq); return x ? `${nomeP(x.p)}${eq ? ` (${eq.nome})` : ''}` : '–'; };
   tela(`<section class="painel largo"><span class="k">Fim da temporada ${out.ano}</span>
     <h2>${out.posPiloto === 1 ? `CAMPEÃO! ${esc(piloto(G.pilotoId).sob)} levou o título` : `${esc(piloto(G.pilotoId).sob)} terminou em ${out.posPiloto}º`}</h2>
     <p>Sua equipe foi a ${out.posEquipe}ª entre as equipes da ${CATS[out.cat].nome}.</p>
@@ -3237,7 +3353,8 @@ function telaFimAno() {
     <h3>Evolua como engenheiro</h3><p class="nota">Você tem <b id="pts">${G.eng.pontosSkill}</b> ponto(s). Cada ponto vale meia estrela.</p>
     <div class="evol">${[['acerto', 'Acerto', 'leitura do piloto e qualidade do acerto'], ['estrategia', 'Estratégia', 'previsão do tempo, radar de chuva e dica nas decisões'], ['radio', 'Rádio', 'ganha afinidade mais rápido e perde menos']].map(([k, n, d]) => `<div><b>${n}</b> ${estrelas(G.eng.st[k])}<small>${d}</small><button class="bt mini am" data-sk="${k}" type="button" ${G.eng.pontosSkill && G.eng.st[k] < 5 ? '' : 'disabled'}>+½ estrela</button></div>`).join('')}</div>
     ${evoFimAno(out)}
-    <h3>Mercado de pilotos</h3><ul class="news">${out.mercado.slice(0, 10).map(n => `<li>${esc(n)}</li>`).join('') || '<li>Mercado calmo.</li>'}</ul>
+    ${subidaMeu(out)}
+    <h3>Mercado de pilotos</h3><ul class="news">${out.mercado.slice(0, 14).map(n => `<li>${esc(n)}</li>`).join('') || '<li>Mercado calmo.</li>'}</ul>
     <div class="acoes"><button class="bt am grande" id="btProp" type="button">Ver propostas</button></div></section>`);
   document.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { if (G.eng.pontosSkill > 0) { G.eng.st[b.dataset.sk] = Math.min(5, G.eng.st[b.dataset.sk] + 0.5); G.eng.pontosSkill--; salva(); telaFimAno(); } });
   $('#btProp').onclick = () => telaPropostas(out.ofertas, false, out);

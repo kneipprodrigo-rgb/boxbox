@@ -142,7 +142,7 @@ function comeca(nome, cat) {
 }
 
 /* ---------- propostas (início e fim de ano) ---------- */
-const ORIGEM_TXT = { renovacao: 'Renovação', desempenho: 'Pelo seu desempenho', piloto: 'O piloto pediu você', sem: 'Sem interesse' };
+const ORIGEM_TXT = { renovacao: 'Renovação', desempenho: 'Pelo seu desempenho', piloto: 'O piloto pediu você', subida: 'Seu piloto subiu e chamou você', sem: 'Sem interesse' };
 const INT_TXT = { alto: 'Interesse alto', medio: 'Interesse médio', baixo: 'Interesse baixo', nenhum: 'Sem interesse' };
 function cartaoOferta(o, podeNegociar = true) {
   const e = equipe(o.eq);
@@ -150,7 +150,8 @@ function cartaoOferta(o, podeNegociar = true) {
     <p>Carro ${estrelas(estEquipe(e))}</p><p class="nota">Esta equipe ainda não te conhece. Reputação necessária: cerca de <b>${o.req}</b> (a sua: ${Math.round(G.eng.rep)}).</p></article>`;
   const p = piloto(o.piloto);
   return `<article class="oferta ${o.origem}" style="--c:${e.cor}" data-of="${o.id}"><header><b>${esc(e.nome)}</b><span class="chip" style="--c:${CATS[e.cat].cor}">${CATS[e.cat].curto}</span></header>
-    <p class="orig ${o.origem}">${ORIGEM_TXT[o.origem]}${o.origem === 'piloto' ? `: <b>${esc(nomeP(p))}</b>` : ''}</p>
+    <p class="orig ${o.origem}">${ORIGEM_TXT[o.origem]}${o.origem === 'piloto' || o.origem === 'subida' ? `: <b>${esc(nomeP(p))}</b>` : ''}</p>
+    ${o.origem === 'subida' ? `<p class="nota">${esc(p.sob)} sobe para a ${CATS[e.cat].nome} pela ${esc(e.nome)} e pediu à equipe para levar você junto.</p>` : ''}
     <dl><dt>Carro</dt><dd>${estrelas(estEquipe(e))}</dd>
       <dt>Seu piloto</dt><dd>${esc(nomeP(p))} ${estrelas(estPiloto(p))}<small>${TEMPERAMENTOS[p.temp].nome ? TEMPERAMENTOS[p.temp].nome + ' · ' : ''}afinidade ${afin(p.id)}</small></dd>
       <dt>Salário</dt><dd><b>${fmtDin(o.sal)}</b> por ano<small>+ ${fmtDin(o.bonus)} por pódio</small></dd>
@@ -189,14 +190,14 @@ function telaPropostas(ofs, inicio, fimAno) {
 function metaChefe() { const e = equipe(G.eqId), n = equipesCat(G.cat).length, r = equipesCat(G.cat).sort((a, b) => b.perf - a.perf).findIndex(x => x.id === e.id) + 1; return Math.min(n, Math.max(1, r + (r > 3 ? -1 : 0))); }
 
 /* ---------- central da carreira ---------- */
-let abaCentral = 'class';
+let abaCentral = 'class', catClass = null;
 function telaCentral(aviso) {
   const t = G.temp, cat = CATS[G.cat], e = equipe(G.eqId), p = piloto(G.pilotoId), cps = companheiros().map(piloto);
   if (t.rodada >= t.cal.length) return telaFimAno();
   const circ = CIRC[t.cal[t.rodada]], meta = metaChefe();
-  const nov = (t.novidades || []).filter(n => !n.visto && (n.tipo === 'carros' || n.id === G.pilotoId || pilotosCat(G.cat).some(x => x.id === n.id)));
+  const nov = (t.novidades || []).filter(n => !n.visto && (n.tipo === 'carros' || n.tipo === 'outras' || n.id === G.pilotoId || pilotosCat(G.cat).some(x => x.id === n.id)));
   nov.forEach(n => n.visto = 1);
-  tela(`${guiaHTML('central')}${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}${nov.length ? `<div class="novid" role="status">${nov.slice(-4).map(n => `<p><b>${n.tipo === 'carros' ? 'Desenvolvimento' : 'Evolução'}</b> ${esc(n.txt)}</p>`).join('')}</div>` : ''}
+  tela(`${guiaHTML('central')}${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}${nov.length ? `<div class="novid" role="status">${nov.slice(-6).map(n => `<p><b>${n.tipo === 'carros' ? 'Desenvolvimento' : n.tipo === 'outras' ? 'Outras categorias' : 'Evolução'}</b> ${esc(n.txt)}</p>`).join('')}</div>` : ''}
   <section class="central">
     <article class="cartao prox">
       <span class="k">Rodada ${t.rodada + 1} de ${t.cal.length} · ${cat.nome}</span>
@@ -251,9 +252,13 @@ function prevChuva(circ) {
 function desenhaAba() {
   const a = $('#aba'), t = G.temp;
   if (abaCentral === 'class') {
-    const tp = tabelaPilotos(), te = tabelaEquipes();
-    a.innerHTML = `<div class="duas"><div><h3>Pilotos</h3><ol class="tab">${tp.map((x, i) => `<li class="${x.p.id === G.pilotoId ? 'meu' : x.p.eq === G.eqId ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.p.eq).cor}"></i><span>${esc(nomeP(x.p))}</span><em>${x.pts}</em></li>`).join('')}</ol></div>
+    const cc = ORDEM_CATS.includes(catClass) ? catClass : G.cat, tt = temporadaDe(cc), tp = tabelaPilotos(tt), te = tabelaEquipes(tt);
+    const ult = tt.res.filter(r => r.tipo !== 'sprint').slice(-1)[0], amigo = p => p.id !== G.pilotoId && afin(p.id) >= 70;
+    a.innerHTML = `<div class="seg cat-class" role="group" aria-label="Campeonato">${ORDEM_CATS.slice().reverse().map(c => `<button type="button" class="bt mini ${c === cc ? 'on' : 'cl'}" data-cc="${c}" aria-pressed="${c === cc}">${CATS[c].curto}${c === G.cat ? ' · a sua' : ''}</button>`).join('')}</div>
+      ${cc !== G.cat ? `<p class="nota">${CATS[cc].nome}: ${tt.rodada} de ${tt.cal.length} etapas${ult ? ` · última: ${esc(CIRC[ult.circ].cidade)}, vitória de ${esc(piloto(ult.ordem[0]).sob)}` : ' · a temporada ainda não começou'}. Corre nos mesmos fins de semana da F1.${tp.some(x => amigo(x.p)) ? ' Em verde, pilotos que gostam de você.' : ''}</p>` : ''}
+      <div class="duas"><div><h3>Pilotos</h3><ol class="tab">${tp.map((x, i) => `<li class="${x.p.id === G.pilotoId ? 'meu' : x.p.eq === G.eqId ? 'comp' : amigo(x.p) ? 'amigo' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.p.eq) ? equipe(x.p.eq).cor : '#555'}"></i><span>${esc(nomeP(x.p))}</span><em>${x.pts}</em></li>`).join('')}</ol></div>
       <div><h3>Equipes</h3><ol class="tab">${te.map((x, i) => `<li class="${x.e.id === G.eqId ? 'meu' : ''}"><b>${i + 1}</b><i style="background:${x.e.cor}"></i><span>${esc(x.e.nome)}</span><em>${x.pts}</em></li>`).join('')}</ol></div></div>`;
+    a.querySelectorAll('[data-cc]').forEach(b => b.onclick = () => { catClass = b.dataset.cc; desenhaAba(); });
   } else if (abaCentral === 'cal') {
     a.innerHTML = `<ol class="cal">${t.cal.map((cid, i) => { const r = t.res.filter(x => x.tipo !== 'sprint')[i], c = CIRC[cid]; const meu = r && r.meu; return `<li class="${i === t.rodada ? 'agora' : ''}"><b>${i + 1}</b><span>${esc(c.gp)}<small>${esc(c.cidade)}</small></span>${r ? `<em>${r.ordem[0] ? esc(piloto(r.ordem[0]).sob) : '–'}</em><strong>${meu ? (meu.pos ? 'P' + meu.pos : 'ABAND.') : ''}</strong>` : '<em></em><strong></strong>'}</li>`; }).join('')}</ol>`;
   } else if (abaCentral === 'evo') {
@@ -270,7 +275,7 @@ function desenhaAba() {
   } else if (abaCentral === 'rel') {
     const ids = new Set([...pilotosCat(G.cat).map(p => p.id), ...Object.keys(G.afin).filter(id => piloto(id) && piloto(id).eq)]);
     const lista = [...ids].map(piloto).sort((x, y) => afin(y.id) - afin(x.id));
-    a.innerHTML = `<p class="nota">Afinidade alta faz o piloto confiar no seu rádio e, se ele mudar de equipe, pedir você. O respeito do chefe decide a renovação; a reputação traz propostas de outras equipes.</p>
+    a.innerHTML = `<p class="nota">Afinidade alta faz o piloto confiar no seu rádio e, se ele mudar de equipe ou subir de categoria, pedir você. O respeito do chefe decide a renovação; a reputação traz propostas de outras equipes.</p>
       <ol class="rel">${lista.map(p => `<li class="${p.id === G.pilotoId ? 'meu' : ''}"><i style="background:${equipe(p.eq).cor}"></i><span>${esc(nomeP(p))}<small>${esc(equipe(p.eq).nome)} · ${CATS[p.cat].curto}${TEMPERAMENTOS[p.temp].nome ? ' · ' + TEMPERAMENTOS[p.temp].nome : ''}</small></span>${barra(afin(p.id), corAfin(afin(p.id)), 'Afinidade')}<em>${afin(p.id)} · ${txtAfin(afin(p.id))}</em></li>`).join('')}</ol>`;
   } else if (abaCentral === 'car') {
     a.innerHTML = salaTrofeus() + `<h3>Carreira</h3><dl class="resumo"><dt>Corridas</dt><dd>${G.eng.corridas}</dd><dt>Vitórias</dt><dd>${G.eng.vit}</dd><dt>Pódios</dt><dd>${G.eng.pod}</dd><dt>Ganhos</dt><dd>${fmtDin(G.eng.ganhos)}</dd><dt>Títulos</dt><dd>${G.eng.titulos.length ? G.eng.titulos.map(esc).join('<br>') : '–'}</dd></dl>
@@ -618,12 +623,18 @@ function evoFimAno(out) {
     <div class="duas"><div><h4>Quem mais evoluiu</h4><ul class="ganhos">${sobe.map(linha).join('') || '<li>Ninguém subiu.</li>'}</ul>${cai.length ? `<h4>Quem caiu</h4><ul class="ganhos">${cai.map(linha).join('')}</ul>` : ''}</div>
     <div><h4>Carros no ano (${CATS[out.cat].curto})</h4><ul class="ganhos">${carros.map(x => `<li class="${x.d > 0 ? 'bom' : x.d < 0 ? 'ruim' : ''}">${esc(equipe(x.id).nome)}: ${fmt(x.d)}</li>`).join('')}</ul></div></div>`;
 }
+// seu piloto subiu de categoria: ele chamou você ou não
+function subidaMeu(out) {
+  const s = out.subiuMeu; if (!s) return '';
+  const p = piloto(s.id), e = equipe(s.para);
+  return `<div class="novid subida" role="status"><p><b>${esc(p.sob)} subiu</b> para a ${CATS[e.cat].nome} pela ${esc(e.nome)}${equipe(s.de) && equipe(s.de).nome === e.nome ? ', a mesma equipe' : ''}. ${out.convite ? 'A amizade de vocês pesou: ele pediu à equipe para levar você junto. A proposta está entre as ofertas.' : `A amizade (afinidade ${afin(p.id)}) ainda não era forte o bastante para ele pedir você. Com afinidade alta, o piloto que sobe leva o engenheiro.`}</p></div>`;
+}
 function telaFimAno() {
   evento('temporada-concluida');
   const out = G.fimAno || (G.fimAno = fimTemporada());
   // meta do chefe
   if (!out.metaAplicada) { out.metaAplicada = 1; const meta = metaChefe(); mexeResp(out.posEquipe <= meta ? 8 : -(out.posEquipe - meta) * 3, out.posEquipe <= meta ? 'meta do chefe cumprida' : 'meta do chefe não cumprida'); out.avisos = avisos.splice(0); salva(); }
-  const camp = c => { const x = out.tabelas[c].pilotos[0]; return x ? `${nomeP(x.p)} (${equipe(x.p.eq) ? equipe(x.p.eq).nome : ''})` : '–'; };
+  const camp = c => { const x = out.tabelas[c].pilotos[0], eq = equipe((out.campeoes && out.campeoes[c] && out.campeoes[c].eq) || x?.p.eq); return x ? `${nomeP(x.p)}${eq ? ` (${eq.nome})` : ''}` : '–'; };
   tela(`<section class="painel largo"><span class="k">Fim da temporada ${out.ano}</span>
     <h2>${out.posPiloto === 1 ? `CAMPEÃO! ${esc(piloto(G.pilotoId).sob)} levou o título` : `${esc(piloto(G.pilotoId).sob)} terminou em ${out.posPiloto}º`}</h2>
     <p>Sua equipe foi a ${out.posEquipe}ª entre as equipes da ${CATS[out.cat].nome}.</p>
@@ -632,7 +643,8 @@ function telaFimAno() {
     <h3>Evolua como engenheiro</h3><p class="nota">Você tem <b id="pts">${G.eng.pontosSkill}</b> ponto(s). Cada ponto vale meia estrela.</p>
     <div class="evol">${[['acerto', 'Acerto', 'leitura do piloto e qualidade do acerto'], ['estrategia', 'Estratégia', 'previsão do tempo, radar de chuva e dica nas decisões'], ['radio', 'Rádio', 'ganha afinidade mais rápido e perde menos']].map(([k, n, d]) => `<div><b>${n}</b> ${estrelas(G.eng.st[k])}<small>${d}</small><button class="bt mini am" data-sk="${k}" type="button" ${G.eng.pontosSkill && G.eng.st[k] < 5 ? '' : 'disabled'}>+½ estrela</button></div>`).join('')}</div>
     ${evoFimAno(out)}
-    <h3>Mercado de pilotos</h3><ul class="news">${out.mercado.slice(0, 10).map(n => `<li>${esc(n)}</li>`).join('') || '<li>Mercado calmo.</li>'}</ul>
+    ${subidaMeu(out)}
+    <h3>Mercado de pilotos</h3><ul class="news">${out.mercado.slice(0, 14).map(n => `<li>${esc(n)}</li>`).join('') || '<li>Mercado calmo.</li>'}</ul>
     <div class="acoes"><button class="bt am grande" id="btProp" type="button">Ver propostas</button></div></section>`);
   document.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { if (G.eng.pontosSkill > 0) { G.eng.st[b.dataset.sk] = Math.min(5, G.eng.st[b.dataset.sk] + 0.5); G.eng.pontosSkill--; salva(); telaFimAno(); } });
   $('#btProp').onclick = () => telaPropostas(out.ofertas, false, out);
