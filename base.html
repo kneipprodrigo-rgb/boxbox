@@ -185,6 +185,31 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
   .c-hud{position:static;max-width:none;border-radius:0 0 12px 12px;border-left-width:1px;border-top:0}
   .c-lado{grid-template-rows:auto auto}.corrida .c-torre{max-height:320px}.corrida #cFeed{max-height:220px}}
 @media (max-width:640px){.c-pos{font-size:22px;min-width:2em}.c-ctrl{gap:6px}.c-ctrl .bt.mini{padding:4px 8px;font-size:13px}.mini-barra{width:60px}.c-boxw .m-box{min-width:200px}.corrida .c-topo b{font-size:19px}}
+/* ---------- classificação ao vivo ---------- */
+.q-lenta{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--sub);cursor:pointer}.q-lenta input{accent-color:var(--amb)}
+.c-pos.pq{font-size:15px;letter-spacing:.04em;text-transform:uppercase;min-width:0}
+.q-est{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--sub)}.q-est b{color:var(--texto);font:700 15px var(--cond)}.q-est .pn{width:22px;height:22px;font-size:10px}
+.q-hud .sts{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0 2px}
+.st{display:inline-grid;gap:1px;min-width:4.4em;padding:3px 6px;border-radius:5px;background:#1b2533;border:1px solid #2b3a4f;font:600 10.5px var(--cond);letter-spacing:.06em;color:var(--sub)}
+.st b{font:600 13px var(--mono);color:var(--texto)}
+.st.roxo{background:#5b2a86;border-color:#a35bf0}.st.verde{background:#0f5a35;border-color:#2ecc71}.st.amarelo{background:#5c4d00;border-color:#ffd21f}
+.st.roxo,.st.verde,.st.amarelo{color:#fff}.st.roxo b,.st.verde b,.st.amarelo b{color:#fff}
+.dl{font:700 13px var(--mono);color:var(--texto);margin-left:4px}.dl.bom{color:#7df0a8}.dl.ruim{color:#ff8a80}
+.q-cab,#qTorre li{display:grid;grid-template-columns:1.7em 4px 2.9em 3.1em minmax(0,1fr) 3.9em;gap:5px;align-items:center}
+.q-cab{font:600 12px var(--cond);color:var(--sub);letter-spacing:.08em;padding:0 4px 6px;text-transform:uppercase}.q-cab span:nth-child(1),.q-cab span:nth-child(n+5){text-align:right}
+#qTorre{list-style:none;margin:0;padding:0}
+#qTorre li{padding:3px 4px;border-radius:6px;font:600 14.5px/1.25 var(--cond)}
+#qTorre li i{width:4px;height:18px;border-radius:2px}#qTorre li b{text-align:right;color:var(--sub)}
+#qTorre em{font:12px var(--mono);font-style:normal;text-align:right;color:var(--texto);white-space:nowrap;overflow:hidden}#qTorre em+em{color:var(--sub);font-size:11.5px}
+#qTorre li.meu{background:rgba(255,176,0,.18)}#qTorre li.meu span{color:var(--amb)}#qTorre li.comp{background:rgba(255,255,255,.05)}
+#qTorre li.zona b{color:#ff8a80}#qTorre li.elim{opacity:.5}
+#qTorre li.corte{display:block;border-top:2px dashed #ff5b5b;margin:4px 0 2px;padding:1px 4px 0;font:700 10px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:#ff8a80}
+.q-st{text-decoration:none;font:700 9.5px/1 var(--cond);letter-spacing:.05em;text-transform:uppercase;padding:3px 2px;border-radius:3px;text-align:center;color:var(--sub);border:1px solid #2b3a4f}
+.q-st.lancada{color:#0b1a10;background:#7df0a8;border-color:#7df0a8}.q-st.saida,.q-st.volta{color:#9fd0ff;border-color:#2c5a85}.q-st.fora{color:#ff8a80;border-color:#7a3530}
+.mini-s{display:inline-flex;gap:2px}.mini-s i{width:9px!important;height:5px!important;border-radius:1px!important}.mini-s .roxo{background:#a35bf0}.mini-s .verde{background:#2ecc71}.mini-s .amarelo{background:#ffd21f}
+#cFeed.qf li{grid-template-columns:3em 1fr}
+.c-band.vm{background:#d81f1f;border-color:#ff6b6b;color:#fff}
+.q-rapida{margin-top:14px;color:var(--sub)}.q-rapida summary{cursor:pointer;font-weight:600}.q-rapida .acoes{margin-top:10px}
 /* ---------- tela inicial ---------- */
 .abre{position:relative;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:22px 34px;align-items:start;padding:22px 0 30px}
 .abre-esq,.abre-dir{display:grid;gap:22px;align-content:start}
@@ -255,8 +280,9 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 /*MOTOR*/
 /*CORRIDA*/
 /*AOVIVO*/
+/*QUALI*/
 /*TELAS*/
-window.__bb = { G: () => G, novaCarreira, telaInicio, telaCentral, comeca, CIRC, simulaRapido, fimDeSemana };
+window.__bb = { G: () => G, novaCarreira, telaInicio, telaCentral, comeca, CIRC, simulaRapido, fimDeSemana, CIRCUITOS, FATOR_VOLTA, novaQuali, simulaQualiInteira, piloto, tempoFmt };
 telaInicio();
 }
 </script>

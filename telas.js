@@ -319,16 +319,18 @@ function fluxoFds(circ) {
   return telaGrid(circ, f.sprintFeito ? 'principal' : 'sprint');
 }
 function classificacaoTela(circ, modo) {
-  const f = G.fds, p = piloto(G.pilotoId), setup = f.setup, ac = f.acertos || {};
-  const tit = modo === 'sprint' ? 'Classificação da sprint' : 'Classificação';
+  const f = G.fds, p = piloto(G.pilotoId), setup = f.setup, ac = f.acertos || {}, sprint = modo === 'sprint';
+  const tit = sprint ? 'Classificação da sprint' : 'Classificação';
   const expl = modo === 'unica' ? `<p class="nota">Esta sessão define o grid da corrida principal (a pole vale ${PONTOS_CAT[G.cat].pole} pontos). A sprint larga com os ${INVERTE[G.cat]} primeiros em ordem invertida.</p>`
-    : modo === 'sprint' ? '<p class="nota">Fim de semana com sprint: esta sessão define só o grid da sprint. A classificação do GP vem depois dela.</p>' : '';
-  tela(`<section class="painel largo"><span class="k">${tit} · ${esc(circ.gp)}</span><h2>Última tentativa</h2>
-    <p>O acerto ficou ${setup > 0.85 ? '<b>muito bom</b>' : setup > 0.7 ? '<b>bom</b>' : setup > 0.6 ? 'razoável' : '<b>ruim</b>'}${ac.asa === undefined ? '' : ac.asa ? ' (a asa estava certa' : ' (a asa não era a ideal'}${ac.asa === undefined ? '' : ac.bal ? ', o balanço também)' : ', o balanço não)'}. Sobrou uma volta rápida para ${esc(p.sob)}.</p>${expl}
-    <div class="acoes"><button class="bt am" id="qLim" type="button">Volta no limite<small>ganha uns décimos, mas pode errar</small></button><button class="bt cl" id="qSeg" type="button">Volta limpa<small>sem risco</small></button></div></section>`);
-  const vai = ult => {
-    const g = gridDe(setup, ult), ids = g.map(x => x.p.id), tempos = Object.fromEntries(g.map(x => [x.p.id, x.t - g[0].t]));
-    if (modo === 'sprint') { f.gSprint = ids; f.tempos.sprint = tempos; }
+    : sprint ? '<p class="nota">Fim de semana com sprint: esta sessão define só o grid da sprint. A classificação do GP vem depois dela.</p>' : '';
+  tela(`<section class="painel largo"><span class="k">${tit} · ${esc(circ.gp)}</span><h2>${tit}</h2>
+    <p>O acerto ficou ${setup > 0.85 ? '<b>muito bom</b>' : setup > 0.7 ? '<b>bom</b>' : setup > 0.6 ? 'razoável' : '<b>ruim</b>'}${ac.asa === undefined ? '' : ac.asa ? ' (a asa estava certa' : ' (a asa não era a ideal'}${ac.asa === undefined ? '' : ac.bal ? ', o balanço também)' : ', o balanço não)'}.</p>
+    <p class="nota">${esc(textoFormato(G.cat, circ.id, sprint))}</p>${expl}
+    <div class="acoes"><button class="bt am grande" id="qVivo" type="button">Assistir à classificação ao vivo<small>você decide quando ${esc(p.sob)} sai do box e acompanha a volta setor por setor</small></button></div>
+    <details class="q-rapida"><summary>Prefere resolver numa volta só?</summary>
+      <div class="acoes"><button class="bt cl" id="qLim" type="button">Volta no limite<small>ganha uns décimos, mas pode errar</small></button><button class="bt cl" id="qSeg" type="button">Volta limpa<small>sem risco</small></button></div></details></section>`);
+  const vai = (ids, tempos) => {
+    if (sprint) { f.gSprint = ids; f.tempos.sprint = tempos; }
     else {
       f.gPrincipal = ids; f.tempos.principal = tempos;
       if (modo === 'unica') { f.gSprint = inverteGrid(ids, INVERTE[G.cat]); f.pole = ids[0]; addPts(G.temp, ids[0], PONTOS_CAT[G.cat].pole); }
@@ -336,7 +338,9 @@ function classificacaoTela(circ, modo) {
     salva();
     telaGrid(circ, modo === 'principal' ? 'principal' : 'sprint');
   };
-  $('#qLim').onclick = () => vai('limite'); $('#qSeg').onclick = () => vai('segura');
+  const rapida = ult => { const g = gridDe(setup, ult); vai(g.map(x => x.p.id), Object.fromEntries(g.map(x => [x.p.id, x.t - g[0].t]))); };
+  $('#qLim').onclick = () => rapida('limite'); $('#qSeg').onclick = () => rapida('segura');
+  $('#qVivo').onclick = () => telaQuali({ cat: G.cat, circ, setup, meu: G.pilotoId, sprint }, r => vai(r.ids, r.tempos));
 }
 function telaGrid(circ, tipo) {
   const f = G.fds, ids = tipo === 'sprint' ? f.gSprint : f.gPrincipal, p = piloto(G.pilotoId), pos = ids.indexOf(G.pilotoId) + 1;
