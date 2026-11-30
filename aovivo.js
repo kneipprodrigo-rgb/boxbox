@@ -7,7 +7,7 @@ function corridaAoVivo(S, aoFim) {
   $('#tela').innerHTML = `<section class="corrida" aria-label="Corrida ao vivo">
     <div class="c-topo">
       <div class="c-tit"><span class="k">${esc(circ.gp)} · ${S.sprint ? 'Sprint' : G.cat === 'mundial' ? esc(circ.pista) : 'Corrida principal'}</span><b id="cVolta">Largada</b></div>
-      <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span></div>
+      <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span><span class="chip pitc oculto" id="cPit" aria-live="polite"></span></div>
       <div class="c-vel" role="group" aria-label="Velocidade">${[1, 2, 4, 8].map(v => `<button type="button" class="bt mini" data-v="${v}" aria-pressed="${v === 1}">${v}x</button>`).join('')}
         <button type="button" class="bt mini cl r-tog" id="cRadio" aria-pressed="${RADIO.on}">Rádio por voz</button><button type="button" class="bt mini cl" id="cPula">Pular para o fim</button>${document.fullscreenEnabled ? '<button type="button" class="bt mini cl" id="cFull">Tela cheia</button>' : ''}</div>
     </div>
@@ -94,6 +94,23 @@ function corridaAoVivo(S, aoFim) {
     const o = compostos(S.cat, S.circ).filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p)));
     return o.length ? o[o.length - 1] : precisa ? ['H', 'D', 'M'].find(p => !c.usados.has(p)) : compostos(S.cat, S.circ)[0];
   }
+  // o muro avisa quando o carro logo à frente, o de trás ou o companheiro vão para o box
+  const pitsAntes = Object.fromEntries(S.carros.map(x => [x.id, x.pits]));
+  let ordAntes = null;
+  function alertaBox(ord) {
+    const ref = ordAntes || ord, m0 = ref.indexOf(c);
+    for (const x of S.carros) {
+      if (x.pits > pitsAntes[x.id] && !x.meu && !c.dnf && !c.fim && !S.fimLider) {
+        const i0 = ref.indexOf(x), pn = PNEUS[x.pneu].nome.toLowerCase() + 's', velho = c.idade >= 6, resta = S.L - c.volta;
+        const rel = i0 === m0 - 1 ? 'frente' : i0 === m0 + 1 ? 'tras' : x.id === S.comp ? 'comp' : null;
+        if (rel === 'frente') fala(`${x.p.sob}, logo à frente, foi para o box e pôs ${pn}.${velho && resta > 3 ? ' Podemos parar na próxima volta ou ficar fora e tentar o overcut.' : ''}`, 'muro');
+        else if (rel === 'tras') fala(`${x.p.sob}, logo atrás, foi para o box e pôs ${pn}.${velho && resta > 3 ? ' É o undercut: para cobrir, temos que parar na próxima volta.' : ''}`, 'muro');
+        else if (rel === 'comp') fala(`${x.p.sob}, nosso companheiro, parou e pôs ${pn}.`, 'muro');
+      }
+      pitsAntes[x.id] = x.pits;
+    }
+    ordAntes = ord;
+  }
   // falas espontâneas do piloto (poucas, para não poluir)
   function radioEventos() {
     if (!RADIO.on || pausa || c.dnf || c.fim) return;
@@ -132,20 +149,23 @@ function corridaAoVivo(S, aoFim) {
     const bx = $('#cBox'); bx.textContent = c.boxPara ? `Cancelar box (${PNEUS[c.boxPara].nome})` : 'BOX'; bx.disabled = !!(c.dnf || c.fim);
     $('#cHud').innerHTML = `<b>${esc(nomeP(c.p))}</b> <small>${esc(c.e.nome)} · #${c.p.num}</small>
       <span>${fr && !c.dnf ? `à frente: ${esc(fr.p.cod)} +${dg(fr, c)}s` : c.dnf ? '' : 'liderando'}${tr && !tr.dnf && !c.dnf ? ` · atrás: ${esc(tr.p.cod)} −${dg(c, tr)}s` : ''}</span>
-      <span>Última ${tempoFmt(c.ultima)} · Melhor ${tempoFmt(c.melhor)}</span>
+      <span>Última ${tempoFmt(c.ultima)} · Melhor ${tempoFmt(c.melhor)} · ${c.pits} parada${c.pits === 1 ? '' : 's'}</span>
       <span>Afinidade <b style="color:${corAfin(afin(c.id))}">${afin(c.id)}</b> · Respeito do chefe <b>${Math.round(G.respeito)}</b></span>`;
   }
   function dom() {
     const ord = ordemAtual(S), lider = ord[0];
     $('#cVolta').textContent = S.fimLider ? 'Bandeirada' : `Volta ${Math.min(S.L, Math.max(1, S.voltaLider))} de ${S.L}`;
     $('#cClima').textContent = S.w > 0.6 ? 'Chuva forte' : S.w > 0.25 ? 'Chuva' : S.w > 0.05 ? 'Garoa' : S.chuvaRadar && G.eng.st.estrategia >= 2 && S.voltaLider < S.chuvaRadar && S.chuvaRadar - S.voltaLider <= 5 ? `Radar: chuva em ~${S.chuvaRadar - S.voltaLider} volta(s)` : 'Seco';
-    const vr = S.melhorVolta.id && S.carros.find(x => x.id === S.melhorVolta.id); $('#cVR').innerHTML = vr ? `Volta mais rápida: <b>${esc(vr.p.cod)}</b> ${tempoFmt(S.melhorVolta.t)}` : '';
+    const vr = S.melhorVolta.id && S.carros.find(x => x.id === S.melhorVolta.id); $('#cVR').innerHTML = (vr ? `Volta mais rápida: <b>${esc(vr.p.cod)}</b> ${tempoFmt(S.melhorVolta.t)} · ` : '') + 'número ao lado do pneu = paradas';
     $('#cClima').className = 'chip' + (S.w > 0.05 ? ' chuva' : '');
     $('#cSC').classList.toggle('oculto', !S.sc);
-    $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pn ${c.pneu}">${c.pneu === 'D' ? 'M' : c.pneu === 'M' ? 'S' : c.pneu}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : `<em>${c.idade}</em>`}</li>`).join('');
+    const pitando = ord.filter(x => !x.dnf && x.pitAte > S.t), chip = $('#cPit');
+    chip.classList.toggle('oculto', !pitando.length); chip.textContent = pitando.length ? `No box: ${pitando.slice(0, 6).map(x => x.p.cod).join(' · ')}${pitando.length > 6 ? ` +${pitando.length - 6}` : ''}` : '';
+    alertaBox(ord);
+    $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''} ${!c.dnf && c.pitAte > S.t ? 'pit' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pnw" title="${c.pits} parada(s)"><span class="pn ${c.pneu}">${c.pneu === 'D' ? 'M' : c.pneu === 'M' ? 'S' : c.pneu}</span>${c.pits ? `<sup>${c.pits}</sup>` : ''}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : !c.dnf && c.pitAte > S.t ? '<u class="sai">SAIU</u>' : `<em>${c.idade}</em>`}</li>`).join('');
     const novas = S.msgs.slice(nMsg); nMsg = S.msgs.length;
     for (const m of novas) $('#cFeed').insertAdjacentHTML('afterbegin', `<li class="${m.tipo} ${m.meu ? 'meu' : ''}"><b>V${m.volta}</b><span>${esc(m.txt)}</span></li>`);
-    const f = $('#cFeed'); while (f.children.length > 40) f.lastChild.remove();
+    const f = $('#cFeed'); while (f.children.length > 60) f.lastChild.remove();
     painelMeu();
   }
   function desenha() {
@@ -176,11 +196,13 @@ function corridaAoVivo(S, aoFim) {
       rr(ctx, -CL / 2, -CW / 2, CL, CW, 2.2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = c.e.cor2; ctx.fillRect(-1, -CW / 2, 2, CW);
       ctx.restore();
+      const pitou = c.pitAte > S.t && !c.fim;
+      if (pitou) { ctx.strokeStyle = '#3aa0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, CL * 0.95, 0, 7); ctx.stroke(); } // anel azul: está parando ou acabou de parar
       if (c.meu || c.id === S.comp || c === ord[0]) {
-        const t = c === ord[0] && !c.meu ? `P1 ${c.p.cod}` : c.p.cod;
+        const t = (c === ord[0] && !c.meu ? `P1 ${c.p.cod}` : c.p.cod) + (pitou ? ' · BOX' : '');
         ctx.font = '700 11px "Barlow Condensed", "Arial Narrow", sans-serif';
         const w = ctx.measureText(t).width + 8;
-        ctx.fillStyle = c.meu ? '#ffb000' : 'rgba(10,14,20,.85)'; rr(ctx, x - w / 2, y - 22, w, 14, 4); ctx.fill();
+        ctx.fillStyle = c.meu ? '#ffb000' : pitou ? '#1d5f9e' : 'rgba(10,14,20,.85)'; rr(ctx, x - w / 2, y - 22, w, 14, 4); ctx.fill();
         ctx.fillStyle = c.meu ? '#111' : '#e8eef5'; ctx.fillText(t, x - w / 2 + 4, y - 11);
       }
     }

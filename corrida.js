@@ -154,9 +154,11 @@ function cruzaLinha(S, c) {
   // estratégia dos carros da IA
   if (!c.meu) decideIA(S, c);
   if (c.boxPara) {
-    const pn = c.boxPara; c.boxPara = null;
+    const pn = c.boxPara, de = c.pneu; c.boxPara = null;
     const perda = CATS[S.cat].pit * (S.sc ? 0.55 : 1) + rnd(-0.6, 1.4);
     c.parado += perda; c.noBox = 1; c.pneu = pn; c.idade = 0; c.uso = 0; c.usados.add(pn); c.pits++;
+    c.pitAte = S.t + perda + S.T * 0.6; // janela em que a tela sinaliza a parada
+    if (!c.meu) msg(S, `${c.p.sob} para no box: ${PNEUS[de].nome.toLowerCase()} → ${PNEUS[pn].nome.toLowerCase()}${c.pits > 1 ? ` (${c.pits}ª parada)` : ''}.`, 'box');
     if (!c.meu) c.alvoPit = (S.cat === 'base' || S.sprint) && pn !== 'I' ? 1e9 : vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
     if (c.meu) msg(S, `Box! Pneus ${PNEUS[pn].nome.toLowerCase()}s, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true);
   }
