@@ -261,6 +261,14 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 .guia{max-width:1180px;margin:0 auto 12px;background:#152a1f;border:1px solid #2ecc71;border-radius:12px;padding:10px 16px}.guia p{margin:4px 0 8px;font-size:15.5px;line-height:1.5}.guia .k{color:#7df0a8}.guia .ops{display:flex;gap:8px;flex-wrap:wrap}
 .guia-dec .dec-card{border-color:#2ecc71}.guia-dec .k{color:#7df0a8}
 .guia-op{display:flex;gap:8px;align-items:center;min-height:40px;font-size:15px;color:var(--sub);cursor:pointer}.guia-op input{accent-color:var(--amb);width:18px;height:18px}
+/* ---------- sala de troféus ---------- */
+.scroll{overflow-x:auto;max-width:100%}
+.trofeus{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:6px 0 12px}
+.tro{border:1px solid var(--linha);border-radius:12px;padding:10px 12px;background:var(--painel2);display:grid;gap:2px}.tro b{font:800 34px/1 var(--cond);color:var(--texto)}.tro span{font-size:13px;color:var(--sub)}
+.tro.ouro{border-color:#d4a017;background:linear-gradient(160deg,#2b2208,#161b22)}.tro.ouro b{color:#ffcf40}
+.est-cat{width:100%;border-collapse:collapse;font-size:14.5px;margin:4px 0 8px}.est-cat th,.est-cat td{padding:7px 8px;border-bottom:1px solid #1a2433;text-align:right;white-space:nowrap}.est-cat th:first-child{text-align:left}.est-cat thead th{color:var(--sub);font:600 12.5px var(--cond);letter-spacing:.06em;text-transform:uppercase}.est-cat tr.tot th,.est-cat tr.tot td{color:var(--amb);font-weight:700}
+.hist li em{white-space:normal;text-align:right;font-size:13px;line-height:1.35}
+@media (max-width:600px){.hist li{grid-template-columns:2.6em 6px minmax(0,1fr)}.hist li em{grid-column:3;text-align:left}}
 /* ---------- tela inicial ---------- */
 .abre{position:relative;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:22px 34px;align-items:start;padding:22px 0 30px}
 .abre-esq,.abre-dir{display:grid;gap:22px;align-content:start}

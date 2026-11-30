@@ -43,7 +43,7 @@ function telaInicio() {
     <form class="cred" id="fCred">
       <div class="cred-topo"><span class="furo"></span><b>Paddock pass</b><small>2026 · engenharia de corrida</small></div>
       <div class="cred-corpo">
-        ${s ? `<button class="bt preto grande" id="btCont" type="button">Continuar carreira<small>${esc(s.G.eng.nome)} · ${s.G.ano} · ${CATS[s.G.cat].nome} · ${esc(s.G.E[s.G.eqId].nome)}</small></button><p class="ou">ou comece outra</p>` : ''}
+        ${s ? `<button class="bt preto grande" id="btCont" type="button">Continuar carreira<small>${esc(s.G.eng.nome)} · ${s.G.ano} · ${CATS[s.G.cat].nome} · ${esc(s.G.E[s.G.eqId].nome)}</small><small>${resumoTrofeus(s.G)}</small></button><p class="ou">ou comece outra</p>` : ''}
         <label for="inNome">Nome na credencial</label>
         <input id="inNome" maxlength="24" value="" placeholder="Ex.: Romulo Freitas" autocomplete="off">
         <fieldset class="cats"><legend>Por onde começar</legend>
@@ -273,8 +273,8 @@ function desenhaAba() {
     a.innerHTML = `<p class="nota">Afinidade alta faz o piloto confiar no seu rádio e, se ele mudar de equipe, pedir você. O respeito do chefe decide a renovação; a reputação traz propostas de outras equipes.</p>
       <ol class="rel">${lista.map(p => `<li class="${p.id === G.pilotoId ? 'meu' : ''}"><i style="background:${equipe(p.eq).cor}"></i><span>${esc(nomeP(p))}<small>${esc(equipe(p.eq).nome)} · ${CATS[p.cat].curto}${TEMPERAMENTOS[p.temp].nome ? ' · ' + TEMPERAMENTOS[p.temp].nome : ''}</small></span>${barra(afin(p.id), corAfin(afin(p.id)), 'Afinidade')}<em>${afin(p.id)} · ${txtAfin(afin(p.id))}</em></li>`).join('')}</ol>`;
   } else if (abaCentral === 'car') {
-    a.innerHTML = `<dl class="resumo"><dt>Corridas</dt><dd>${G.eng.corridas}</dd><dt>Vitórias</dt><dd>${G.eng.vit}</dd><dt>Pódios</dt><dd>${G.eng.pod}</dd><dt>Ganhos</dt><dd>${fmtDin(G.eng.ganhos)}</dd><dt>Títulos</dt><dd>${G.eng.titulos.length ? G.eng.titulos.map(esc).join('<br>') : '–'}</dd></dl>
-      ${G.hist.length ? `<ol class="hist">${G.hist.map(h => `<li><b>${h.ano}</b><i style="background:${h.cor}"></i><span>${esc(h.eq)} · ${CATS[h.cat].curto}<small>com ${esc(h.piloto)}</small></span><em>${h.pos}º no campeonato${h.vit ? ` · ${h.vit} vitória${h.vit > 1 ? 's' : ''}` : ''}</em></li>`).join('')}</ol>` : '<p class="nota">Sua história começa agora.</p>'}`;
+    a.innerHTML = salaTrofeus() + `<h3>Carreira</h3><dl class="resumo"><dt>Corridas</dt><dd>${G.eng.corridas}</dd><dt>Vitórias</dt><dd>${G.eng.vit}</dd><dt>Pódios</dt><dd>${G.eng.pod}</dd><dt>Ganhos</dt><dd>${fmtDin(G.eng.ganhos)}</dd><dt>Títulos</dt><dd>${G.eng.titulos.length ? G.eng.titulos.map(esc).join('<br>') : '–'}</dd></dl>
+      ${G.hist.length ? `<ol class="hist">${G.hist.map(h => `<li><b>${h.ano}</b><i style="background:${h.cor}"></i><span>${esc(h.eq)} · ${CATS[h.cat].curto}<small>com ${esc(h.piloto)}</small></span><em>${h.titP ? 'CAMPEÃO · ' : ''}${h.pos}º no campeonato${h.pod != null ? ` · ${h.pod} pódio${h.pod === 1 ? '' : 's'} · ${h.pole} pole${h.pole === 1 ? '' : 's'}` : ''}${h.vit ? ` · ${h.vit} vitória${h.vit > 1 ? 's' : ''}` : ''}</em></li>`).join('')}</ol>` : '<p class="nota">Sua história começa agora.</p>'}`;
   } else {
     a.innerHTML = `<div class="grid-eq">${equipesCat(G.cat).sort((x, y) => y.perf - x.perf).map(e => `<div class="ge" style="--c:${e.cor}"><b>${esc(e.nome)}</b>${estrelas(estEquipe(e))}${e.pil.map(id => { const p = piloto(id); return `<span>#${p.num} ${esc(nomeP(p))} ${estrelas(estPiloto(p))}</span>`; }).join('')}</div>`).join('')}</div>`;
   }
@@ -364,6 +364,7 @@ function classificacaoTela(circ, modo) {
     <details class="q-rapida"><summary>Prefere resolver numa volta só?</summary>
       <div class="acoes"><button class="bt cl" id="qLim" type="button">Volta no limite<small>ganha uns décimos, mas pode errar</small></button><button class="bt cl" id="qSeg" type="button">Volta limpa<small>sem risco</small></button></div></details></section>`);
   const vai = (ids, tempos) => {
+    registraPole(ids, sprint);
     if (sprint) { f.gSprint = ids; f.tempos.sprint = tempos; }
     else {
       f.gPrincipal = ids; f.tempos.principal = tempos;
@@ -420,16 +421,17 @@ function simulaRapido(circ) {
   }
   jogosFds(f, circ);
   const larg = (ids, sprint) => novaCorrida(cfgCorrida(f, circ, ids, sprint));
-  if (G.cat !== 'mundial' && !f.gPrincipal) { const ids = gridDe(f.setup, 'segura').map(x => x.p.id); f.gPrincipal = ids; f.gSprint = inverteGrid(ids, INVERTE[G.cat]); f.pole = ids[0]; addPts(G.temp, ids[0], PONTOS_CAT[G.cat].pole); gastaJogosQuali(f, circ, 'unica', ids.indexOf(G.pilotoId) + 1); }
+  if (G.cat !== 'mundial' && !f.gPrincipal) { const ids = gridDe(f.setup, 'segura').map(x => x.p.id); f.gPrincipal = ids; f.gSprint = inverteGrid(ids, INVERTE[G.cat]); f.pole = ids[0]; addPts(G.temp, ids[0], PONTOS_CAT[G.cat].pole); gastaJogosQuali(f, circ, 'unica', ids.indexOf(G.pilotoId) + 1); registraPole(ids, false); }
   let nota = '';
   if (temSprint(G.cat, circ.id) && !f.sprintFeito) {
-    if (!f.gSprint) { f.gSprint = gridDe(f.setup, 'segura').map(x => x.p.id); gastaJogosQuali(f, circ, 'sprint', f.gSprint.indexOf(G.pilotoId) + 1); }
+    if (!f.gSprint) { f.gSprint = gridDe(f.setup, 'segura').map(x => x.p.id); gastaJogosQuali(f, circ, 'sprint', f.gSprint.indexOf(G.pilotoId) + 1); registraPole(f.gSprint, true); }
     const S1 = larg(f.gSprint, true); simulaInteira(S1);
     const r = classificacao(S1), c = S1.carros.find(x => x.meu), pos = c.dnf ? 0 : r.ordem.indexOf(c) + 1;
     registraResultado(circ.id, r.ordem.map(x => x.id), r.dnf.map(x => x.id), { meu: { pos, grid: f.gSprint.indexOf(G.pilotoId) + 1 }, vr: S1.melhorVolta.id }, 'sprint');
+    registraEstat(S1, c, pos);
     f.sprintFeito = true; f.notaSprint = pos ? `Na sprint, ${pos}º lugar.` : 'Na sprint, abandono.';
   }
-  if (!f.gPrincipal) { f.gPrincipal = gridDe(f.setup, 'segura').map(x => x.p.id); gastaJogosQuali(f, circ, 'principal', f.gPrincipal.indexOf(G.pilotoId) + 1); }
+  if (!f.gPrincipal) { f.gPrincipal = gridDe(f.setup, 'segura').map(x => x.p.id); gastaJogosQuali(f, circ, 'principal', f.gPrincipal.indexOf(G.pilotoId) + 1); registraPole(f.gPrincipal, false); }
   const S = larg(f.gPrincipal, false);
   S.exp = esperado(G.pilotoId); S.grid = f.gPrincipal.indexOf(G.pilotoId) + 1; S.simulada = 1;
   simulaInteira(S);
@@ -452,6 +454,7 @@ function telaResultado(S) {
   const salCorrida = S.sprint ? 0 : G.contrato.sal / CATS[G.cat].corridas, bonus = !S.sprint && pos && pos <= 3 ? G.contrato.bonus : 0;
   G.eng.ganhos += salCorrida + bonus; G.eng.xp += S.sprint ? 4 : 10;
   if (!S.sprint) { G.eng.corridas++; if (pos === 1) G.eng.vit++; if (pos && pos <= 3) G.eng.pod++; }
+  registraEstat(S, c, pos);
   if (S.melhorVolta.id) { /* registrado na tabela */ }
   registraResultado(circ.id, ordem.map(x => x.id), dnf.map(x => x.id), { meu: { pos, grid: S.grid }, vr: S.melhorVolta.id }, tipo);
   const f = G.fds, nSprint = !S.sprint && f && f.notaSprint ? f.notaSprint + ' ' : '';
@@ -583,6 +586,25 @@ const CARTAS = [
 function trocaPiloto() { const cp = companheiros()[0]; if (cp) { G.pilotoId = cp; } }
 
 /* ---------- fim de ano ---------- */
+// sala de troféus: títulos e números da sua carreira, no total e por categoria
+// resumo curto para a tela inicial (lê o save sem mexer no jogo atual)
+function resumoTrofeus(g) {
+  const est = g.eng.est || {}, soma = k => Object.values(est).reduce((a, s) => a + (s[k] || 0), 0), tt = (g.eng.titulos || []);
+  const vit = g.eng.est ? soma('vit') : g.eng.vit || 0, pod = g.eng.est ? soma('pod') : g.eng.pod || 0, pole = soma('pole'), tit = tt.length;
+  return `${tit} título${tit === 1 ? '' : 's'} · ${vit} vitória${vit === 1 ? '' : 's'} · ${pole} pole${pole === 1 ? '' : 's'} · ${pod} pódio${pod === 1 ? '' : 's'}`;
+}
+function salaTrofeus() {
+  const tt = contaTitulos(), tot = totalEstat(), cats = ORDEM_CATS.slice().reverse().filter(c => G.eng.est[c] && (G.eng.est[c].gp || G.eng.est[c].spr));
+  const tile = (n, rot, ouro) => `<div class="tro${ouro && n ? ' ouro' : ''}"><b>${n}</b><span>${rot}</span></div>`;
+  const linha = (nome, s, tot) => `<tr${tot ? ' class="tot"' : ''}><th scope="row">${nome}</th><td>${s.gp}</td><td>${s.vit}</td><td>${s.pod}</td><td>${s.pole}</td><td>${s.vr}</td><td>${s.melhor ? s.melhor + 'º' : '–'}</td><td>${s.spr ? `${s.sprVit} / ${s.sprPod}` : '–'}</td></tr>`;
+  const prim = cats.map(c => G.eng.est[c].primeira && `${CATS[c].curto}: ${esc(G.eng.est[c].primeira)}`).filter(Boolean);
+  return `<h3>Sala de troféus</h3>
+    <div class="trofeus">${tile(tt.pil, 'Títulos de pilotos', 1)}${tile(tt.eq, 'Títulos de equipes', 1)}${tile(tot.vit, 'Vitórias')}${tile(tot.pole, 'Poles')}${tile(tot.pod, 'Pódios')}${tile(tot.vr, 'Voltas mais rápidas')}</div>
+    ${cats.length ? `<div class="scroll"><table class="est-cat"><caption class="vh">Números por categoria</caption><thead><tr><th scope="col">Categoria</th><th scope="col">GPs</th><th scope="col">Vitórias</th><th scope="col">Pódios</th><th scope="col">Poles</th><th scope="col">V. rápidas</th><th scope="col">Melhor</th><th scope="col">Sprints V/P</th></tr></thead>
+      <tbody>${cats.map(c => linha(CATS[c].nome, G.eng.est[c])).join('')}${cats.length > 1 ? linha('Total', { ...tot, melhor: Math.min(...cats.map(c => G.eng.est[c].melhor || 99)) % 99 }, 1) : ''}</tbody></table></div>` : '<p class="nota">Os números aparecem depois da primeira corrida.</p>'}
+    ${prim.length ? `<p class="nota">Primeira vitória · ${prim.join(' · ')}</p>` : ''}
+    <p class="nota">Contam as corridas principais com o piloto que você engenheirou; sprints à parte (vitórias / pódios). Poles: grid da corrida principal${G.cat === 'mundial' || cats.includes('mundial') ? ` (na F1, mais ${tot.sprPole} da sprint)` : ''}.</p>`;
+}
 // resumo da evolução no fim do ano: seu piloto, quem mais subiu e quem caiu na sua categoria, e os carros
 function evoFimAno(out) {
   if (!out.evolucao) return '';

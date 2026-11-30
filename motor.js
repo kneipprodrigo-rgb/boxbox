@@ -117,6 +117,42 @@ function mexeAfin(id, d, motivo) {
 function mexeResp(d, motivo) { if (!d) return; G.respeito = clamp(G.respeito + d); if (motivo) avisos.push(`${d > 0 ? '+' : ''}${d} respeito do chefe · ${motivo}`); }
 function mexeRep(d, motivo) { d = Math.round(d * 10) / 10; if (!d) return; G.eng.rep = clamp(Math.round((G.eng.rep + d) * 10) / 10); if (motivo) avisos.push(`${d > 0 ? '+' : ''}${String(d).replace('.', ',')} reputação · ${motivo}`); }
 let avisos = [];
+/* ---------- estatísticas da sua carreira (com o piloto que você engenheirou) ---------- */
+const ESTAT0 = () => ({ gp: 0, vit: 0, pod: 0, top10: 0, pole: 0, vr: 0, dnf: 0, spr: 0, sprVit: 0, sprPod: 0, sprPole: 0, melhor: 0, primeira: null });
+function estat(cat) {
+  if (!G.eng.est) { G.eng.est = {}; const l = ESTAT0(); l.gp = G.eng.corridas || 0; l.vit = G.eng.vit || 0; l.pod = G.eng.pod || 0; G.eng.est[G.cat] = l; } // saves antigos
+  return (G.eng.est[cat] ??= ESTAT0());
+}
+function totalEstat() {
+  estat(G.cat);
+  const t = ESTAT0(); t.melhor = 0;
+  for (const s of Object.values(G.eng.est)) for (const k of Object.keys(t)) if (typeof s[k] === 'number' && k !== 'melhor') t[k] += s[k];
+  return t;
+}
+const contaTitulos = () => { const t = G.eng.titulos || []; return { pil: t.filter(x => /pilotos/.test(x)).length, eq: t.filter(x => /equipes/.test(x)).length }; };
+const temporadaMinha = () => (G.temp.minha ??= { vit: 0, pod: 0, pole: 0, vr: 0 });
+const MARCOS = [1, 5, 10, 25, 50, 75, 100];
+// pole do seu piloto (do grid da corrida principal ou da sprint da F1)
+function registraPole(ids, sprintF1) {
+  if (ids[0] !== G.pilotoId) return;
+  const st = estat(G.cat);
+  if (sprintF1) { st.sprPole++; return; }
+  st.pole++; temporadaMinha().pole++;
+  const tot = totalEstat().pole;
+  if (MARCOS.includes(tot)) avisos.push(`Marco: ${tot === 1 ? 'primeira pole' : tot + 'ª pole'} da sua carreira!`);
+}
+// resultado do seu piloto numa corrida (sprint ou principal)
+function registraEstat(S, c, pos) {
+  const st = estat(G.cat), circ = S.circ;
+  if (S.sprint) { st.spr++; if (pos === 1) st.sprVit++; if (pos && pos <= 3) st.sprPod++; return; }
+  const tm = temporadaMinha();
+  st.gp++; if (c.dnf) st.dnf++;
+  if (pos && pos <= 10) st.top10++;
+  if (pos && (!st.melhor || pos < st.melhor)) st.melhor = pos;
+  if (S.melhorVolta.id === c.id) { st.vr++; tm.vr++; }
+  if (pos && pos <= 3) { st.pod++; tm.pod++; const tp = totalEstat().pod; if (pos > 1 && MARCOS.includes(tp)) avisos.push(`Marco: ${tp === 1 ? 'primeiro pódio' : tp + 'º pódio'} da sua carreira!`); }
+  if (pos === 1) { st.vit++; tm.vit++; if (!st.primeira) st.primeira = `${circ.gp} ${G.ano}`; const tv = totalEstat().vit; if (MARCOS.includes(tv)) avisos.push(`Marco: ${tv === 1 ? 'primeira vitória' : tv + 'ª vitória'} da sua carreira${tv === 1 ? ` (${CATS[G.cat].curto})` : ''}!`); }
+}
 
 /* ---------- temporada ---------- */
 function novaTemporada() {
@@ -218,7 +254,8 @@ function fimTemporada() {
   out.posPiloto = posMeu; out.posEquipe = posEq;
   if (posMeu === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (pilotos)`); mexeRep(8); }
   if (posEq === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (equipes)`); mexeRep(4); }
-  G.hist.unshift({ ano, cat: G.cat, eq: equipe(G.eqId).nome, cor: equipe(G.eqId).cor, piloto: nomeP(piloto(G.pilotoId)), pos: posMeu, posEq, vit: G.temp.res.filter(r => r.tipo !== 'sprint' && r.ordem[0] === G.pilotoId).length });
+  const tm = temporadaMinha(), ptsMeu = (minha.find(x => x.p.id === G.pilotoId) || {}).pts || 0;
+  G.hist.unshift({ ano, cat: G.cat, eq: equipe(G.eqId).nome, cor: equipe(G.eqId).cor, piloto: nomeP(piloto(G.pilotoId)), pos: posMeu, posEq, vit: G.temp.res.filter(r => r.tipo !== 'sprint' && r.ordem[0] === G.pilotoId).length, pod: tm.pod, pole: tm.pole, vr: tm.vr, pts: ptsMeu, titP: posMeu === 1, titE: posEq === 1 });
   G.eng.pontosSkill += 1 + (posMeu <= 3 ? 1 : 0);
   G.eng.rep = clamp(G.eng.rep - 3);                 // a reputação precisa ser renovada todo ano
   out.mercado = mercado(out);
