@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 46" role="img" aria-label="BOX BOX">
+<rect x="27" y="36" width="7" height="10" rx="1.5" fill="#c98a00"/>
+<rect x="1" y="2" width="59" height="36" rx="7" fill="#ffb000"/>
+<g transform="translate(11 11) scale(1.0) skewX(-10)" fill="none" stroke="#0b0f14" stroke-width="3.6" stroke-linejoin="round"><path d="M1.8 1.8V16.2H7.2a3.6 3.6 0 0 0 0-7.2H1.8M1.8 9H6.8a3.6 3.6 0 0 0 0-7.2H1.8"/><g transform="translate(15 0)"><rect x="1.8" y="1.8" width="8.4" height="14.4" rx="4.2"/></g><path transform="translate(30 0)" d="M1.6 1.8L10.8 16.2M10.8 1.8L1.6 16.2"/></g>
+<g transform="translate(70 11) scale(1.0) skewX(-10)" fill="none" stroke="#0b0f14" stroke-width="3.6" stroke-linejoin="round"><path d="M1.8 1.8V16.2H7.2a3.6 3.6 0 0 0 0-7.2H1.8M1.8 9H6.8a3.6 3.6 0 0 0 0-7.2H1.8"/><g transform="translate(15 0)"><rect x="1.8" y="1.8" width="8.4" height="14.4" rx="4.2"/></g><path transform="translate(30 0)" d="M1.6 1.8L10.8 16.2M10.8 1.8L1.6 16.2"/></g>
+<g fill="none" stroke="#ffb000" stroke-width="3" stroke-linecap="round"><path d="M122 13.5a10 10 0 0 1 0 13"/><path d="M129 8.5a17 17 0 0 1 0 23"/><path d="M136 3.5a24 24 0 0 1 0 33"/></g>
+</svg>

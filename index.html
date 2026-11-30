@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BOX BOX: engenheiro de corrida</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="BOX BOX"%3E%3Crect x="27" y="46" width="10" height="17" rx="2" fill="#c98a00"/%3E%3Crect x="1" y="3" width="62" height="45" rx="9" fill="#ffb000"/%3E%3Cg transform="translate(10 13.5) scale(1.12) skewX(-10)" fill="none" stroke="#0b0f14" stroke-width="3.6" stroke-linejoin="round"%3E%3Cpath d="M1.8 1.8V16.2H7.2a3.6 3.6 0 0 0 0-7.2H1.8M1.8 9H6.8a3.6 3.6 0 0 0 0-7.2H1.8"/%3E%3Cg transform="translate(15 0)"%3E%3Crect x="1.8" y="1.8" width="8.4" height="14.4" rx="4.2"/%3E%3C/g%3E%3Cpath transform="translate(30 0)" d="M1.6 1.8L10.8 16.2M10.8 1.8L1.6 16.2"/%3E%3C/g%3E%3C/svg%3E">
+<meta name="theme-color" content="#0b0f14">
 <meta name="description" content="Simulador de engenheiro de corrida: acerto, estratégia, rádio, afinidade com os pilotos e contratos. Da Fórmula 3 à Fórmula 1, com equipes, pilotos e pistas reais.">
 <meta name="theme-color" content="#0b0f14">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,7 +25,7 @@ h2{font-size:clamp(26px,4.4vw,38px)}h3{font-size:21px}
 p{margin:.4em 0 .8em}
 .nota{font-size:14px;color:var(--sub)}
 header.barra-topo{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;background:rgba(11,15,20,.92);border-bottom:1px solid var(--linha);backdrop-filter:blur(6px)}
-.logo{font:800 24px/1 var(--cond);letter-spacing:.04em}.logo span{color:var(--amb)}
+.logo{display:flex;align-items:center}.logo svg{height:36px;width:auto;display:block}
 #topoInfo{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 main{max-width:1180px;margin:0 auto;padding:18px 16px 60px;overflow-x:clip}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linha);border-radius:999px;padding:3px 10px;font:600 13px/1.3 var(--cond);letter-spacing:.06em;color:var(--texto);background:var(--painel)}
@@ -148,7 +150,7 @@ li.dnf{opacity:.6}
 @media (max-width:900px){.central{grid-template-columns:1fr 1fr}.prox{grid-column:1/-1}.c-meio,.c-baixo{display:contents}.c-topo{order:0}.c-pista{order:1}.c-meu{order:2}.c-torre{order:3;max-height:320px}.c-radio{order:4}}
 @media (max-width:640px){.hero{grid-template-columns:1fr;min-height:0}.central,.duas,.acerto,.evol{grid-template-columns:1fr}.painel{padding:16px}.rel li{grid-template-columns:6px minmax(0,1fr) 7.5em}.rel li .barra{display:none}
   main{padding:12px 10px 50px}.c-topo b{font-size:22px}.m-pos{font-size:34px}.dupla{grid-template-columns:1fr}
-  #topoInfo .chip{font-size:11.5px;padding:2px 8px}.logo{font-size:21px}.c-topo{padding:8px 10px}.c-vel .bt{min-height:34px;padding:4px 10px}}
+  #topoInfo .chip{font-size:11.5px;padding:2px 8px}.logo svg{height:26px}.c-topo{padding:8px 10px}.c-vel .bt{min-height:34px;padding:4px 10px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
 
@@ -330,7 +332,7 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 </style>
 </head>
 <body>
-<header class="barra-topo"><div class="logo">BOX<span>BOX</span></div><div id="topoInfo"></div></header>
+<header class="barra-topo"><div class="logo" role="img" aria-label="BOX BOX"><svg viewBox="0 0 150 46" aria-hidden="true" focusable="false"><rect x="27" y="36" width="7" height="10" rx="1.5" fill="#c98a00"/><rect x="1" y="2" width="59" height="36" rx="7" fill="#ffb000"/><g transform="translate(11 11) scale(1.0) skewX(-10)" fill="none" stroke="#0b0f14" stroke-width="3.6" stroke-linejoin="round"><path d="M1.8 1.8V16.2H7.2a3.6 3.6 0 0 0 0-7.2H1.8M1.8 9H6.8a3.6 3.6 0 0 0 0-7.2H1.8"/><g transform="translate(15 0)"><rect x="1.8" y="1.8" width="8.4" height="14.4" rx="4.2"/></g><path transform="translate(30 0)" d="M1.6 1.8L10.8 16.2M10.8 1.8L1.6 16.2"/></g><g transform="translate(70 11) scale(1.0) skewX(-10)" fill="none" stroke="#e8eef5" stroke-width="3.6" stroke-linejoin="round"><path d="M1.8 1.8V16.2H7.2a3.6 3.6 0 0 0 0-7.2H1.8M1.8 9H6.8a3.6 3.6 0 0 0 0-7.2H1.8"/><g transform="translate(15 0)"><rect x="1.8" y="1.8" width="8.4" height="14.4" rx="4.2"/></g><path transform="translate(30 0)" d="M1.6 1.8L10.8 16.2M10.8 1.8L1.6 16.2"/></g><g fill="none" stroke="#ffb000" stroke-width="3" stroke-linecap="round"><path d="M122 13.5a10 10 0 0 1 0 13"/><path d="M129 8.5a17 17 0 0 1 0 23"/><path d="M136 3.5a24 24 0 0 1 0 33"/></g></svg></div><div id="topoInfo"></div></header>
 <main id="tela"></main>
 <script>
 {
