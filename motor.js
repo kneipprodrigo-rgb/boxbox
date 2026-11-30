@@ -113,23 +113,37 @@ let avisos = [];
 function novaTemporada() {
   const cat = G.cat, cal = CALENDARIO[cat].slice();
   G.temp = { cat, ano: G.ano, rodada: 0, cal, res: [], pts: {}, ptsE: {} };
+  G.fds = null;
   for (const p of pilotosCat(cat)) G.temp.pts[p.id] = 0;
   for (const e of equipesCat(cat)) G.temp.ptsE[e.id] = 0;
   if (!G.eng.equipes.includes(G.eqId)) G.eng.equipes.push(G.eqId);
 }
 function tabelaPilotos(t = G.temp) {
-  return Object.entries(t.pts).map(([id, pts]) => ({ p: piloto(id), pts, vit: t.res.filter(r => r.ordem[0] === id).length }))
+  return Object.entries(t.pts).map(([id, pts]) => ({ p: piloto(id), pts, vit: t.res.filter(r => r.tipo !== 'sprint' && r.ordem[0] === id).length }))
     .filter(x => x.p).sort((a, b) => b.pts - a.pts || b.vit - a.vit);
 }
 function tabelaEquipes(t = G.temp) {
   return Object.entries(t.ptsE).map(([id, pts]) => ({ e: equipe(id), pts })).filter(x => x.e).sort((a, b) => b.pts - a.pts);
 }
-function registraResultado(circId, ordem, dnf, extra) {
+function addPts(t, id, n) { if (!n || !id) return; t.pts[id] = (t.pts[id] || 0) + n; const e = piloto(id).eq; if (e) t.ptsE[e] = (t.ptsE[e] || 0) + n; }
+// pontos de uma corrida (tabela da categoria + 1 pela volta mais rápida na F2/F3, se terminar no top 10)
+function somaPontos(t, cat, tipo, ordem, vr) {
+  const tab = PONTOS_CAT[cat][tipo];
+  ordem.forEach((id, i) => { if (i < tab.length) addPts(t, id, tab[i]); });
+  const iv = ordem.indexOf(vr);
+  if (PONTOS_CAT[cat].vr && iv >= 0 && iv < 10) addPts(t, vr, PONTOS_CAT[cat].vr);
+}
+function registraResultado(circId, ordem, dnf, extra, tipo = 'principal') {
   const t = G.temp;
-  ordem.forEach((id, i) => { if (i < 10) { t.pts[id] = (t.pts[id] || 0) + PONTOS[i]; const e = piloto(id).eq; t.ptsE[e] = (t.ptsE[e] || 0) + PONTOS[i]; } });
-  if (ordem[0]) piloto(ordem[0]).vit++;
-  t.res.push({ circ: circId, ordem, dnf, ...extra });
-  t.rodada++;
+  somaPontos(t, t.cat, tipo, ordem, extra && extra.vr);
+  if (tipo !== 'sprint' && ordem[0]) piloto(ordem[0]).vit++;
+  t.res.push({ circ: circId, ordem, dnf, tipo, rodada: t.rodada, ...extra });
+  if (tipo !== 'sprint') t.rodada++;
+}
+const inverteGrid = (ids, n) => ids.slice(0, n).reverse().concat(ids.slice(n));
+function qualiRapida(cat) {
+  const k = PESO_RAPIDO[cat];
+  return pilotosCat(cat).map(p => ({ id: p.id, s: equipe(p.eq).perf * k.c + p.ritmo * k.p + rnd(-3, 3) })).sort((a, b) => b.s - a.s).map(x => x.id);
 }
 // posição esperada de cada piloto (carro + piloto)
 function forcaGrid(cat) {
@@ -139,12 +153,13 @@ function forcaGrid(cat) {
 function esperado(id) { return forcaGrid(G.cat).findIndex(x => x.id === id) + 1; }
 
 /* corrida rápida (categorias que você não acompanha e simulação de fim de ano) */
-function corridaRapida(cat, circ) {
+function corridaRapida(cat, circ, grid, sprint) {
   const lista = pilotosCat(cat).map(p => {
-    const e = equipe(p.eq), w = R() < circ.chuva * 0.6 ? 1 : 0;
-    const dnf = R() < 0.06 + (w ? 0.04 : 0);
+    const e = equipe(p.eq), w = R() < circ.chuva * 0.6 ? 1 : 0, gi = grid ? grid.indexOf(p.id) : -1;
+    const dnf = R() < (sprint ? 0.035 : 0.06) + (w ? 0.04 : 0);
+    const bonusGrid = gi >= 0 ? (grid.length - gi) * (sprint ? 0.42 : 0.22) * (1 - circ.ultra * 0.5) : 0;
     const k = PESO_RAPIDO[cat];
-    return { id: p.id, dnf, s: e.perf * k.c + p.ritmo * (k.p - 0.1) + (w ? p.chuva * 0.1 : p.cons * 0.1) + rnd(-6.5, 6.5) * (cat === 'mundial' ? 1 : 1.25) };
+    return { id: p.id, dnf, s: e.perf * k.c + p.ritmo * (k.p - 0.1) + (w ? p.chuva * 0.1 : p.cons * 0.1) + rnd(-6.5, 6.5) * (cat === 'mundial' ? 1 : 1.25) + bonusGrid };
   });
   const ordem = lista.filter(x => !x.dnf).sort((a, b) => b.s - a.s).map(x => x.id);
   return { ordem, dnf: lista.filter(x => x.dnf).map(x => x.id) };
@@ -154,10 +169,19 @@ function temporadaRapida(cat) {
   for (const p of pilotosCat(cat)) t.pts[p.id] = 0;
   for (const e of equipesCat(cat)) t.ptsE[e.id] = 0;
   for (const cid of t.cal) {
-    const { ordem, dnf } = corridaRapida(cat, CIRC[cid]);
-    ordem.forEach((id, i) => { if (i < 10) { t.pts[id] += PONTOS[i]; t.ptsE[piloto(id).eq] += PONTOS[i]; } });
+    const circ = CIRC[cid], q = qualiRapida(cat);
+    if (temSprint(cat, cid)) {
+      const gs = cat === 'mundial' ? qualiRapida(cat) : inverteGrid(q, INVERTE[cat]);
+      const sp = corridaRapida(cat, circ, gs, true), vr = sp.ordem[rint(0, Math.min(9, sp.ordem.length - 1))];
+      somaPontos(t, cat, 'sprint', sp.ordem, vr);
+      t.res.push({ circ: cid, ordem: sp.ordem, dnf: sp.dnf, tipo: 'sprint', rodada: t.rodada });
+    }
+    addPts(t, q[0], PONTOS_CAT[cat].pole);
+    const { ordem, dnf } = corridaRapida(cat, circ, q), vr = ordem[rint(0, Math.min(9, ordem.length - 1))];
+    somaPontos(t, cat, 'principal', ordem, vr);
     if (ordem[0]) piloto(ordem[0]).vit++;
-    t.res.push({ circ: cid, ordem, dnf });
+    t.res.push({ circ: cid, ordem, dnf, tipo: 'principal', rodada: t.rodada });
+    t.rodada++;
   }
   return t;
 }
@@ -174,7 +198,7 @@ function fimTemporada() {
   out.posPiloto = posMeu; out.posEquipe = posEq;
   if (posMeu === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (pilotos)`); mexeRep(8); }
   if (posEq === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (equipes)`); mexeRep(4); }
-  G.hist.unshift({ ano, cat: G.cat, eq: equipe(G.eqId).nome, cor: equipe(G.eqId).cor, piloto: nomeP(piloto(G.pilotoId)), pos: posMeu, posEq, vit: G.temp.res.filter(r => r.ordem[0] === G.pilotoId).length });
+  G.hist.unshift({ ano, cat: G.cat, eq: equipe(G.eqId).nome, cor: equipe(G.eqId).cor, piloto: nomeP(piloto(G.pilotoId)), pos: posMeu, posEq, vit: G.temp.res.filter(r => r.tipo !== 'sprint' && r.ordem[0] === G.pilotoId).length });
   G.eng.pontosSkill += 1 + (posMeu <= 3 ? 1 : 0);
   G.eng.rep = clamp(G.eng.rep - 3);                 // a reputação precisa ser renovada todo ano
   out.mercado = mercado(out);

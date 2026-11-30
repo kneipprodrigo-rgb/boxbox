@@ -153,6 +153,7 @@ li.dnf{opacity:.6}
 
 
 /* ---------- tela da corrida (ocupa a tela toda) ---------- */
+.chip.sprint{border-color:#c39bff;color:#e3d3ff}
 body.corrida-on main{max-width:none;padding:8px 12px 12px}
 .corrida{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;height:calc(100dvh - 64px);min-height:540px}
 .corrida .c-topo{padding:6px 12px;gap:8px}.corrida .c-topo b{font-size:22px}.c-tit .k{font-size:12px}
@@ -294,11 +295,28 @@ const CIRCUITOS = [
 ];
 for (const c of CIRCUITOS) c.esc = c.volta / 84;
 // Voltas reais de cada corrida. F1: GP de 2026. F2: corrida principal (regulamento: menor número de voltas que passe de 170 km;
-// Mônaco tem 42). F3: corrida principal de cada etapa (45 min + 1 volta), pelas classificações oficiais.
+// Mônaco tem 42 e a Hungria, 160 km). F3: corrida principal de cada etapa (45 min + 1 volta), pelas classificações oficiais.
 const VOLTAS = { aus: [58, 33, 23], chn: [56], jpn: [53], bhr: [57, 32, 22], sau: [50, 28], mia: [57, 32], can: [70, 39], mon: [78, 42, 27],
-  esp: [66, 37, 25], aut: [71, 40, 26], gbr: [52, 29, 21], bel: [44, 25, 15], hun: [70, 39, 23], ned: [72], ita: [53, 30, 22], mad: [57, 32, 19],
+  esp: [66, 37, 25], aut: [71, 40, 26], gbr: [52, 29, 21], bel: [44, 25, 15], hun: [70, 37, 23], ned: [72], ita: [53, 30, 22], mad: [57, 32, 19],
   aze: [51, 29], sgp: [62], usa: [56], mex: [71], bra: [71], lvg: [50], qat: [57, 32], abu: [58, 33] };
 for (const c of CIRCUITOS) { const v = VOLTAS[c.id]; c.voltas = { mundial: v[0], acesso: v[1] || null, base: v[2] || null }; }
+// Sprint. F2 e F3: em todas as etapas, com os 10 (F2) ou 12 (F3) primeiros da classificação invertidos.
+// F1 2026: seis fins de semana com sprint de 100 km e classificação própria; sem parada obrigatória.
+const SPRINT_F1 = ['chn', 'mia', 'can', 'gbr', 'ned', 'sgp'];
+const INVERTE = { acesso: 10, base: 12 };
+// voltas da sprint [F1, F2, F3]. F1: 100 km; F2: 120 km (Mônaco 100 km); F3: classificações oficiais (Mônaco e Spa aproximados)
+const VOLTAS_SPRINT = { chn: [19], mia: [19, 23], can: [23, 28], gbr: [17, 21, 18], ned: [24], sgp: [21], aus: [0, 23, 20], bhr: [0, 23, 19],
+  sau: [0, 20], mon: [0, 30, 22], esp: [0, 26, 21], aut: [0, 28, 21], bel: [0, 18, 13], hun: [0, 28, 18], ita: [0, 21, 18], mad: [0, 22, 16],
+  aze: [0, 20], qat: [0, 23], abu: [0, 23] };
+const IDX_CAT = { mundial: 0, acesso: 1, base: 2 };
+const temSprint = (cat, cid) => cat !== 'mundial' || SPRINT_F1.includes(cid);
+const voltasSprint = (cat, circ) => (VOLTAS_SPRINT[circ.id] || [])[IDX_CAT[cat]] || Math.round((circ.voltas[cat] || 20) * 0.7);
+// Pontos de 2026. F1: sem ponto por volta mais rápida (desde 2025). F2/F3: 2 pela pole da principal e 1 pela volta mais rápida (se no top 10).
+const PONTOS_CAT = {
+  mundial: { principal: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], sprint: [8, 7, 6, 5, 4, 3, 2, 1], pole: 0, vr: 0 },
+  acesso: { principal: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], sprint: [10, 8, 6, 5, 4, 3, 2, 1], pole: 2, vr: 1 },
+  base: { principal: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], sprint: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1], pole: 2, vr: 1 },
+};
 // A F3 recebe um único composto seco por etapa (escolhido pela Pirelli conforme o desgaste da pista); a F2, dois.
 for (const c of CIRCUITOS) c.compF3 = c.desg >= 1.15 ? 'H' : c.desg <= 0.8 ? 'M' : 'D';
 // Tempo de volta em relação à F1 (pelas voltas mais rápidas de corrida de 2026)
@@ -524,23 +542,37 @@ let avisos = [];
 function novaTemporada() {
   const cat = G.cat, cal = CALENDARIO[cat].slice();
   G.temp = { cat, ano: G.ano, rodada: 0, cal, res: [], pts: {}, ptsE: {} };
+  G.fds = null;
   for (const p of pilotosCat(cat)) G.temp.pts[p.id] = 0;
   for (const e of equipesCat(cat)) G.temp.ptsE[e.id] = 0;
   if (!G.eng.equipes.includes(G.eqId)) G.eng.equipes.push(G.eqId);
 }
 function tabelaPilotos(t = G.temp) {
-  return Object.entries(t.pts).map(([id, pts]) => ({ p: piloto(id), pts, vit: t.res.filter(r => r.ordem[0] === id).length }))
+  return Object.entries(t.pts).map(([id, pts]) => ({ p: piloto(id), pts, vit: t.res.filter(r => r.tipo !== 'sprint' && r.ordem[0] === id).length }))
     .filter(x => x.p).sort((a, b) => b.pts - a.pts || b.vit - a.vit);
 }
 function tabelaEquipes(t = G.temp) {
   return Object.entries(t.ptsE).map(([id, pts]) => ({ e: equipe(id), pts })).filter(x => x.e).sort((a, b) => b.pts - a.pts);
 }
-function registraResultado(circId, ordem, dnf, extra) {
+function addPts(t, id, n) { if (!n || !id) return; t.pts[id] = (t.pts[id] || 0) + n; const e = piloto(id).eq; if (e) t.ptsE[e] = (t.ptsE[e] || 0) + n; }
+// pontos de uma corrida (tabela da categoria + 1 pela volta mais rápida na F2/F3, se terminar no top 10)
+function somaPontos(t, cat, tipo, ordem, vr) {
+  const tab = PONTOS_CAT[cat][tipo];
+  ordem.forEach((id, i) => { if (i < tab.length) addPts(t, id, tab[i]); });
+  const iv = ordem.indexOf(vr);
+  if (PONTOS_CAT[cat].vr && iv >= 0 && iv < 10) addPts(t, vr, PONTOS_CAT[cat].vr);
+}
+function registraResultado(circId, ordem, dnf, extra, tipo = 'principal') {
   const t = G.temp;
-  ordem.forEach((id, i) => { if (i < 10) { t.pts[id] = (t.pts[id] || 0) + PONTOS[i]; const e = piloto(id).eq; t.ptsE[e] = (t.ptsE[e] || 0) + PONTOS[i]; } });
-  if (ordem[0]) piloto(ordem[0]).vit++;
-  t.res.push({ circ: circId, ordem, dnf, ...extra });
-  t.rodada++;
+  somaPontos(t, t.cat, tipo, ordem, extra && extra.vr);
+  if (tipo !== 'sprint' && ordem[0]) piloto(ordem[0]).vit++;
+  t.res.push({ circ: circId, ordem, dnf, tipo, rodada: t.rodada, ...extra });
+  if (tipo !== 'sprint') t.rodada++;
+}
+const inverteGrid = (ids, n) => ids.slice(0, n).reverse().concat(ids.slice(n));
+function qualiRapida(cat) {
+  const k = PESO_RAPIDO[cat];
+  return pilotosCat(cat).map(p => ({ id: p.id, s: equipe(p.eq).perf * k.c + p.ritmo * k.p + rnd(-3, 3) })).sort((a, b) => b.s - a.s).map(x => x.id);
 }
 // posição esperada de cada piloto (carro + piloto)
 function forcaGrid(cat) {
@@ -550,12 +582,13 @@ function forcaGrid(cat) {
 function esperado(id) { return forcaGrid(G.cat).findIndex(x => x.id === id) + 1; }
 
 /* corrida rápida (categorias que você não acompanha e simulação de fim de ano) */
-function corridaRapida(cat, circ) {
+function corridaRapida(cat, circ, grid, sprint) {
   const lista = pilotosCat(cat).map(p => {
-    const e = equipe(p.eq), w = R() < circ.chuva * 0.6 ? 1 : 0;
-    const dnf = R() < 0.06 + (w ? 0.04 : 0);
+    const e = equipe(p.eq), w = R() < circ.chuva * 0.6 ? 1 : 0, gi = grid ? grid.indexOf(p.id) : -1;
+    const dnf = R() < (sprint ? 0.035 : 0.06) + (w ? 0.04 : 0);
+    const bonusGrid = gi >= 0 ? (grid.length - gi) * (sprint ? 0.42 : 0.22) * (1 - circ.ultra * 0.5) : 0;
     const k = PESO_RAPIDO[cat];
-    return { id: p.id, dnf, s: e.perf * k.c + p.ritmo * (k.p - 0.1) + (w ? p.chuva * 0.1 : p.cons * 0.1) + rnd(-6.5, 6.5) * (cat === 'mundial' ? 1 : 1.25) };
+    return { id: p.id, dnf, s: e.perf * k.c + p.ritmo * (k.p - 0.1) + (w ? p.chuva * 0.1 : p.cons * 0.1) + rnd(-6.5, 6.5) * (cat === 'mundial' ? 1 : 1.25) + bonusGrid };
   });
   const ordem = lista.filter(x => !x.dnf).sort((a, b) => b.s - a.s).map(x => x.id);
   return { ordem, dnf: lista.filter(x => x.dnf).map(x => x.id) };
@@ -565,10 +598,19 @@ function temporadaRapida(cat) {
   for (const p of pilotosCat(cat)) t.pts[p.id] = 0;
   for (const e of equipesCat(cat)) t.ptsE[e.id] = 0;
   for (const cid of t.cal) {
-    const { ordem, dnf } = corridaRapida(cat, CIRC[cid]);
-    ordem.forEach((id, i) => { if (i < 10) { t.pts[id] += PONTOS[i]; t.ptsE[piloto(id).eq] += PONTOS[i]; } });
+    const circ = CIRC[cid], q = qualiRapida(cat);
+    if (temSprint(cat, cid)) {
+      const gs = cat === 'mundial' ? qualiRapida(cat) : inverteGrid(q, INVERTE[cat]);
+      const sp = corridaRapida(cat, circ, gs, true), vr = sp.ordem[rint(0, Math.min(9, sp.ordem.length - 1))];
+      somaPontos(t, cat, 'sprint', sp.ordem, vr);
+      t.res.push({ circ: cid, ordem: sp.ordem, dnf: sp.dnf, tipo: 'sprint', rodada: t.rodada });
+    }
+    addPts(t, q[0], PONTOS_CAT[cat].pole);
+    const { ordem, dnf } = corridaRapida(cat, circ, q), vr = ordem[rint(0, Math.min(9, ordem.length - 1))];
+    somaPontos(t, cat, 'principal', ordem, vr);
     if (ordem[0]) piloto(ordem[0]).vit++;
-    t.res.push({ circ: cid, ordem, dnf });
+    t.res.push({ circ: cid, ordem, dnf, tipo: 'principal', rodada: t.rodada });
+    t.rodada++;
   }
   return t;
 }
@@ -585,7 +627,7 @@ function fimTemporada() {
   out.posPiloto = posMeu; out.posEquipe = posEq;
   if (posMeu === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (pilotos)`); mexeRep(8); }
   if (posEq === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (equipes)`); mexeRep(4); }
-  G.hist.unshift({ ano, cat: G.cat, eq: equipe(G.eqId).nome, cor: equipe(G.eqId).cor, piloto: nomeP(piloto(G.pilotoId)), pos: posMeu, posEq, vit: G.temp.res.filter(r => r.ordem[0] === G.pilotoId).length });
+  G.hist.unshift({ ano, cat: G.cat, eq: equipe(G.eqId).nome, cor: equipe(G.eqId).cor, piloto: nomeP(piloto(G.pilotoId)), pos: posMeu, posEq, vit: G.temp.res.filter(r => r.tipo !== 'sprint' && r.ordem[0] === G.pilotoId).length });
   G.eng.pontosSkill += 1 + (posMeu <= 3 ? 1 : 0);
   G.eng.rep = clamp(G.eng.rep - 3);                 // a reputação precisa ser renovada todo ano
   out.mercado = mercado(out);
@@ -777,21 +819,21 @@ const voltasDe = (cat, circ) => circ.voltas[cat] || CATS[cat].voltas;
 function tempoFmt(s) { if (!isFinite(s) || s <= 0 || s > 1e6) return '–'; const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(3).padStart(6, '0')}`; }
 function novaCorrida(cfg) {
   // cfg: { cat, circ, grid:[ids], setup (0-1, seu carro), largada (pneu do seu piloto), meu (id), comp (id do companheiro) }
-  const cat = CATS[cfg.cat], circ = cfg.circ, L = voltasDe(cfg.cat, circ), T = circ.volta * FATOR_VOLTA[cfg.cat];
+  const cat = CATS[cfg.cat], circ = cfg.circ, sprint = !!cfg.sprint, L = sprint ? voltasSprint(cfg.cat, circ) : voltasDe(cfg.cat, circ), T = circ.volta * FATOR_VOLTA[cfg.cat];
   const cr = cfg.clima || { chove: R() < circ.chuva, ini: rint(2, Math.max(3, L - 6)), pico: rnd(0.4, 0.95), dur: rint(3, Math.max(4, Math.round(L * 0.45))) };
   const chove = cr.chove, ini = cr.ini;
   const clima = chove ? { ini, pico: cr.pico, dur: cr.dur, rampa: 1.4 } : null;
   const S = {
-    cat: cfg.cat, circ, L, T, t: 0, carros: [], msgs: [], fimLider: false, w: 0, clima, sc: null, scFeito: 0,
+    sprint, obrig: cat.obrig && !sprint, cat: cfg.cat, circ, L, T, t: 0, carros: [], msgs: [], fimLider: false, w: 0, clima, sc: null, scFeito: 0,
     meu: cfg.meu, comp: cfg.comp, decisoes: 0, feitos: {}, ordemFim: [], scPlan: R() < circ.sc * 0.45 ? rint(2, L - 3) : -1,
     voltaLider: 0, melhorVolta: { t: 1e9, id: null }, estrat: G.eng.st.estrategia, chuvaRadar: chove ? ini : null,
   };
   cfg.grid.forEach((id, i) => {
     const p = piloto(id), e = equipe(p.eq), meu = id === cfg.meu;
-    const pn = cfg.cat === 'base' ? circ.compF3 : meu ? cfg.largada : (R() < 0.6 ? 'D' : R() < 0.6 ? 'M' : 'H');
+    const pn = cfg.cat === 'base' ? circ.compF3 : meu ? cfg.largada : sprint ? (['M', 'D', 'H'].find(x => vidaPneu(cfg.cat, circ, x) >= L * 0.95) || 'H') : (R() < 0.6 ? 'D' : R() < 0.6 ? 'M' : 'H');
     S.carros.push({ id, p, e, meu, dist: -0.004 - i * 0.0042, pneu: pn, idade: 0, usados: new Set([pn]), parado: 0, noBox: 0, dnf: null, fim: false,
       volta: 0, melhor: 1e9, ultima: 0, tIni: 0, modo: 'normal', modoAte: 0, setup: meu ? cfg.setup : rnd(0.55, 0.92) * (0.85 + e.perf / 600), v: 0,
-      pen: 0, pits: 0, boxPara: null, forma: meu ? rnd(-0.1, 0.1) : rnd(-0.35, 0.35), tFim: 0, tentativa: -9, defesa: 0, posGrid: i + 1, alvoPit: meu ? null : cfg.cat === 'base' ? 1e9 : vidaPneu(cfg.cat, circ, pn) * rnd(0.78, 1.0), uso: 0, ultima: 0, melhor: 1e9, seguido: null, atras: null });
+      pen: 0, pits: 0, boxPara: null, forma: meu ? rnd(-0.1, 0.1) : rnd(-0.35, 0.35), tFim: 0, tentativa: -9, defesa: 0, posGrid: i + 1, alvoPit: meu ? null : cfg.cat === 'base' || sprint ? 1e9 : vidaPneu(cfg.cat, circ, pn) * rnd(0.78, 1.0), uso: 0, ultima: 0, melhor: 1e9, seguido: null, atras: null });
   });
   S.carros.forEach(c => c.v = 1 / tempoVolta(S, c));
   return S;
@@ -896,7 +938,7 @@ function cruzaLinha(S, c) {
     const pn = c.boxPara; c.boxPara = null;
     const perda = CATS[S.cat].pit * (S.sc ? 0.55 : 1) + rnd(-0.6, 1.4);
     c.parado += perda; c.noBox = 1; c.pneu = pn; c.idade = 0; c.uso = 0; c.usados.add(pn); c.pits++;
-    if (!c.meu) c.alvoPit = S.cat === 'base' && pn !== 'I' ? 1e9 : vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
+    if (!c.meu) c.alvoPit = (S.cat === 'base' || S.sprint) && pn !== 'I' ? 1e9 : vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
     if (c.meu) msg(S, `Box! Pneus ${PNEUS[pn].nome.toLowerCase()}s, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true);
   }
   c.ruido = rnd(-1, 1) * (1 - c.p.cons / 100) * 0.8;
@@ -908,7 +950,7 @@ function decideIA(S, c) {
   if (c.pneu === 'I' && w < 0.18 && R() < 0.6) { c.boxPara = S.cat === 'base' ? S.circ.compF3 : resta > vidaPneu(S.cat, S.circ, 'D') ? 'H' : resta > 4 ? 'D' : 'M'; return; }
   if (c.pneu === 'I') return;
   if (resta <= 1) return;
-  const precisa = CATS[S.cat].obrig && c.usados.size < 2 && !c.usados.has('I');
+  const precisa = S.obrig && c.usados.size < 2 && !c.usados.has('I');
   const sc = S.cat !== 'base' && S.sc && c.uso > vida(S, c) * 0.45 && resta > 3 && R() < 0.6;
   if (c.uso >= c.alvoPit || sc || (precisa && resta <= 3)) {
     const opc = compostos(S.cat, S.circ).filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.95 && (!precisa || !c.usados.has(p) || c.usados.size > 1));
@@ -923,7 +965,7 @@ function classificacao(S) {
   return { ordem, dnf: S.carros.filter(c => c.dnf) };
 }
 function penalidades(S) {
-  if (!CATS[S.cat].obrig) return;
+  if (!S.obrig) return;
   const choveu = S.carros.some(c => c.usados.has('I'));
   if (choveu) return;
   for (const c of S.carros) if (!c.dnf && c.usados.size < 2) { c.pen += 25; msg(S, `${c.p.sob} não trocou de composto: +25s de punição.`, 'ruim', c.meu); }
@@ -944,7 +986,7 @@ function checaRadio(S) {
   if (!c || c.dnf || c.fim || S.fimLider) return null;
   const f = S.feitos, resta = S.L - c.volta, ord = ordemAtual(S), pos = ord.indexOf(c);
   const frente = ord[pos - 1], tras = ord[pos + 1];
-  const precisa = CATS[S.cat].obrig && c.usados.size < 2 && !c.usados.has('I') && S.w < 0.2;
+  const precisa = S.obrig && c.usados.size < 2 && !c.usados.has('I') && S.w < 0.2;
   const est = S.estrat;
   const recPneu = () => { const o = compostos(S.cat, S.circ).filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p))); return o.length ? o[o.length - 1] : 'H'; };
   // safety car
@@ -1067,7 +1109,7 @@ function corridaAoVivo(S, aoFim) {
   const pnL = p => p === 'D' ? 'M' : p === 'M' ? 'S' : p, opsBox = compostos(S.cat, circ).concat('I');
   $('#tela').innerHTML = `<section class="corrida" aria-label="Corrida ao vivo">
     <div class="c-topo">
-      <div class="c-tit"><span class="k">${esc(circ.gp)} · ${esc(circ.pista)}</span><b id="cVolta">Largada</b></div>
+      <div class="c-tit"><span class="k">${esc(circ.gp)} · ${S.sprint ? 'Sprint' : G.cat === 'mundial' ? esc(circ.pista) : 'Corrida principal'}</span><b id="cVolta">Largada</b></div>
       <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span></div>
       <div class="c-vel" role="group" aria-label="Velocidade">${[1, 2, 4, 8].map(v => `<button type="button" class="bt mini" data-v="${v}" aria-pressed="${v === 1}">${v}x</button>`).join('')}
         <button type="button" class="bt mini cl" id="cPula">Pular para o fim</button>${document.fullscreenEnabled ? '<button type="button" class="bt mini cl" id="cFull">Tela cheia</button>' : ''}</div>
@@ -1193,7 +1235,7 @@ function corridaAoVivo(S, aoFim) {
     if (!vivo || !cv.isConnected) return;
     const dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
     if (!pausa) {
-      let sim = dt * vel * S.T * S.L / DUR_CORRIDA[S.cat];
+      let sim = dt * vel * S.T * S.L / (DUR_CORRIDA[S.cat] * (S.sprint ? 0.5 : 1));
       while (sim > 0 && !pausa) {
         const st = Math.min(0.5, sim); sim -= st;
         passo(S, st);
@@ -1417,8 +1459,8 @@ function telaCentral(aviso) {
     <article class="cartao prox">
       <span class="k">Rodada ${t.rodada + 1} de ${t.cal.length} · ${cat.nome}</span>
       <div class="prox-in">${miniPista(circ, 240, 150, e.cor)}<div><h2>${esc(circ.gp)}</h2><p>${esc(circ.pista)} · ${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]}</p>
-        <div class="chips"><span class="chip">${voltasDe(G.cat, circ)} voltas</span><span class="chip">${String(circ.km).replace('.', ',')} km</span><span class="chip">${circ.ultra > .6 ? 'fácil ultrapassar' : circ.ultra > .35 ? 'ultrapassagem média' : 'difícil ultrapassar'}</span><span class="chip">${circ.desg > 1.15 ? 'gasta muito pneu' : circ.desg < .9 ? 'gasta pouco pneu' : 'desgaste normal'}</span><span class="chip ${climaRodada(circ).pct > 40 ? 'chuva' : ''}">chuva: ${prevChuva(circ)}</span></div></div></div>
-      <div class="acoes"><button class="bt am" id="btFds" type="button">Ir para o fim de semana</button><button class="bt cl" id="btSim" type="button">Simular corrida</button></div>
+        <div class="chips">${temSprint(G.cat, circ.id) ? `<span class="chip sprint">Sprint · ${voltasSprint(G.cat, circ)} voltas</span>` : ''}<span class="chip">${voltasDe(G.cat, circ)} voltas</span><span class="chip">${String(circ.km).replace('.', ',')} km</span><span class="chip">${circ.ultra > .6 ? 'fácil ultrapassar' : circ.ultra > .35 ? 'ultrapassagem média' : 'difícil ultrapassar'}</span><span class="chip">${circ.desg > 1.15 ? 'gasta muito pneu' : circ.desg < .9 ? 'gasta pouco pneu' : 'desgaste normal'}</span><span class="chip ${climaRodada(circ).pct > 40 ? 'chuva' : ''}">chuva: ${prevChuva(circ)}</span></div></div></div>
+      <div class="acoes"><button class="bt am" id="btFds" type="button">${fdsAtual(circ) ? 'Continuar o fim de semana' : 'Ir para o fim de semana'}</button><button class="bt cl" id="btSim" type="button">${temSprint(G.cat, circ.id) ? 'Simular sprint e corrida' : 'Simular corrida'}</button></div>
     </article>
     <article class="cartao piloto" style="--c:${e.cor}">
       <span class="k">Seu piloto</span>
@@ -1437,7 +1479,7 @@ function telaCentral(aviso) {
   </section>
   <section class="abas"><div class="tabs" role="tablist">${[['class', 'Classificação'], ['cal', 'Calendário'], ['rel', 'Relações'], ['car', 'Carreira'], ['grid', 'Grid']].map(([k, n]) => `<button role="tab" type="button" aria-selected="${abaCentral === k}" data-aba="${k}">${n}</button>`).join('')}</div><div id="aba"></div></section>
   <p class="rodape"><button class="link" id="btSair" type="button">Sair para o início</button></p>`);
-  $('#btFds').onclick = () => fimDeSemana(circ);
+  $('#btFds').onclick = () => fluxoFds(circ);
   $('#btSim').onclick = () => simulaRapido(circ);
   $('#btSair').onclick = () => { salva(); telaInicio(); };
   document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { abaCentral = b.dataset.aba; document.querySelectorAll('[data-aba]').forEach(x => x.setAttribute('aria-selected', x === b)); desenhaAba(); });
@@ -1468,7 +1510,7 @@ function desenhaAba() {
     a.innerHTML = `<div class="duas"><div><h3>Pilotos</h3><ol class="tab">${tp.map((x, i) => `<li class="${x.p.id === G.pilotoId ? 'meu' : x.p.eq === G.eqId ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.p.eq).cor}"></i><span>${esc(nomeP(x.p))}</span><em>${x.pts}</em></li>`).join('')}</ol></div>
       <div><h3>Equipes</h3><ol class="tab">${te.map((x, i) => `<li class="${x.e.id === G.eqId ? 'meu' : ''}"><b>${i + 1}</b><i style="background:${x.e.cor}"></i><span>${esc(x.e.nome)}</span><em>${x.pts}</em></li>`).join('')}</ol></div></div>`;
   } else if (abaCentral === 'cal') {
-    a.innerHTML = `<ol class="cal">${t.cal.map((cid, i) => { const r = t.res[i], c = CIRC[cid]; const meu = r && r.meu; return `<li class="${i === t.rodada ? 'agora' : ''}"><b>${i + 1}</b><span>${esc(c.gp)}<small>${esc(c.cidade)}</small></span>${r ? `<em>${r.ordem[0] ? esc(piloto(r.ordem[0]).sob) : '–'}</em><strong>${meu ? (meu.pos ? 'P' + meu.pos : 'ABAND.') : ''}</strong>` : '<em></em><strong></strong>'}</li>`; }).join('')}</ol>`;
+    a.innerHTML = `<ol class="cal">${t.cal.map((cid, i) => { const r = t.res.filter(x => x.tipo !== 'sprint')[i], c = CIRC[cid]; const meu = r && r.meu; return `<li class="${i === t.rodada ? 'agora' : ''}"><b>${i + 1}</b><span>${esc(c.gp)}<small>${esc(c.cidade)}</small></span>${r ? `<em>${r.ordem[0] ? esc(piloto(r.ordem[0]).sob) : '–'}</em><strong>${meu ? (meu.pos ? 'P' + meu.pos : 'ABAND.') : ''}</strong>` : '<em></em><strong></strong>'}</li>`; }).join('')}</ol>`;
   } else if (abaCentral === 'rel') {
     const ids = new Set([...pilotosCat(G.cat).map(p => p.id), ...Object.keys(G.afin).filter(id => piloto(id) && piloto(id).eq)]);
     const lista = [...ids].map(piloto).sort((x, y) => afin(y.id) - afin(x.id));
@@ -1495,7 +1537,7 @@ function fimDeSemana(circ) {
   const comps = compostos(G.cat, circ).slice().reverse(), f3 = G.cat === 'base';
   const vidas = comps.map(pn => `${PNEUS[pn].nome}: ~${Math.round(vidaPneu(G.cat, circ, pn))} voltas`).join(' · ');
   tela(`<section class="painel largo fds"><span class="k">Treino livre · ${esc(circ.gp)}</span>
-    <div class="fds-topo">${miniPista(circ, 200, 120, e.cor)}<div><h2>Acerto do carro</h2><p>${esc(circ.pista)} · ${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]} · ${voltasDe(G.cat, circ)} voltas · previsão: ${prevChuva(circ)} de chuva</p></div></div>
+    <div class="fds-topo">${miniPista(circ, 200, 120, e.cor)}<div><h2>Acerto do carro</h2><p>${esc(circ.pista)} · ${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]} · ${temSprint(G.cat, circ.id) ? `sprint de ${voltasSprint(G.cat, circ)} voltas e ${G.cat === 'mundial' ? 'GP' : 'corrida principal'} de ${voltasDe(G.cat, circ)}` : `${voltasDe(G.cat, circ)} voltas`} · previsão: ${prevChuva(circ)} de chuva</p></div></div>
     <div class="radio-fala"><b>${esc(p.sob)} no rádio:</b> ${esc(fala)}${asaFala ? `<span class="nota">${esc(asaFala)}</span>` : ''}<small>A leitura do piloto é mais confiável quanto maior a afinidade (${afin(p.id)}) e a sua estrela em Acerto.</small></div>
     <form id="fAcerto" class="acerto">
       <fieldset><legend>Asa</legend>${['baixa', 'media', 'alta'].map(a => `<label><input type="radio" name="asa" value="${a}" ${a === 'media' ? 'checked' : ''}> ${ASA_TXT[a]}</label>`).join('')}</fieldset>
@@ -1509,7 +1551,9 @@ function fimDeSemana(circ) {
     const ord = ['baixa', 'media', 'alta'], da = Math.abs(ord.indexOf(asa) - ord.indexOf(ideal.asa)), db = Math.abs(BAL.indexOf(bal) - BAL.indexOf(ideal.bal));
     const setup = clamp(0.5 + (da === 0 ? 0.25 : da === 1 ? 0.1 : 0) + (db === 0 ? 0.18 : db === 1 ? 0.06 : 0) + G.eng.st.acerto * 0.02 + G.bonusAcerto, 0, 1);
     G.bonusAcerto = 0;
-    classificacaoTela(circ, setup, largada, { asa: da === 0, bal: db === 0 });
+    G.fds = { rodada: G.temp.rodada, circ: circ.id, setup, largada, acertos: { asa: da === 0, bal: db === 0 }, tempos: {} };
+    salva();
+    fluxoFds(circ);
   };
 }
 function tempoQuali(p, setup, ultima) {
@@ -1523,29 +1567,79 @@ function gridDe(setupMeu, ultima) {
   const lista = pilotosCat(G.cat).map(p => ({ p, t: tempoQuali(p, p.id === G.pilotoId ? setupMeu : rnd(0.55, 0.9), p.id === G.pilotoId ? ultima : null) }));
   return lista.sort((a, b) => a.t - b.t);
 }
-function classificacaoTela(circ, setup, largada, acertos) {
-  const p = piloto(G.pilotoId);
-  tela(`<section class="painel largo"><span class="k">Classificação · ${esc(circ.gp)}</span><h2>Última tentativa</h2>
-    <p>O acerto ficou ${setup > 0.85 ? '<b>muito bom</b>' : setup > 0.7 ? '<b>bom</b>' : setup > 0.6 ? 'razoável' : '<b>ruim</b>'}${acertos.asa ? ' (a asa estava certa' : ' (a asa não era a ideal'}${acertos.bal ? ', o balanço também)' : ', o balanço não)'}. Sobrou uma volta rápida para ${esc(p.sob)}.</p>
+/* ---------- fim de semana: classificação(ões), sprint e corrida principal ---------- */
+function fdsAtual(circ) { const f = G.fds; return f && G.temp && f.rodada === G.temp.rodada && f.circ === circ.id ? f : null; }
+function fluxoFds(circ) {
+  const f = fdsAtual(circ);
+  if (!f) return fimDeSemana(circ);
+  const sp = temSprint(G.cat, circ.id);
+  if (G.cat === 'mundial') {
+    if (sp && !f.sprintFeito) return f.gSprint ? telaGrid(circ, 'sprint') : classificacaoTela(circ, 'sprint');
+    return f.gPrincipal ? telaGrid(circ, 'principal') : classificacaoTela(circ, 'principal');
+  }
+  if (!f.gPrincipal) return classificacaoTela(circ, 'unica');
+  return telaGrid(circ, f.sprintFeito ? 'principal' : 'sprint');
+}
+function classificacaoTela(circ, modo) {
+  const f = G.fds, p = piloto(G.pilotoId), setup = f.setup, ac = f.acertos || {};
+  const tit = modo === 'sprint' ? 'Classificação da sprint' : 'Classificação';
+  const expl = modo === 'unica' ? `<p class="nota">Esta sessão define o grid da corrida principal (a pole vale ${PONTOS_CAT[G.cat].pole} pontos). A sprint larga com os ${INVERTE[G.cat]} primeiros em ordem invertida.</p>`
+    : modo === 'sprint' ? '<p class="nota">Fim de semana com sprint: esta sessão define só o grid da sprint. A classificação do GP vem depois dela.</p>' : '';
+  tela(`<section class="painel largo"><span class="k">${tit} · ${esc(circ.gp)}</span><h2>Última tentativa</h2>
+    <p>O acerto ficou ${setup > 0.85 ? '<b>muito bom</b>' : setup > 0.7 ? '<b>bom</b>' : setup > 0.6 ? 'razoável' : '<b>ruim</b>'}${ac.asa === undefined ? '' : ac.asa ? ' (a asa estava certa' : ' (a asa não era a ideal'}${ac.asa === undefined ? '' : ac.bal ? ', o balanço também)' : ', o balanço não)'}. Sobrou uma volta rápida para ${esc(p.sob)}.</p>${expl}
     <div class="acoes"><button class="bt am" id="qLim" type="button">Volta no limite<small>ganha uns décimos, mas pode errar</small></button><button class="bt cl" id="qSeg" type="button">Volta limpa<small>sem risco</small></button></div></section>`);
   const vai = ult => {
-    const g = gridDe(setup, ult), pos = g.findIndex(x => x.p.id === G.pilotoId) + 1, t0 = g[0].t;
-    tela(`<section class="painel largo"><span class="k">Grid de largada · ${esc(circ.gp)}</span><h2>${esc(p.sob)} larga em ${pos}º</h2>
-      <ol class="grid-q">${g.map((x, i) => `<li class="${x.p.id === G.pilotoId ? 'meu' : x.p.eq === G.eqId ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.p.eq).cor}"></i><span>${esc(nomeP(x.p))}<small>${esc(equipe(x.p.eq).nome)}</small></span><em>${i ? '+' + (x.t - t0).toFixed(3).replace('.', ',') : 'pole'}</em></li>`).join('')}</ol>
-      <div class="acoes"><button class="bt am grande" id="btLarga" type="button">Luzes apagadas: largar!</button></div></section>`);
-    $('#btLarga').onclick = () => {
-      const S = novaCorrida({ cat: G.cat, circ, grid: g.map(x => x.p.id), setup, largada, meu: G.pilotoId, comp: companheiros()[0], clima: climaRodada(circ) });
-      S.exp = esperado(G.pilotoId); S.grid = pos;
-      corridaAoVivo(S, S => telaResultado(S));
-    };
+    const g = gridDe(setup, ult), ids = g.map(x => x.p.id), tempos = Object.fromEntries(g.map(x => [x.p.id, x.t - g[0].t]));
+    if (modo === 'sprint') { f.gSprint = ids; f.tempos.sprint = tempos; }
+    else {
+      f.gPrincipal = ids; f.tempos.principal = tempos;
+      if (modo === 'unica') { f.gSprint = inverteGrid(ids, INVERTE[G.cat]); f.pole = ids[0]; addPts(G.temp, ids[0], PONTOS_CAT[G.cat].pole); }
+    }
+    salva();
+    telaGrid(circ, modo === 'principal' ? 'principal' : 'sprint');
   };
   $('#qLim').onclick = () => vai('limite'); $('#qSeg').onclick = () => vai('segura');
 }
+function telaGrid(circ, tipo) {
+  const f = G.fds, ids = tipo === 'sprint' ? f.gSprint : f.gPrincipal, p = piloto(G.pilotoId), pos = ids.indexOf(G.pilotoId) + 1;
+  const inv = tipo === 'sprint' && G.cat !== 'mundial', tempos = inv ? null : f.tempos[tipo];
+  const nome = tipo === 'sprint' ? 'sprint' : G.cat === 'mundial' ? 'GP' : 'corrida principal';
+  const L = tipo === 'sprint' ? voltasSprint(G.cat, circ) : voltasDe(G.cat, circ), tab = PONTOS_CAT[G.cat][tipo === 'sprint' ? 'sprint' : 'principal'];
+  const notas = [];
+  if (inv) notas.push(`Os ${INVERTE[G.cat]} primeiros da classificação largam em ordem invertida.`);
+  if (f.pole && G.cat !== 'mundial') notas.push(`Pole da corrida principal: ${nomeP(piloto(f.pole))} (+${PONTOS_CAT[G.cat].pole} pontos)${tipo === 'sprint' ? `; ${esc(p.sob)} larga em ${f.gPrincipal.indexOf(G.pilotoId) + 1}º no domingo` : ''}.`);
+  notas.push(`${L} voltas · pontos para os ${tab.length} primeiros (${tab.join('-')})${PONTOS_CAT[G.cat].vr ? ' e 1 pela volta mais rápida dentro do top 10' : ''}${tipo === 'sprint' ? ' · sem parada obrigatória' : ''}.`);
+  tela(`<section class="painel largo"><span class="k">${tipo !== 'sprint' && G.cat === 'mundial' ? 'Grid do GP' : 'Grid da ' + nome} · ${esc(circ.gp)}</span><h2>${esc(p.sob)} larga em ${pos}º</h2>
+    ${notas.map(n => `<p class="nota">${esc(n)}</p>`).join('')}
+    <ol class="grid-q">${ids.map((id, i) => { const x = piloto(id); return `<li class="${id === G.pilotoId ? 'meu' : x.eq === G.eqId ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.eq).cor}"></i><span>${esc(nomeP(x))}<small>${esc(equipe(x.eq).nome)}</small></span><em>${tempos ? (i ? '+' + tempos[id].toFixed(3).replace('.', ',') : 'pole') : inv && i < INVERTE[G.cat] ? `${INVERTE[G.cat] - i}º na classif.` : ''}</em></li>`; }).join('')}</ol>
+    <div class="acoes"><button class="bt am grande" id="btLarga" type="button">Luzes apagadas: largar ${tipo === 'sprint' ? 'a sprint' : G.cat === 'mundial' ? 'o GP' : 'a corrida principal'}!</button></div></section>`);
+  $('#btLarga').onclick = () => largaCorrida(circ, tipo);
+}
+function largaCorrida(circ, tipo) {
+  const f = G.fds, sprint = tipo === 'sprint', ids = sprint ? f.gSprint : f.gPrincipal;
+  const S = novaCorrida({ cat: G.cat, circ, grid: ids, setup: f.setup, largada: f.largada, meu: G.pilotoId, comp: companheiros()[0], clima: sprint ? null : climaRodada(circ), sprint });
+  S.grid = ids.indexOf(G.pilotoId) + 1; S.exp = sprint ? Math.round((esperado(G.pilotoId) + S.grid) / 2) : esperado(G.pilotoId);
+  corridaAoVivo(S, S => telaResultado(S));
+}
 function simulaRapido(circ) {
-  const ideal = circ.asa, setup = clamp(0.62 + G.eng.st.acerto * 0.05 + rnd(-0.08, 0.08), 0, 1);
-  const g = gridDe(setup, 'segura');
-  const S = novaCorrida({ cat: G.cat, circ, grid: g.map(x => x.p.id), setup, largada: compostos(G.cat, circ).includes('D') ? 'D' : circ.compF3, meu: G.pilotoId, comp: companheiros()[0], clima: climaRodada(circ) });
-  S.exp = esperado(G.pilotoId); S.grid = g.findIndex(x => x.p.id === G.pilotoId) + 1; S.simulada = 1;
+  let f = fdsAtual(circ);
+  if (!f) {
+    const setup = clamp(0.62 + G.eng.st.acerto * 0.05 + rnd(-0.08, 0.08), 0, 1);
+    f = G.fds = { rodada: G.temp.rodada, circ: circ.id, setup, largada: compostos(G.cat, circ).includes('D') ? 'D' : circ.compF3, acertos: {}, tempos: {} };
+  }
+  const larg = (ids, sprint) => novaCorrida({ cat: G.cat, circ, grid: ids, setup: f.setup, largada: f.largada, meu: G.pilotoId, comp: companheiros()[0], clima: sprint ? null : climaRodada(circ), sprint });
+  if (G.cat !== 'mundial' && !f.gPrincipal) { const ids = gridDe(f.setup, 'segura').map(x => x.p.id); f.gPrincipal = ids; f.gSprint = inverteGrid(ids, INVERTE[G.cat]); f.pole = ids[0]; addPts(G.temp, ids[0], PONTOS_CAT[G.cat].pole); }
+  let nota = '';
+  if (temSprint(G.cat, circ.id) && !f.sprintFeito) {
+    if (!f.gSprint) f.gSprint = gridDe(f.setup, 'segura').map(x => x.p.id);
+    const S1 = larg(f.gSprint, true); simulaInteira(S1);
+    const r = classificacao(S1), c = S1.carros.find(x => x.meu), pos = c.dnf ? 0 : r.ordem.indexOf(c) + 1;
+    registraResultado(circ.id, r.ordem.map(x => x.id), r.dnf.map(x => x.id), { meu: { pos, grid: f.gSprint.indexOf(G.pilotoId) + 1 }, vr: S1.melhorVolta.id }, 'sprint');
+    f.sprintFeito = true; f.notaSprint = pos ? `Na sprint, ${pos}º lugar.` : 'Na sprint, abandono.';
+  }
+  if (!f.gPrincipal) f.gPrincipal = gridDe(f.setup, 'segura').map(x => x.p.id);
+  const S = larg(f.gPrincipal, false);
+  S.exp = esperado(G.pilotoId); S.grid = f.gPrincipal.indexOf(G.pilotoId) + 1; S.simulada = 1;
   simulaInteira(S);
   telaResultado(S);
 }
@@ -1558,31 +1652,35 @@ function telaResultado(S) {
   const circ = S.circ;
   // efeitos da corrida
   const dif = c.dnf ? -6 : exp - pos;
-  mexeResp(clamp(Math.round(dif * 0.9), -6, 7) - (c.dnf === 'quebra' && c.estoura ? 4 : 0), c.dnf ? 'abandono' : dif >= 0 ? 'resultado acima do esperado' : 'resultado abaixo do esperado');
-  mexeRep((clamp(dif * 0.25, -1.5, 2) + (pos === 1 ? 1.5 : pos && pos <= 3 ? 0.6 : 0)) * (dif > 0 ? 1 - G.eng.rep / 125 : 1) * (CATS[G.cat].nivel === 1 ? 1 : 1.3), pos === 1 ? 'vitória' : pos && pos <= 3 ? 'pódio' : 'desempenho');
+  const kS = S.sprint ? 0.5 : 1, tipo = S.sprint ? 'sprint' : 'principal', tabP = PONTOS_CAT[G.cat][tipo];
+  mexeResp(Math.round((clamp(Math.round(dif * 0.9), -6, 7) - (c.dnf === 'quebra' && c.estoura ? 4 : 0)) * kS), c.dnf ? 'abandono' : dif >= 0 ? 'resultado acima do esperado' : 'resultado abaixo do esperado');
+  mexeRep((clamp(dif * 0.25, -1.5, 2) + (pos === 1 ? 1.5 : pos && pos <= 3 ? 0.6 : 0)) * (dif > 0 ? 1 - G.eng.rep / 125 : 1) * (CATS[G.cat].nivel === 1 ? 1 : 1.3) * kS, pos === 1 ? 'vitória' : pos && pos <= 3 ? 'pódio' : 'desempenho');
   if (pos && pos <= 3 && piloto(G.pilotoId).temp === 'carismatico') mexeRep(0.8, 'seu piloto carismático virou assunto na imprensa');
-  mexeAfin(c.id, clamp(Math.round(dif * 0.5), -4, 3) + (pos && pos <= 3 ? 1 : 0) - (afin(c.id) > 85 ? 1 : 0), 'resultado da corrida');
-  const salCorrida = G.contrato.sal / CATS[G.cat].corridas, bonus = pos && pos <= 3 ? G.contrato.bonus : 0;
-  G.eng.ganhos += salCorrida + bonus; G.eng.corridas++; G.eng.xp += 10;
-  if (pos === 1) G.eng.vit++; if (pos && pos <= 3) G.eng.pod++;
+  mexeAfin(c.id, Math.round((clamp(Math.round(dif * 0.5), -4, 3) + (pos && pos <= 3 ? 1 : 0) - (afin(c.id) > 85 ? 1 : 0)) * kS), S.sprint ? 'resultado da sprint' : 'resultado da corrida');
+  const salCorrida = S.sprint ? 0 : G.contrato.sal / CATS[G.cat].corridas, bonus = !S.sprint && pos && pos <= 3 ? G.contrato.bonus : 0;
+  G.eng.ganhos += salCorrida + bonus; G.eng.xp += S.sprint ? 4 : 10;
+  if (!S.sprint) { G.eng.corridas++; if (pos === 1) G.eng.vit++; if (pos && pos <= 3) G.eng.pod++; }
   if (S.melhorVolta.id) { /* registrado na tabela */ }
-  registraResultado(circ.id, ordem.map(x => x.id), dnf.map(x => x.id), { meu: { pos, grid: S.grid }, vr: S.melhorVolta.id });
+  registraResultado(circ.id, ordem.map(x => x.id), dnf.map(x => x.id), { meu: { pos, grid: S.grid }, vr: S.melhorVolta.id }, tipo);
+  const f = G.fds, nSprint = !S.sprint && f && f.notaSprint ? f.notaSprint + ' ' : '';
+  if (S.sprint && f) { f.sprintFeito = true; f.notaSprint = pos ? `Na sprint, ${pos}º lugar.` : 'Na sprint, abandono.'; }
+  if (!S.sprint) G.fds = null;
   G.flags.ultimoDnf = c.dnf || null;
   const ganhos = avisos.splice(0);
   const lider = ordem[0], comentario = c.dnf ? `"Não era o fim de semana. Vamos entender o que aconteceu." – ${equipe(G.eqId).chefe}` : dif >= 3 ? `"Corrida fantástica do muro. É isso que eu quero ver!" – ${equipe(G.eqId).chefe}` : dif >= 0 ? `"Fizemos o nosso trabalho." – ${equipe(G.eqId).chefe}` : `"Esperava mais. Precisamos de decisões melhores." – ${equipe(G.eqId).chefe}`;
   const tp = tabelaPilotos(), minhaPos = tp.findIndex(x => x.p.id === G.pilotoId) + 1;
-  tela(`<section class="painel largo"><span class="k">Resultado · ${esc(circ.gp)} · rodada ${G.temp.rodada} de ${G.temp.cal.length}</span>
+  tela(`<section class="painel largo"><span class="k">${S.sprint ? 'Sprint' : 'Resultado'} · ${esc(circ.gp)} · rodada ${S.sprint ? G.temp.rodada + 1 : G.temp.rodada} de ${G.temp.cal.length}</span>
     <h2>${c.dnf ? `${esc(c.p.sob)} abandonou` : pos === 1 ? `VITÓRIA de ${esc(c.p.sob)}!` : pos <= 3 ? `Pódio: ${esc(c.p.sob)} em ${pos}º` : `${esc(c.p.sob)} terminou em ${pos}º`}</h2>
-    <p>Largou em ${S.grid}º · esperado: ${exp}º · ${S.decisoes} decisões no rádio${S.simulada ? ' (corrida simulada)' : ''}. ${esc(comentario)}</p>
+    <p>${esc(nSprint)}Largou em ${S.grid}º · esperado: ${exp}º · ${S.decisoes} decisões no rádio${S.simulada ? ' (corrida simulada)' : ''}. ${esc(comentario)}</p>
     <div class="duas">
-      <ol class="res">${ordem.map((x, i) => `<li class="${x.meu ? 'meu' : x.id === S.comp ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${x.e.cor}"></i><span>${esc(nomeP(x.p))}<small>${esc(x.e.nome)}${x.pen ? ' · +' + x.pen + 's' : ''}${S.melhorVolta.id === x.id ? ' · volta mais rápida' : ''}</small></span><em>${i < 10 ? '+' + PONTOS[i] : ''}</em></li>`).join('')}
+      <ol class="res">${ordem.map((x, i) => `<li class="${x.meu ? 'meu' : x.id === S.comp ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${x.e.cor}"></i><span>${esc(nomeP(x.p))}<small>${esc(x.e.nome)}${x.pen ? ' · +' + x.pen + 's' : ''}${S.melhorVolta.id === x.id ? ' · volta mais rápida' : ''}</small></span><em>${i < tabP.length ? '+' + tabP[i] : ''}${PONTOS_CAT[G.cat].vr && S.melhorVolta.id === x.id && i < 10 ? ' +1' : ''}</em></li>`).join('')}
         ${dnf.map(x => `<li class="dnf ${x.meu ? 'meu' : ''}"><b>–</b><i style="background:${x.e.cor}"></i><span>${esc(nomeP(x.p))}<small>${x.dnf === 'batida' ? 'batida' : 'quebra'}</small></span><em>ABAND.</em></li>`).join('')}</ol>
       <div><h3>O que mudou</h3><ul class="ganhos">${ganhos.map(g => `<li class="${g.startsWith('-') ? 'ruim' : 'bom'}">${esc(g)}</li>`).join('')}<li>${fmtDin(salCorrida + bonus)} recebidos${bonus ? ' (com bônus de pódio)' : ''}</li></ul>
         <h3>Campeonato</h3><ol class="tab">${tp.slice(0, 6).map((x, i) => `<li class="${x.p.id === G.pilotoId ? 'meu' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.p.eq).cor}"></i><span>${esc(nomeP(x.p))}</span><em>${x.pts}</em></li>`).join('')}</ol>
         ${minhaPos > 6 ? `<p class="nota">${esc(c.p.sob)} é o ${minhaPos}º no campeonato.</p>` : ''}</div></div>
-    <div class="acoes"><button class="bt am grande" id="btSegue" type="button">Continuar</button></div></section>`);
+    <div class="acoes"><button class="bt am grande" id="btSegue" type="button">${S.sprint ? (G.cat === 'mundial' ? 'Ir para a classificação do GP' : 'Ir para a corrida principal') : 'Continuar'}</button></div></section>`);
   salva();
-  $('#btSegue').onclick = () => { const carta = sorteiaCarta(); if (carta) telaCarta(carta); else telaCentral(); };
+  $('#btSegue').onclick = () => { if (S.sprint) return fluxoFds(circ); const carta = sorteiaCarta(); if (carta) telaCarta(carta); else telaCentral(); };
 }
 
 /* ---------- paddock: decisões entre corridas ---------- */

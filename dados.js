@@ -40,11 +40,28 @@ const CIRCUITOS = [
 ];
 for (const c of CIRCUITOS) c.esc = c.volta / 84;
 // Voltas reais de cada corrida. F1: GP de 2026. F2: corrida principal (regulamento: menor número de voltas que passe de 170 km;
-// Mônaco tem 42). F3: corrida principal de cada etapa (45 min + 1 volta), pelas classificações oficiais.
+// Mônaco tem 42 e a Hungria, 160 km). F3: corrida principal de cada etapa (45 min + 1 volta), pelas classificações oficiais.
 const VOLTAS = { aus: [58, 33, 23], chn: [56], jpn: [53], bhr: [57, 32, 22], sau: [50, 28], mia: [57, 32], can: [70, 39], mon: [78, 42, 27],
-  esp: [66, 37, 25], aut: [71, 40, 26], gbr: [52, 29, 21], bel: [44, 25, 15], hun: [70, 39, 23], ned: [72], ita: [53, 30, 22], mad: [57, 32, 19],
+  esp: [66, 37, 25], aut: [71, 40, 26], gbr: [52, 29, 21], bel: [44, 25, 15], hun: [70, 37, 23], ned: [72], ita: [53, 30, 22], mad: [57, 32, 19],
   aze: [51, 29], sgp: [62], usa: [56], mex: [71], bra: [71], lvg: [50], qat: [57, 32], abu: [58, 33] };
 for (const c of CIRCUITOS) { const v = VOLTAS[c.id]; c.voltas = { mundial: v[0], acesso: v[1] || null, base: v[2] || null }; }
+// Sprint. F2 e F3: em todas as etapas, com os 10 (F2) ou 12 (F3) primeiros da classificação invertidos.
+// F1 2026: seis fins de semana com sprint de 100 km e classificação própria; sem parada obrigatória.
+const SPRINT_F1 = ['chn', 'mia', 'can', 'gbr', 'ned', 'sgp'];
+const INVERTE = { acesso: 10, base: 12 };
+// voltas da sprint [F1, F2, F3]. F1: 100 km; F2: 120 km (Mônaco 100 km); F3: classificações oficiais (Mônaco e Spa aproximados)
+const VOLTAS_SPRINT = { chn: [19], mia: [19, 23], can: [23, 28], gbr: [17, 21, 18], ned: [24], sgp: [21], aus: [0, 23, 20], bhr: [0, 23, 19],
+  sau: [0, 20], mon: [0, 30, 22], esp: [0, 26, 21], aut: [0, 28, 21], bel: [0, 18, 13], hun: [0, 28, 18], ita: [0, 21, 18], mad: [0, 22, 16],
+  aze: [0, 20], qat: [0, 23], abu: [0, 23] };
+const IDX_CAT = { mundial: 0, acesso: 1, base: 2 };
+const temSprint = (cat, cid) => cat !== 'mundial' || SPRINT_F1.includes(cid);
+const voltasSprint = (cat, circ) => (VOLTAS_SPRINT[circ.id] || [])[IDX_CAT[cat]] || Math.round((circ.voltas[cat] || 20) * 0.7);
+// Pontos de 2026. F1: sem ponto por volta mais rápida (desde 2025). F2/F3: 2 pela pole da principal e 1 pela volta mais rápida (se no top 10).
+const PONTOS_CAT = {
+  mundial: { principal: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], sprint: [8, 7, 6, 5, 4, 3, 2, 1], pole: 0, vr: 0 },
+  acesso: { principal: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], sprint: [10, 8, 6, 5, 4, 3, 2, 1], pole: 2, vr: 1 },
+  base: { principal: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], sprint: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1], pole: 2, vr: 1 },
+};
 // A F3 recebe um único composto seco por etapa (escolhido pela Pirelli conforme o desgaste da pista); a F2, dois.
 for (const c of CIRCUITOS) c.compF3 = c.desg >= 1.15 ? 'H' : c.desg <= 0.8 ? 'M' : 'D';
 // Tempo de volta em relação à F1 (pelas voltas mais rápidas de corrida de 2026)

@@ -38,21 +38,21 @@ const voltasDe = (cat, circ) => circ.voltas[cat] || CATS[cat].voltas;
 function tempoFmt(s) { if (!isFinite(s) || s <= 0 || s > 1e6) return '–'; const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(3).padStart(6, '0')}`; }
 function novaCorrida(cfg) {
   // cfg: { cat, circ, grid:[ids], setup (0-1, seu carro), largada (pneu do seu piloto), meu (id), comp (id do companheiro) }
-  const cat = CATS[cfg.cat], circ = cfg.circ, L = voltasDe(cfg.cat, circ), T = circ.volta * FATOR_VOLTA[cfg.cat];
+  const cat = CATS[cfg.cat], circ = cfg.circ, sprint = !!cfg.sprint, L = sprint ? voltasSprint(cfg.cat, circ) : voltasDe(cfg.cat, circ), T = circ.volta * FATOR_VOLTA[cfg.cat];
   const cr = cfg.clima || { chove: R() < circ.chuva, ini: rint(2, Math.max(3, L - 6)), pico: rnd(0.4, 0.95), dur: rint(3, Math.max(4, Math.round(L * 0.45))) };
   const chove = cr.chove, ini = cr.ini;
   const clima = chove ? { ini, pico: cr.pico, dur: cr.dur, rampa: 1.4 } : null;
   const S = {
-    cat: cfg.cat, circ, L, T, t: 0, carros: [], msgs: [], fimLider: false, w: 0, clima, sc: null, scFeito: 0,
+    sprint, obrig: cat.obrig && !sprint, cat: cfg.cat, circ, L, T, t: 0, carros: [], msgs: [], fimLider: false, w: 0, clima, sc: null, scFeito: 0,
     meu: cfg.meu, comp: cfg.comp, decisoes: 0, feitos: {}, ordemFim: [], scPlan: R() < circ.sc * 0.45 ? rint(2, L - 3) : -1,
     voltaLider: 0, melhorVolta: { t: 1e9, id: null }, estrat: G.eng.st.estrategia, chuvaRadar: chove ? ini : null,
   };
   cfg.grid.forEach((id, i) => {
     const p = piloto(id), e = equipe(p.eq), meu = id === cfg.meu;
-    const pn = cfg.cat === 'base' ? circ.compF3 : meu ? cfg.largada : (R() < 0.6 ? 'D' : R() < 0.6 ? 'M' : 'H');
+    const pn = cfg.cat === 'base' ? circ.compF3 : meu ? cfg.largada : sprint ? (['M', 'D', 'H'].find(x => vidaPneu(cfg.cat, circ, x) >= L * 0.95) || 'H') : (R() < 0.6 ? 'D' : R() < 0.6 ? 'M' : 'H');
     S.carros.push({ id, p, e, meu, dist: -0.004 - i * 0.0042, pneu: pn, idade: 0, usados: new Set([pn]), parado: 0, noBox: 0, dnf: null, fim: false,
       volta: 0, melhor: 1e9, ultima: 0, tIni: 0, modo: 'normal', modoAte: 0, setup: meu ? cfg.setup : rnd(0.55, 0.92) * (0.85 + e.perf / 600), v: 0,
-      pen: 0, pits: 0, boxPara: null, forma: meu ? rnd(-0.1, 0.1) : rnd(-0.35, 0.35), tFim: 0, tentativa: -9, defesa: 0, posGrid: i + 1, alvoPit: meu ? null : cfg.cat === 'base' ? 1e9 : vidaPneu(cfg.cat, circ, pn) * rnd(0.78, 1.0), uso: 0, ultima: 0, melhor: 1e9, seguido: null, atras: null });
+      pen: 0, pits: 0, boxPara: null, forma: meu ? rnd(-0.1, 0.1) : rnd(-0.35, 0.35), tFim: 0, tentativa: -9, defesa: 0, posGrid: i + 1, alvoPit: meu ? null : cfg.cat === 'base' || sprint ? 1e9 : vidaPneu(cfg.cat, circ, pn) * rnd(0.78, 1.0), uso: 0, ultima: 0, melhor: 1e9, seguido: null, atras: null });
   });
   S.carros.forEach(c => c.v = 1 / tempoVolta(S, c));
   return S;
@@ -157,7 +157,7 @@ function cruzaLinha(S, c) {
     const pn = c.boxPara; c.boxPara = null;
     const perda = CATS[S.cat].pit * (S.sc ? 0.55 : 1) + rnd(-0.6, 1.4);
     c.parado += perda; c.noBox = 1; c.pneu = pn; c.idade = 0; c.uso = 0; c.usados.add(pn); c.pits++;
-    if (!c.meu) c.alvoPit = S.cat === 'base' && pn !== 'I' ? 1e9 : vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
+    if (!c.meu) c.alvoPit = (S.cat === 'base' || S.sprint) && pn !== 'I' ? 1e9 : vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
     if (c.meu) msg(S, `Box! Pneus ${PNEUS[pn].nome.toLowerCase()}s, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true);
   }
   c.ruido = rnd(-1, 1) * (1 - c.p.cons / 100) * 0.8;
@@ -169,7 +169,7 @@ function decideIA(S, c) {
   if (c.pneu === 'I' && w < 0.18 && R() < 0.6) { c.boxPara = S.cat === 'base' ? S.circ.compF3 : resta > vidaPneu(S.cat, S.circ, 'D') ? 'H' : resta > 4 ? 'D' : 'M'; return; }
   if (c.pneu === 'I') return;
   if (resta <= 1) return;
-  const precisa = CATS[S.cat].obrig && c.usados.size < 2 && !c.usados.has('I');
+  const precisa = S.obrig && c.usados.size < 2 && !c.usados.has('I');
   const sc = S.cat !== 'base' && S.sc && c.uso > vida(S, c) * 0.45 && resta > 3 && R() < 0.6;
   if (c.uso >= c.alvoPit || sc || (precisa && resta <= 3)) {
     const opc = compostos(S.cat, S.circ).filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.95 && (!precisa || !c.usados.has(p) || c.usados.size > 1));
@@ -184,7 +184,7 @@ function classificacao(S) {
   return { ordem, dnf: S.carros.filter(c => c.dnf) };
 }
 function penalidades(S) {
-  if (!CATS[S.cat].obrig) return;
+  if (!S.obrig) return;
   const choveu = S.carros.some(c => c.usados.has('I'));
   if (choveu) return;
   for (const c of S.carros) if (!c.dnf && c.usados.size < 2) { c.pen += 25; msg(S, `${c.p.sob} não trocou de composto: +25s de punição.`, 'ruim', c.meu); }
@@ -205,7 +205,7 @@ function checaRadio(S) {
   if (!c || c.dnf || c.fim || S.fimLider) return null;
   const f = S.feitos, resta = S.L - c.volta, ord = ordemAtual(S), pos = ord.indexOf(c);
   const frente = ord[pos - 1], tras = ord[pos + 1];
-  const precisa = CATS[S.cat].obrig && c.usados.size < 2 && !c.usados.has('I') && S.w < 0.2;
+  const precisa = S.obrig && c.usados.size < 2 && !c.usados.has('I') && S.w < 0.2;
   const est = S.estrat;
   const recPneu = () => { const o = compostos(S.cat, S.circ).filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p))); return o.length ? o[o.length - 1] : 'H'; };
   // safety car
