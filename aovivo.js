@@ -18,7 +18,7 @@ function corridaAoVivo(S, aoFim) {
           <span class="c-pn" id="cPn"></span>
           <div class="seg" role="group" aria-label="Modo do motor">${Object.entries(MODOS).map(([k, m]) => `<button type="button" class="bt mini" data-modo="${k}" aria-pressed="false">${m.nome}</button>`).join('')}</div>
           ${micMiniHTML()}<div class="c-boxw"><button type="button" class="bt mini am" id="cBox">BOX</button>
-            <div class="m-box oculto" id="cBoxOp" role="menu">${opsBox.map(p => `<button type="button" class="bt mini" role="menuitem" data-pn="${p}"><span class="pn ${p}">${pnL(p)}</span> ${PNEUS[p].nome} <small>~${Math.round(vidaPneu(S.cat, circ, p))} voltas</small></button>`).join('')}</div></div>
+            <div class="m-box oculto" id="cBoxOp" role="menu">${opsBox.map(p => `<button type="button" class="bt mini" role="menuitem" data-pn="${p}"><span class="pn ${p}">${pnL(p)}</span> ${PNEUS[p].nome} <small data-pninfo>~${Math.round(vidaPneu(S.cat, circ, p))} voltas</small></button>`).join('')}</div></div>
         </div>
         <div class="c-tela"><canvas id="cCv" role="img" aria-label="Pista com a posição de todos os carros"></canvas><div class="c-band oculto" id="cBand"></div></div>
         <div class="c-hud" id="cHud"></div>
@@ -33,9 +33,11 @@ function corridaAoVivo(S, aoFim) {
   const cv = $('#cCv'), ctx = cv.getContext('2d'), W = 640, H = 400, dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
   const pi = pista(circ), BOXD = pi.box * (pi.larg / 2 + 5), CL = Math.max(9, Math.min(13, pi.larg * 0.9)), CW = CL * 0.52;
+  // largada: as cinco luzes acendem uma a uma e apagam; a arrancada roda em câmera lenta
+  let luzes = window.__VEL === 0 ? null : { t0: null, hold: rnd(0.5, 1.5), n: 0 }, apagou = 0;
   let vel = 1, vivo = true, pausa = null, pausaRadio = false, escolheAtual = null, tPrev = performance.now(), ultDom = 0, nMsg = 0, chuvaGotas = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H]);
   document.querySelectorAll('.c-vel [data-v]').forEach(b => b.onclick = () => { vel = +b.dataset.v; document.querySelectorAll('.c-vel [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-  $('#cPula').onclick = () => { if (pausa) return; vivo = false; simulaInteira(S); termina(); };
+  $('#cPula').onclick = () => { if (pausa) return; luzes = null; vivo = false; simulaInteira(S); termina(); };
   const termina = () => { vivo = false; radioFim(); if (!S.penAplicada) { S.penAplicada = 1; if (!corridaAcabou(S)) simulaInteira(S); else penalidades(S); } desenha(); dom(); aoFim(S); };
 
   const c = c0;
@@ -67,6 +69,8 @@ function corridaAoVivo(S, aoFim) {
     if (it.tipo === 'box') {
       let pn = it.pn || pneuSugerido(), nota = '';
       if (S.cat === 'base' && pn !== 'I' && pn !== S.circ.compF3) { nota = ` Na F3 só temos o ${PNEUS[S.circ.compF3].nome.toLowerCase()} nesta etapa.`; pn = S.circ.compF3; }
+      else if (!compostos(S.cat, S.circ).includes(pn) && pn !== 'I') { const alt = pneuSugerido(); nota = ` Não temos ${PNEUS[pn].nome.toLowerCase()} nesta etapa: vamos de ${PNEUS[alt].nome.toLowerCase()}.`; pn = alt; }
+      else if (!temJogo(S, c, pn)) { const alt = pneuSugerido(); nota = ` Não sobrou jogo de ${PNEUS[pn].nome.toLowerCase()}: vamos de ${PNEUS[alt].nome.toLowerCase()}.`; pn = alt; }
       c.boxPara = pn; msg(S, `Box chamado: ${PNEUS[pn].nome.toLowerCase()} na próxima volta.`, '', true);
       if (nota) fala(nota.trim(), 'muro'); fala(respostaR('box', c.p));
     } else if (it.tipo === 'cancela') {
@@ -91,8 +95,8 @@ function corridaAoVivo(S, aoFim) {
   function pneuSugerido() {
     const resta = S.L - c.volta, precisa = S.obrig && c.usados.size < 2 && !c.usados.has('I') && S.w < 0.2;
     if (S.w > 0.3) return 'I';
-    const o = compostos(S.cat, S.circ).filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p)));
-    return o.length ? o[o.length - 1] : precisa ? ['H', 'D', 'M'].find(p => !c.usados.has(p)) : compostos(S.cat, S.circ)[0];
+    const cs = compostos(S.cat, S.circ).filter(p => temJogo(S, c, p)), o = cs.filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p)));
+    return o.length ? o[o.length - 1] : (precisa && cs.find(p => !c.usados.has(p))) || cs[0] || compostos(S.cat, S.circ)[0];
   }
   // o muro avisa quando o carro logo à frente, o de trás ou o companheiro vão para o box
   const pitsAntes = Object.fromEntries(S.carros.map(x => [x.id, x.pits]));
@@ -113,10 +117,12 @@ function corridaAoVivo(S, aoFim) {
   }
   // falas espontâneas do piloto (poucas, para não poluir)
   function radioEventos() {
+    const novas = S.msgs.slice(rMsg); rMsg = S.msgs.length;
     if (!RADIO.on || pausa || c.dnf || c.fim) return;
     const ord = ordemAtual(S), pos = ord.indexOf(c) + 1, agora = performance.now(), livre = agora - rUlt > 9000;
     // reage só ao que de fato aconteceu na pista (ultrapassagens registradas pela simulação)
-    const novas = S.msgs.slice(rMsg); rMsg = S.msgs.length;
+    const lg = novas.find(m => m.txt.startsWith(`Largada: ${c.p.sob} `));
+    if (lg) { fala(/ganha/.test(lg.txt) ? pick(['Boa largada! Ganhamos posições.', 'Largada perfeita!']) : /perde/.test(lg.txt) ? pick(['Patinei demais na largada...', 'Largada ruim, desculpem.']) : 'Largada limpa, posição mantida.'); rUlt = agora; }
     const passou = novas.some(m => m.txt.startsWith(`${c.p.sob} passa `)), perdeu = novas.some(m => m.txt.endsWith(` passa ${c.p.sob}.`));
     if ((c.pneu !== rPneu || c.idade < rIdade) && livre) { fala(pick(['Pneus novos, o carro voltou a ter aderência.', 'Boa parada, pessoal!'])); rUlt = agora; }
     else if (livre && S.voltaLider > 1) {
@@ -146,6 +152,11 @@ function corridaAoVivo(S, aoFim) {
     $('#cPos').textContent = c.dnf ? 'ABAND.' : 'P' + pos;
     $('#cPn').innerHTML = `<span class="pn ${c.pneu}">${pnL(c.pneu)}</span><span><b>${PNEUS[c.pneu].nome}</b> · ${c.idade} v<span class="mini-barra" aria-label="Desgaste ${dz}%"><i style="width:${Math.min(100, dz)}%;background:${cor}"></i></span></span><small>${dz}%</small>`;
     document.querySelectorAll('[data-modo]').forEach(b => { const on = c.modo === b.dataset.modo; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = !!(c.dnf || c.fim); });
+    document.querySelectorAll('[data-pn]').forEach(b => {
+      const pn = b.dataset.pn, j = pn !== 'I' && S.jogos ? melhorJogo(S.jogos, pn, c.jogo) : null, vida = Math.round(vidaPneu(S.cat, circ, pn));
+      b.disabled = !temJogo(S, c, pn) || !!(c.dnf || c.fim);
+      b.querySelector('[data-pninfo]').textContent = pn === 'I' || !S.jogos ? `~${vida} voltas` : !j ? 'sem jogo' : j.uso === 0 ? `novo · ~${vida} voltas` : `usado ${pctUso(S.cat, circ, j)}% · ~${Math.max(1, Math.round(vida - j.uso))} voltas`;
+    });
     const bx = $('#cBox'); bx.textContent = c.boxPara ? `Cancelar box (${PNEUS[c.boxPara].nome})` : 'BOX'; bx.disabled = !!(c.dnf || c.fim);
     $('#cHud').innerHTML = `<b>${esc(nomeP(c.p))}</b> <small>${esc(c.e.nome)} · #${c.p.num}</small>
       <span>${fr && !c.dnf ? `à frente: ${esc(fr.p.cod)} +${dg(fr, c)}s` : c.dnf ? '' : 'liderando'}${tr && !tr.dnf && !c.dnf ? ` · atrás: ${esc(tr.p.cod)} −${dg(c, tr)}s` : ''}</span>
@@ -211,6 +222,19 @@ function corridaAoVivo(S, aoFim) {
       ctx.strokeStyle = `rgba(160,190,220,${0.15 + S.w * 0.35})`; ctx.lineWidth = 1;
       for (const g of chuvaGotas) { g[1] += 6; g[0] -= 1.5; if (g[1] > H) { g[1] = -10; g[0] = Math.random() * W + 40; } ctx.beginPath(); ctx.moveTo(g[0], g[1]); ctx.lineTo(g[0] - 3, g[1] + 9); ctx.stroke(); }
     }
+    // semáforo da largada
+    if (luzes) {
+      const x0 = W / 2 - 80, y0 = 14;
+      ctx.fillStyle = 'rgba(8,10,14,.92)'; rr(ctx, x0 - 8, y0 - 6, 176, 60, 8); ctx.fill();
+      for (let i = 0; i < 5; i++) {
+        const x = x0 + i * 32 + 13, on = i < luzes.n;
+        for (const dy of [12, 34]) { ctx.beginPath(); ctx.arc(x, y0 + dy, 9, 0, 7); ctx.fillStyle = on ? '#ff2a2a' : '#2b1013'; if (on) { ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 12; } ctx.fill(); ctx.shadowBlur = 0; }
+      }
+    } else if (apagou && performance.now() - apagou < 1400) {
+      ctx.font = '800 30px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(8,10,14,.85)'; rr(ctx, W / 2 - 150, 16, 300, 44, 8); ctx.fill();
+      ctx.fillStyle = '#7df0a8'; ctx.fillText('LUZES APAGADAS!', W / 2, 49); ctx.textAlign = 'start';
+    }
     const band = $('#cBand');
     if (band) { const txt = S.fimLider ? 'BANDEIRADA' : S.sc ? 'SAFETY CAR' : ''; band.textContent = txt; band.className = 'c-band' + (txt ? '' : ' oculto') + (S.sc && !S.fimLider ? ' sc' : ''); }
   }
@@ -231,8 +255,16 @@ function corridaAoVivo(S, aoFim) {
   function quadro(t) {
     if (!vivo || !cv.isConnected) return;
     const dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
+    if (luzes) {
+      luzes.t0 ??= t;
+      const e = (t - luzes.t0) / 1000;
+      luzes.n = clamp(Math.floor((e - 0.6) / 0.8) + 1, 0, 5);
+      if (e > 0.6 + 4 * 0.8 + 0.8 + luzes.hold) { luzes = null; apagou = t; tPrev = t; if (RADIO.on) radioClique(); }
+      desenha(); requestAnimationFrame(quadro); return;
+    }
     if (!pausa && !pausaRadio) {
-      let sim = dt * vel * S.T * S.L / (DUR_CORRIDA[S.cat] * (S.sprint ? 0.5 : 1));
+      const lento = !S.largou || S.t < (S.lancFim || 0) + S.T * 0.06;
+      let sim = dt * (lento ? 0.25 : vel) * S.T * S.L / (DUR_CORRIDA[S.cat] * (S.sprint ? 0.5 : 1));
       while (sim > 0 && !pausa) {
         const st = Math.min(0.5, sim); sim -= st;
         passo(S, st);

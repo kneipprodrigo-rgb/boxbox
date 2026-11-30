@@ -81,7 +81,7 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 60px;overflow-x:clip}
 .duas{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 ol.tab,ol.res,ol.grid-q,ol.cal,ol.rel,ol.hist{list-style:none;margin:0;padding:0}
 .tab li,.res li,.grid-q li,.cal li,.rel li,.hist li{display:grid;grid-template-columns:2.2em 6px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px;border-bottom:1px solid #1a2433;font-size:15px}
-.tab li i,.res li i,.grid-q li i,.rel li i,.hist li i{width:6px;height:22px;border-radius:2px}
+.tab li>i,.res li>i,.grid-q li>i,.rel li>i,.hist li>i{width:6px;height:22px;border-radius:2px}
 .tab li b,.res li b,.grid-q li b,.cal li b,.hist li b{font:700 17px var(--cond);color:var(--sub);text-align:right}
 li.meu{background:rgba(255,176,0,.12);box-shadow:inset 3px 0 0 var(--amb)}li.comp{background:rgba(255,255,255,.04)}
 li small{display:block;font-size:12.5px;color:var(--sub)}
@@ -96,8 +96,8 @@ li.dnf{opacity:.6}
 /* fim de semana */
 .fds-topo{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.fds-topo .minipista{width:200px}
 .radio-fala{background:#0e151d;border-left:4px solid var(--amb);border-radius:8px;padding:12px 14px;margin:12px 0}.radio-fala small,.radio-fala .nota{display:block;margin-top:6px}
-.acerto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.acerto fieldset{border:1px solid var(--linha);border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+.acerto{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.acerto fieldset{border:1px solid var(--linha);border-radius:12px;padding:10px 12px;display:grid;gap:6px;align-content:start}
 .acerto legend{font:700 17px var(--cond);letter-spacing:.04em;padding:0 6px}
 .acerto label{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
 .acerto input{width:20px;height:20px;accent-color:var(--amb)}
@@ -227,6 +227,29 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 .pnw{display:inline-flex;align-items:flex-start}.pnw sup{font:700 10px var(--cond);color:var(--sub);margin-left:1px;line-height:1}
 .chip.pitc{border-color:#3aa0ff;color:#bfe3ff;background:#0f2236}#cFeed li.pil span{color:#cfe3ff}#cFeed li.info span{color:#9fd0ff}
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* ---------- pneus do fim de semana e largada ---------- */
+.acerto .plano-pn{grid-column:1/-1}
+.pn-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:4px 0}
+.pn-lin{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:center;padding:10px;border:1px solid var(--linha);border-radius:10px;background:var(--painel2)}
+.pn-lin b{font:700 16px var(--cond)}.pn-lin>span:nth-of-type(2){color:var(--sub);font-size:14px}
+.acerto .pn-lin label{grid-column:1/-1;min-height:36px;font-size:14px;color:var(--sub)}
+.pn-lin select{font:16px system-ui,sans-serif;background:#0b121a;color:var(--texto);border:1px solid var(--linha);border-radius:6px;padding:3px 8px;min-height:34px}
+.pn-lin small,.pn-lin .nota{grid-column:1/-1;margin:0}
+.nota.bom{color:#7df0a8}.nota.ruim{color:#ff8a80}
+.larg-pn{border:1px solid var(--linha);border-radius:12px;padding:10px 14px;margin:12px 0 14px}
+.larg-pn legend{font:700 17px var(--cond);letter-spacing:.04em;padding:0 6px}
+.larg-ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:8px 0}
+.larg-op{display:flex;gap:10px;align-items:center;min-height:56px;padding:10px 12px;border:2px solid var(--linha);border-radius:10px;background:var(--painel2);cursor:pointer}
+.larg-op:has(input:checked){border-color:var(--amb);background:#241c08}
+.larg-op input{accent-color:var(--amb);width:18px;height:18px;flex:none}
+.larg-op>span:last-child{display:grid;gap:2px}.larg-op b{font:700 16px var(--cond)}.larg-op small{color:var(--sub);font-size:12.5px}
+.larg-op.rec small{color:#7df0a8}
+/* ---------- evolução ---------- */
+.novid{background:#0f2236;border:1px solid #2c5a85;border-radius:12px;padding:8px 14px;margin:0 0 12px}.novid p{margin:4px 0;font-size:14.5px}.novid b{color:#8fd8ff;margin-right:6px}
+.atrib{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0;font-size:14px}.atrib dt{color:var(--sub)}.atrib dd{margin:0;display:flex;align-items:center;gap:8px}
+.atrib .mb{flex:1;height:6px;background:#223042;border-radius:3px;overflow:hidden;max-width:160px}.atrib .mb i{display:block;height:100%;background:var(--amb)}.atrib b{font:700 14px var(--mono);min-width:2ch}.atrib small{color:var(--sub);font-size:12px}
+.evo-c li{grid-template-columns:6px minmax(0,1fr) auto 3.4em}.evo-p li{grid-template-columns:6px minmax(0,1fr) auto}.evo-p small{display:block;color:var(--sub);font-size:12.5px}.evo-c em{text-align:right;font:600 13px var(--mono)}
+.tab em.sobe{color:#7df0a8}.tab em.desce{color:#ff8a80}
 /* ---------- tela inicial ---------- */
 .abre{position:relative;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:22px 34px;align-items:start;padding:22px 0 30px}
 .abre-esq,.abre-dir{display:grid;gap:22px;align-content:start}
@@ -296,6 +319,7 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 /*DADOS*/
 /*MOTOR*/
 /*CORRIDA*/
+/*PNEUSFDS*/
 /*RADIO*/
 /*AOVIVO*/
 /*QUALI*/
