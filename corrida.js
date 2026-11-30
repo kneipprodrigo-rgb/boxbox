@@ -46,7 +46,8 @@ function novaCorrida(cfg) {
   const S = {
     sprint, obrig: cat.obrig && !sprint, cat: cfg.cat, circ, L, T, t: 0, carros: [], msgs: [], fimLider: false, w: 0, clima, sc: null, scFeito: 0,
     meu: cfg.meu, comp: cfg.comp, decisoes: 0, feitos: {}, ordemFim: [], scPlan: R() < circ.sc * 0.45 ? rint(2, L - 3) : -1,
-    voltaLider: 0, melhorVolta: { t: 1e9, id: null }, estrat: G.eng.st.estrategia, chuvaRadar: chove ? ini : null, jogos: cfg.jogos || null, largou: false,
+    duracao: cfg.duracao || 'normal', voltaLider: 0, melhorVolta: { t: 1e9, id: null }, estrat: G.eng.st.estrategia, chuvaRadar: chove ? ini : null, jogos: cfg.jogos || null, largou: false,
+    rel: { voltas: [], paradas: [], decisoes: [], perdaPneu: 0, perdaCliff: 0, voltasCliff: 0, ataque: 0, poupar: 0, ultUso: 0, scGanho: 0 },
   };
   const comps = compostos(cfg.cat, circ);
   cfg.grid.forEach((id, i) => {
@@ -161,10 +162,14 @@ function chamaSC(S, chance) {
   msg(S, 'SAFETY CAR na pista!', 'sc');
 }
 function cruzaLinha(S, c) {
+  // um carro empurrado para trás na briga pode cruzar a mesma linha de novo: cada volta conta uma vez só
+  if (Math.floor(c.dist) <= (c.vMax || 0)) return;
+  c.vMax = Math.floor(c.dist);
   c.volta = Math.floor(c.dist);
   const tv = S.t - c.tIni; c.tIni = S.t;
   if (c.volta > 1 && tv > 0 && !S.sc && c.parado <= 0) { c.ultima = tv; if (tv < c.melhor) c.melhor = tv; if (tv < S.melhorVolta.t && c.volta > 1) S.melhorVolta = { t: tv, id: c.id }; }
   c.idade++;
+  if (c.meu) registraVolta(S, c);
   c.uso += MODOS[c.modo].desg * (1.15 - c.p.pneus / 400) * (S.sc ? 0.4 : 1);
   if (c.modoAte && c.volta >= c.modoAte) { c.modo = 'normal'; c.modoAte = 0; if (c.meu) msg(S, 'Modo de volta ao normal.', '', true); }
   // fim de corrida
@@ -189,7 +194,7 @@ function cruzaLinha(S, c) {
     c.pitAte = S.t + perda + S.T * 0.6; // janela em que a tela sinaliza a parada
     if (!c.meu) msg(S, `${c.p.sob} para no box: ${PNEUS[de].nome.toLowerCase()} → ${PNEUS[pn].nome.toLowerCase()}${c.pits > 1 ? ` (${c.pits}ª parada)` : ''}.`, 'box');
     if (!c.meu) c.alvoPit = (S.cat === 'base' || S.sprint) && pn !== 'I' ? 1e9 : vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
-    if (c.meu) msg(S, `Box! Pneus ${PNEUS[pn].nome.toLowerCase()}s, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true);
+    if (c.meu) { msg(S, `Box! Pneus ${PNEUS[pn].nome.toLowerCase()}s, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true); S.rel.paradas.push({ volta: c.volta, de, para: pn, perda, sc: !!S.sc, posAntes: posicaoDe(S, c), usoSaida: S.rel.ultUso }); }
   }
   c.ruido = rnd(-1, 1) * (1 - c.p.cons / 100) * 0.8;
   c.v = 1 / (tempoVolta(S, c) + c.ruido);
@@ -341,7 +346,27 @@ function checaRadio(S) {
   return null;
 }
 // escolha automática (pular / simular): segue a recomendação
-function decideAuto(S, ev) { const o = ev.ops[ev.rec] || ev.ops[0]; o.f(); S.decisoes++; }
+function decideAuto(S, ev) { const o = ev.ops[ev.rec] || ev.ops[0]; o.f(); S.decisoes++; anotaDecisao(S, ev, o); }
+function anotaDecisao(S, ev, o) { if (S.rel) S.rel.decisoes.push({ volta: S.voltaLider, quem: ev.quem, titulo: ev.titulo || '', escolha: String(o.t).replace(/["“”]/g, ''), rec: ev.rec == null ? null : ev.ops.indexOf(o) === ev.rec }); }
+// posição atual de um carro
+function posicaoDe(S, c) { return S.carros.filter(x => !x.dnf).sort((a, b) => (b.fim - a.fim) || (b.fim && a.fim ? a.tFim - b.tFim : b.dist - a.dist)).indexOf(c) + 1; }
+// relatório do seu carro: uma linha por volta, para a análise depois da corrida
+function registraVolta(S, c) {
+  const r = S.rel, v = vidaPneu(S.cat, S.circ, c.pneu), perdaPn = PERDA_PNEU[S.cat][c.pneu] * Math.min(1, c.uso / v), cliff = c.uso > v ? (c.uso - v) * (S.cat === 'base' ? 0.5 : 0.9) : 0;
+  r.voltas.push({ v: c.volta, pos: posicaoDe(S, c), pn: c.pneu, dz: Math.round(c.uso / v * 100), modo: c.modo, sc: !!S.sc });
+  r.perdaPneu += perdaPn; r.perdaCliff += cliff; if (cliff > 0) r.voltasCliff++;
+  if (c.modo === 'ataque') r.ataque++; else if (c.modo === 'poupar') r.poupar++;
+  r.ultUso = Math.round(c.uso / v * 100);
+  const p = r.paradas[r.paradas.length - 1]; if (p && p.posDepois == null && c.parado <= 0 && c.volta > p.volta) p.posDepois = posicaoDe(S, c);
+}
+// projeção: onde o seu carro volta se parar agora
+function projecaoBox(S, c) {
+  const perda = CATS[S.cat].pit * (S.sc ? 0.55 : 1) + 0.4;
+  const outros = S.carros.filter(x => !x.dnf && !x.fim && x !== c).map(x => ({ x, g: (c.dist - x.dist) * S.T - perda }));
+  const frente = outros.filter(o => o.g < 0).sort((a, b) => b.g - a.g), tras = outros.filter(o => o.g >= 0).sort((a, b) => a.g - b.g);
+  const v = vidaPneu(S.cat, S.circ, c.pneu), perdaAgora = PERDA_PNEU[S.cat][c.pneu] * Math.min(1, c.uso / v) + (c.uso > v ? (c.uso - v) * (S.cat === 'base' ? 0.5 : 0.9) : 0);
+  return { pos: S.carros.filter(x => x.fim).length + frente.length + 1, perda, frente: frente[0] && { x: frente[0].x, gap: -frente[0].g }, tras: tras[0] && { x: tras[0].x, gap: tras[0].g }, perdaAgora };
+}
 function simulaInteira(S, auto = true) {
   let guard = 0;
   while (!corridaAcabou(S) && guard++ < 200000) {

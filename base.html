@@ -250,6 +250,17 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 .atrib .mb{flex:1;height:6px;background:#223042;border-radius:3px;overflow:hidden;max-width:160px}.atrib .mb i{display:block;height:100%;background:var(--amb)}.atrib b{font:700 14px var(--mono);min-width:2ch}.atrib small{color:var(--sub);font-size:12px}
 .evo-c li{grid-template-columns:6px minmax(0,1fr) auto 3.4em}.evo-p li{grid-template-columns:6px minmax(0,1fr) auto}.evo-p small{display:block;color:var(--sub);font-size:12.5px}.evo-c em{text-align:right;font:600 13px var(--mono)}
 .tab em.sobe{color:#7df0a8}.tab em.desce{color:#ff8a80}
+/* ---------- ritmo da corrida, estratégia e relatório ---------- */
+.chip.lento{border-color:#a35bf0;color:#e3ccff;background:#24123a}
+.c-hud .estr{color:#cfe3ff}.c-hud .estr b{color:#8fd8ff}.c-hud .estr.quente{color:#ffd28a}.c-hud .estr.quente b{color:#ffb000}
+.dur-ops{border:1px solid var(--linha);border-radius:12px;padding:10px 14px;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.dur-ops legend{font:700 17px var(--cond);letter-spacing:.04em;padding:0 6px}.dur-ops label{display:flex;gap:6px;align-items:center;min-height:40px;cursor:pointer}.dur-ops input{accent-color:var(--amb);width:18px;height:18px}.dur-ops label small{color:var(--sub)}.dur-ops>small{flex-basis:100%}
+.relat{border:1px solid var(--linha);border-radius:12px;padding:12px 16px;margin:14px 0;background:var(--painel2)}.relat h3{margin:0 0 6px}.relat .chave{font-size:16px;margin:4px 0 10px}
+.relat ul{margin:0;padding-left:18px}.relat li{margin:4px 0}.relat .graf{display:flex;align-items:flex-end;gap:2px;height:60px;margin:8px 0 2px}.relat .graf i{flex:1;background:#2c5a85;border-radius:2px 2px 0 0;min-width:2px}.relat .graf i.pit{background:#3aa0ff}.relat .graf i.sc{background:#ffd21f}
+/* ---------- guia ---------- */
+.guia{max-width:1180px;margin:0 auto 12px;background:#152a1f;border:1px solid #2ecc71;border-radius:12px;padding:10px 16px}.guia p{margin:4px 0 8px;font-size:15.5px;line-height:1.5}.guia .k{color:#7df0a8}.guia .ops{display:flex;gap:8px;flex-wrap:wrap}
+.guia-dec .dec-card{border-color:#2ecc71}.guia-dec .k{color:#7df0a8}
+.guia-op{display:flex;gap:8px;align-items:center;min-height:40px;font-size:15px;color:var(--sub);cursor:pointer}.guia-op input{accent-color:var(--amb);width:18px;height:18px}
 /* ---------- tela inicial ---------- */
 .abre{position:relative;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:22px 34px;align-items:start;padding:22px 0 30px}
 .abre-esq,.abre-dir{display:grid;gap:22px;align-content:start}
@@ -320,11 +331,12 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 /*MOTOR*/
 /*CORRIDA*/
 /*PNEUSFDS*/
+/*GUIA*/
 /*RADIO*/
 /*AOVIVO*/
 /*QUALI*/
 /*TELAS*/
-carregaRadio(); setTimeout(carregaRadio, 1000); setTimeout(carregaRadio, 3500);
+ligaContador(); carregaRadio(); setTimeout(carregaRadio, 1000); setTimeout(carregaRadio, 3500);
 window.__bb = { G: () => G, novaCarreira, telaInicio, telaCentral, comeca, CIRC, simulaRapido, fimDeSemana, CIRCUITOS, FATOR_VOLTA, novaQuali, simulaQualiInteira, piloto, tempoFmt, intencaoCorrida, intencaoQuali, escolheOpcao, RADIO, RV };
 telaInicio();
 }

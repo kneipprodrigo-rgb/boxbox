@@ -271,7 +271,7 @@ function telaQuali(cfg, aoFim) {
     <div class="c-dec oculto" id="qEntre"></div>
   </section>`;
   window.scrollTo(0, 0);
-  let vel = 1, velAntes = null, vivo = true, pausaRadio = false, ultimo = performance.now(), acum = 1, nMsg = 0, dlg = false;
+  let vel = 1, velAntes = null, vivo = true, pausaRadio = false, pausaGuia = guiaBloqueia('qualiVivo', () => { pausaGuia = false; ultimo = performance.now(); }), ultimo = performance.now(), acum = 1, nMsg = 0, dlg = false;
   const cv = $('#cCv'), ctx = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = 640 * dpr; cv.height = 400 * dpr; ctx.scale(dpr, dpr);
   const marcaVel = () => document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.v === vel));
@@ -454,7 +454,7 @@ function telaQuali(cfg, aoFim) {
   function quadro(agora) {
     if (!vivo || !cv.isConnected) return;
     const dt = Math.min(0.1, (agora - ultimo) / 1000); ultimo = agora;
-    if (!Q.pausaEntre && !pausaRadio) {
+    if (!Q.pausaEntre && !pausaRadio && !pausaGuia) {
       if ($('#qLenta').checked) {
         if (c0.estado === 'lancada' && vel > 1 && velAntes === null) { velAntes = vel; vel = 1; marcaVel(); }
         if (c0.estado !== 'lancada' && velAntes !== null) { vel = velAntes; velAntes = null; marcaVel(); }

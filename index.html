@@ -250,6 +250,17 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 .atrib .mb{flex:1;height:6px;background:#223042;border-radius:3px;overflow:hidden;max-width:160px}.atrib .mb i{display:block;height:100%;background:var(--amb)}.atrib b{font:700 14px var(--mono);min-width:2ch}.atrib small{color:var(--sub);font-size:12px}
 .evo-c li{grid-template-columns:6px minmax(0,1fr) auto 3.4em}.evo-p li{grid-template-columns:6px minmax(0,1fr) auto}.evo-p small{display:block;color:var(--sub);font-size:12.5px}.evo-c em{text-align:right;font:600 13px var(--mono)}
 .tab em.sobe{color:#7df0a8}.tab em.desce{color:#ff8a80}
+/* ---------- ritmo da corrida, estratégia e relatório ---------- */
+.chip.lento{border-color:#a35bf0;color:#e3ccff;background:#24123a}
+.c-hud .estr{color:#cfe3ff}.c-hud .estr b{color:#8fd8ff}.c-hud .estr.quente{color:#ffd28a}.c-hud .estr.quente b{color:#ffb000}
+.dur-ops{border:1px solid var(--linha);border-radius:12px;padding:10px 14px;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.dur-ops legend{font:700 17px var(--cond);letter-spacing:.04em;padding:0 6px}.dur-ops label{display:flex;gap:6px;align-items:center;min-height:40px;cursor:pointer}.dur-ops input{accent-color:var(--amb);width:18px;height:18px}.dur-ops label small{color:var(--sub)}.dur-ops>small{flex-basis:100%}
+.relat{border:1px solid var(--linha);border-radius:12px;padding:12px 16px;margin:14px 0;background:var(--painel2)}.relat h3{margin:0 0 6px}.relat .chave{font-size:16px;margin:4px 0 10px}
+.relat ul{margin:0;padding-left:18px}.relat li{margin:4px 0}.relat .graf{display:flex;align-items:flex-end;gap:2px;height:60px;margin:8px 0 2px}.relat .graf i{flex:1;background:#2c5a85;border-radius:2px 2px 0 0;min-width:2px}.relat .graf i.pit{background:#3aa0ff}.relat .graf i.sc{background:#ffd21f}
+/* ---------- guia ---------- */
+.guia{max-width:1180px;margin:0 auto 12px;background:#152a1f;border:1px solid #2ecc71;border-radius:12px;padding:10px 16px}.guia p{margin:4px 0 8px;font-size:15.5px;line-height:1.5}.guia .k{color:#7df0a8}.guia .ops{display:flex;gap:8px;flex-wrap:wrap}
+.guia-dec .dec-card{border-color:#2ecc71}.guia-dec .k{color:#7df0a8}
+.guia-op{display:flex;gap:8px;align-items:center;min-height:40px;font-size:15px;color:var(--sub);cursor:pointer}.guia-op input{accent-color:var(--amb);width:18px;height:18px}
 /* ---------- tela inicial ---------- */
 .abre{position:relative;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:22px 34px;align-items:start;padding:22px 0 30px}
 .abre-esq,.abre-dir{display:grid;gap:22px;align-content:start}
@@ -394,6 +405,8 @@ const VIDA_PNEU = { mundial: { M: 20, D: 30, H: 40, I: 34 }, acesso: { M: 12, D:
 const PERDA_PNEU = { mundial: { M: 1.8, D: 1.5, H: 1.2, I: 1.4 }, acesso: { M: 2.4, D: 2.0, H: 1.7, I: 1.8 }, base: { M: 2.0, D: 2.0, H: 2.0, I: 1.8 } };
 // Duração de uma corrida em 1x, em segundos reais
 const DUR_CORRIDA = { mundial: 150, acesso: 110, base: 90 };
+// duração da corrida ao vivo em 1x: curta (a original), normal (o dobro) ou longa (quatro vezes)
+const FATOR_DUR = { curta: 1, normal: 2, longa: 4 };
 // Calendários de 2026: F1 com os 24 GPs anunciados; F2 com as 14 etapas originais mais Miami e Montreal
 // (que entraram no lugar de Bahrein e Jidá); F3 com as 10 etapas anunciadas.
 const CALENDARIO = {
@@ -416,13 +429,14 @@ const EQUIPES0 = {
     ['Trident', '#1b3c8c', '#cfd8e3', 68], ['Hitech', '#b10d2a', '#ffffff', 67], ['Prema Racing', '#e10600', '#ffffff', 65],
     ['AIX Racing', '#00a99d', '#111111', 64], ['Van Amersfoort Racing', '#f28c00', '#003b8e', 63]],
   base: [['Campos Racing', '#ffc20e', '#c8102e', 70], ['Trident', '#1b3c8c', '#cfd8e3', 68], ['Van Amersfoort Racing', '#f28c00', '#003b8e', 66],
-    ['ART Grand Prix', '#e6e6e6', '#111111', 65], ['Prema Racing', '#e10600', '#ffffff', 65], ['Rodin Motorsport', '#2f2f2f', '#f4d000', 64],
-    ['MP Motorsport', '#ff6b00', '#1c2b4a', 63], ['Hitech', '#b10d2a', '#ffffff', 62], ['DAMS Lucas Oil', '#0057b8', '#e4002b', 61], ['AIX Racing', '#00a99d', '#111111', 60]],
+    ['ART Grand Prix', '#e6e6e6', '#111111', 65], ['Prema Racing', '#e10600', '#ffffff', 63], ['Rodin Motorsport', '#2f2f2f', '#f4d000', 65],
+    ['MP Motorsport', '#ff6b00', '#1c2b4a', 64], ['Hitech', '#b10d2a', '#ffffff', 62], ['DAMS Lucas Oil', '#0057b8', '#e4002b', 61], ['AIX Racing', '#00a99d', '#111111', 60]],
 };
 
 // Pilotos reais de 2026 (F1 e F2), na ordem das equipes acima.
 // [nome, sobrenome, país, ano de nascimento, número, código, ritmo, constância, chuva, pneus, agressividade]
-// As notas são do jogo, estimadas pelos resultados de 2026 (F2: classificação depois de Baku); a F3 usa pilotos fictícios (boa parte do grid real tem menos de 18 anos).
+// As notas são do jogo, estimadas pelos resultados de 2026 (F2: classificação depois de Baku; F3: campeonato de 2026, com Ugochukwu campeão,
+// Slater vice e Taponen em 3º). Dos pilotos reais o jogo guarda só dados esportivos: nome, país, ano de nascimento, número e equipe.
 const PILOTOS0 = {
   mundial: [
     [['Kimi', 'Antonelli', 'ITA', 2006, 12, 'ANT', 95, 88, 84, 86, 63], ['George', 'Russell', 'GBR', 1998, 63, 'RUS', 93, 90, 86, 87, 60]],
@@ -449,6 +463,19 @@ const PILOTOS0 = {
     [['Sebastián', 'Montoya', 'COL', 2005, 11, 'MTY', 71, 72, 72, 72, 58], ['Mari', 'Boya', 'ESP', 2004, 12, 'BOY', 69, 70, 70, 72, 58]],
     [['Emerson', 'Fittipaldi', 'BRA', 2007, 20, 'FIT', 71, 70, 70, 72, 60], ['Cian', 'Shields', 'GBR', 2005, 21, 'SHI', 68, 68, 68, 70, 58]],
     [['Nicolás', 'Varrone', 'ARG', 2000, 22, 'VAR', 69, 70, 70, 72, 60], ['Rafael', 'Villagómez', 'MEX', 2001, 23, 'VIL', 72, 74, 72, 74, 56]],
+  ],
+  // F3 2026 (lista de inscritos da temporada; só dados esportivos: nome, país, ano de nascimento, número)
+  base: [
+    [['Ugo', 'Ugochukwu', 'EUA', 2007, 2, 'UGO', 80, 81, 77, 79, 60], ['Théophile', 'Naël', 'FRA', 2007, 1, 'NAE', 77, 78, 74, 76, 60], ['Ernesto', 'Rivera', 'MEX', 2008, 3, 'RIV', 75, 76, 72, 74, 60]],
+    [['Freddie', 'Slater', 'GBR', 2008, 5, 'SLA', 80, 81, 77, 79, 60], ['Noah', 'Strømsted', 'DEN', 2007, 4, 'STM', 76, 77, 73, 75, 60], ['Matteo', 'De Palo', 'ITA', 2007, 6, 'DPA', 70, 71, 67, 69, 60]],
+    [['Bruno', 'del Pino', 'ESP', 2006, 16, 'DPI', 75, 76, 72, 74, 60], ['Hiyu', 'Yamakoshi', 'JPN', 2006, 14, 'YAM', 74, 75, 71, 73, 60], ['Enzo', 'Deligny', 'FRA', 2008, 15, 'DEL', 73, 74, 70, 72, 60]],
+    [['Taito', 'Kato', 'JPN', 2007, 10, 'KAT', 73, 74, 70, 72, 60], ['Maciej', 'Gładysz', 'POL', 2008, 11, 'GLA', 71, 72, 68, 70, 60], ['Kanato', 'Le', 'JPN', 2007, 12, 'KLE', 68, 69, 65, 67, 60]],
+    [['James', 'Wharton', 'AUS', 2006, 21, 'WHA', 71, 72, 68, 70, 60], ['Louis', 'Sharp', 'NZL', 2007, 20, 'SHA', 68, 69, 65, 67, 60], ['José', 'Garfias', 'MEX', 2004, 22, 'GAR', 67, 68, 64, 66, 60]],
+    [['Brando', 'Badoer', 'ITA', 2006, 18, 'BAD', 75, 76, 72, 74, 60], ['Pedro', 'Clerot', 'BRA', 2006, 17, 'CLE', 74, 75, 71, 73, 60], ['Christian', 'Ho', 'SGP', 2006, 19, 'CHO', 67, 68, 64, 66, 60]],
+    [['Tuukka', 'Taponen', 'FIN', 2006, 8, 'TAP', 76, 77, 73, 75, 60], ['Alessandro', 'Giusti', 'FRA', 2006, 9, 'GIU', 71, 72, 68, 70, 60], ['Mattia', 'Colnaghi', 'ARG', 2008, 7, 'COL', 69, 70, 66, 68, 60]],
+    [['Jin', 'Nakamura', 'JPN', 2005, 25, 'NAK', 72, 73, 69, 71, 60], ['Fionn', 'McLaughlin', 'IRL', 2007, 24, 'MCL', 68, 69, 65, 67, 60], ['Michael', 'Shin', 'KOR', 2004, 23, 'SHN', 66, 67, 63, 65, 60]],
+    [['Gerrard', 'Xie', 'CHN', 2006, 31, 'XIE', 71, 72, 68, 70, 60], ['Nicola', 'Lacorte', 'ITA', 2007, 29, 'LAC', 68, 69, 65, 67, 60], ['Nandhavud', 'Bhirombhakdi', 'THA', 2006, 30, 'BHI', 66, 67, 63, 65, 60]],
+    [['Brad', 'Benavides', 'EUA', 2001, 26, 'BNV', 67, 68, 64, 66, 60], ['Yevan', 'David', 'SRI', 2007, 27, 'DAV', 66, 67, 63, 65, 60], ['Fernando', 'Barrichello', 'BRA', 2005, 28, 'BAR', 66, 67, 63, 65, 60]]
   ],
 };
 
@@ -579,6 +606,8 @@ function mundoNovo(ano) {
   }
   return { P, E };
 }
+// preferências do jogador guardadas no save
+const opcoes = () => (G.opc ??= { duracao: 'normal', lento: true });
 const pilotosCat = cat => Object.values(G.P).filter(p => p.cat === cat && p.eq);
 const equipesCat = cat => Object.values(G.E).filter(e => e.cat === cat);
 const equipe = id => G.E[id];
@@ -974,7 +1003,8 @@ function novaCorrida(cfg) {
   const S = {
     sprint, obrig: cat.obrig && !sprint, cat: cfg.cat, circ, L, T, t: 0, carros: [], msgs: [], fimLider: false, w: 0, clima, sc: null, scFeito: 0,
     meu: cfg.meu, comp: cfg.comp, decisoes: 0, feitos: {}, ordemFim: [], scPlan: R() < circ.sc * 0.45 ? rint(2, L - 3) : -1,
-    voltaLider: 0, melhorVolta: { t: 1e9, id: null }, estrat: G.eng.st.estrategia, chuvaRadar: chove ? ini : null, jogos: cfg.jogos || null, largou: false,
+    duracao: cfg.duracao || 'normal', voltaLider: 0, melhorVolta: { t: 1e9, id: null }, estrat: G.eng.st.estrategia, chuvaRadar: chove ? ini : null, jogos: cfg.jogos || null, largou: false,
+    rel: { voltas: [], paradas: [], decisoes: [], perdaPneu: 0, perdaCliff: 0, voltasCliff: 0, ataque: 0, poupar: 0, ultUso: 0, scGanho: 0 },
   };
   const comps = compostos(cfg.cat, circ);
   cfg.grid.forEach((id, i) => {
@@ -1089,10 +1119,14 @@ function chamaSC(S, chance) {
   msg(S, 'SAFETY CAR na pista!', 'sc');
 }
 function cruzaLinha(S, c) {
+  // um carro empurrado para trás na briga pode cruzar a mesma linha de novo: cada volta conta uma vez só
+  if (Math.floor(c.dist) <= (c.vMax || 0)) return;
+  c.vMax = Math.floor(c.dist);
   c.volta = Math.floor(c.dist);
   const tv = S.t - c.tIni; c.tIni = S.t;
   if (c.volta > 1 && tv > 0 && !S.sc && c.parado <= 0) { c.ultima = tv; if (tv < c.melhor) c.melhor = tv; if (tv < S.melhorVolta.t && c.volta > 1) S.melhorVolta = { t: tv, id: c.id }; }
   c.idade++;
+  if (c.meu) registraVolta(S, c);
   c.uso += MODOS[c.modo].desg * (1.15 - c.p.pneus / 400) * (S.sc ? 0.4 : 1);
   if (c.modoAte && c.volta >= c.modoAte) { c.modo = 'normal'; c.modoAte = 0; if (c.meu) msg(S, 'Modo de volta ao normal.', '', true); }
   // fim de corrida
@@ -1117,7 +1151,7 @@ function cruzaLinha(S, c) {
     c.pitAte = S.t + perda + S.T * 0.6; // janela em que a tela sinaliza a parada
     if (!c.meu) msg(S, `${c.p.sob} para no box: ${PNEUS[de].nome.toLowerCase()} → ${PNEUS[pn].nome.toLowerCase()}${c.pits > 1 ? ` (${c.pits}ª parada)` : ''}.`, 'box');
     if (!c.meu) c.alvoPit = (S.cat === 'base' || S.sprint) && pn !== 'I' ? 1e9 : vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
-    if (c.meu) msg(S, `Box! Pneus ${PNEUS[pn].nome.toLowerCase()}s, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true);
+    if (c.meu) { msg(S, `Box! Pneus ${PNEUS[pn].nome.toLowerCase()}s, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true); S.rel.paradas.push({ volta: c.volta, de, para: pn, perda, sc: !!S.sc, posAntes: posicaoDe(S, c), usoSaida: S.rel.ultUso }); }
   }
   c.ruido = rnd(-1, 1) * (1 - c.p.cons / 100) * 0.8;
   c.v = 1 / (tempoVolta(S, c) + c.ruido);
@@ -1269,7 +1303,27 @@ function checaRadio(S) {
   return null;
 }
 // escolha automática (pular / simular): segue a recomendação
-function decideAuto(S, ev) { const o = ev.ops[ev.rec] || ev.ops[0]; o.f(); S.decisoes++; }
+function decideAuto(S, ev) { const o = ev.ops[ev.rec] || ev.ops[0]; o.f(); S.decisoes++; anotaDecisao(S, ev, o); }
+function anotaDecisao(S, ev, o) { if (S.rel) S.rel.decisoes.push({ volta: S.voltaLider, quem: ev.quem, titulo: ev.titulo || '', escolha: String(o.t).replace(/["“”]/g, ''), rec: ev.rec == null ? null : ev.ops.indexOf(o) === ev.rec }); }
+// posição atual de um carro
+function posicaoDe(S, c) { return S.carros.filter(x => !x.dnf).sort((a, b) => (b.fim - a.fim) || (b.fim && a.fim ? a.tFim - b.tFim : b.dist - a.dist)).indexOf(c) + 1; }
+// relatório do seu carro: uma linha por volta, para a análise depois da corrida
+function registraVolta(S, c) {
+  const r = S.rel, v = vidaPneu(S.cat, S.circ, c.pneu), perdaPn = PERDA_PNEU[S.cat][c.pneu] * Math.min(1, c.uso / v), cliff = c.uso > v ? (c.uso - v) * (S.cat === 'base' ? 0.5 : 0.9) : 0;
+  r.voltas.push({ v: c.volta, pos: posicaoDe(S, c), pn: c.pneu, dz: Math.round(c.uso / v * 100), modo: c.modo, sc: !!S.sc });
+  r.perdaPneu += perdaPn; r.perdaCliff += cliff; if (cliff > 0) r.voltasCliff++;
+  if (c.modo === 'ataque') r.ataque++; else if (c.modo === 'poupar') r.poupar++;
+  r.ultUso = Math.round(c.uso / v * 100);
+  const p = r.paradas[r.paradas.length - 1]; if (p && p.posDepois == null && c.parado <= 0 && c.volta > p.volta) p.posDepois = posicaoDe(S, c);
+}
+// projeção: onde o seu carro volta se parar agora
+function projecaoBox(S, c) {
+  const perda = CATS[S.cat].pit * (S.sc ? 0.55 : 1) + 0.4;
+  const outros = S.carros.filter(x => !x.dnf && !x.fim && x !== c).map(x => ({ x, g: (c.dist - x.dist) * S.T - perda }));
+  const frente = outros.filter(o => o.g < 0).sort((a, b) => b.g - a.g), tras = outros.filter(o => o.g >= 0).sort((a, b) => a.g - b.g);
+  const v = vidaPneu(S.cat, S.circ, c.pneu), perdaAgora = PERDA_PNEU[S.cat][c.pneu] * Math.min(1, c.uso / v) + (c.uso > v ? (c.uso - v) * (S.cat === 'base' ? 0.5 : 0.9) : 0);
+  return { pos: S.carros.filter(x => x.fim).length + frente.length + 1, perda, frente: frente[0] && { x: frente[0].x, gap: -frente[0].g }, tras: tras[0] && { x: tras[0].x, gap: tras[0].g }, perdaAgora };
+}
 function simulaInteira(S, auto = true) {
   let guard = 0;
   while (!corridaAcabou(S) && guard++ < 200000) {
@@ -1349,6 +1403,67 @@ function largadaRecomendada(cat, circ, js, sprint) {
   else if (cat === 'mundial') pn = opc.includes('D') && novos(js, 'D') ? 'D' : opc.includes('H') && novos(js, 'H') ? 'H' : opc.includes('D') ? 'D' : opc[0];
   else pn = opc[opc.length - 1]; // F2: larga de option e troca para o prime
   return melhorJogo(js, pn);
+}
+
+/* ===================== GUIA DA PRIMEIRA CORRIDA ===================== */
+// Apresenta um sistema por vez, na ordem em que eles aparecem no primeiro fim de semana.
+const GUIA = (() => { const g = { on: false, vistos: [], concluido: false }; try { Object.assign(g, JSON.parse(localStorage.getItem('boxbox_guia') || '{}')); } catch (e) { } return g; })();
+function salvaGuia() { try { localStorage.setItem('boxbox_guia', JSON.stringify(GUIA)); } catch (e) { } }
+const TEXTO_GUIA = {
+  central: ['Sua central', 'Você é o engenheiro de corrida: o piloto pilota, você decide. Daqui você vai para cada fim de semana; as abas embaixo mostram o campeonato, a evolução de pilotos e carros e as suas relações com o piloto e o chefe. Clique em <b>Ir para o fim de semana</b>.'],
+  acerto: ['Acerto e pneus', 'Escolha a asa e o balanço a partir do que o piloto conta: acertar os dois deixa o carro mais rápido o fim de semana inteiro. Embaixo estão os jogos de pneus que a regra dá. Na dúvida, fique com o <b>recomendado</b>.'],
+  quali: ['Classificação', 'Assista <b>ao vivo</b> para decidir quando o piloto sai do box: no fim a pista está mais rápida, mas tem mais tráfego. Se preferir ir direto, use a opção de resolver numa volta só.'],
+  qualiVivo: ['Classificação ao vivo', '<b>Mandar para a pista</b> tira o carro do box. Antes, escolha <b>1 ou 2 voltas</b> rápidas e se ele faz <b>volta limpa</b> (sem risco) ou vai <b>no limite</b> (mais rápido, mas pode errar). Cada saída gasta um jogo de pneus. Na torre, a linha vermelha separa quem está sendo eliminado.'],
+  grid: ['Antes da largada', 'Escolha o <b>pneu de largada</b> (o recomendado já vem marcado) e a <b>duração</b> da corrida ao vivo. A normal é um bom começo.'],
+  corrida: ['Na corrida', '<b>Poupar, Normal e Ataque</b> mudam o ritmo (atacar gasta mais pneu). <b>BOX</b> chama o piloto na próxima volta, e o painel embaixo à esquerda mostra <b>onde ele voltaria</b> se parasse agora. Quando o rádio fizer uma pergunta, a corrida para e espera você. Dá para acelerar com 2x, 4x e 8x.'],
+  pneu: ['Hora de pensar no box', 'O pneu passou de 60%. Olhe a linha <b>Box agora</b> no painel: ela mostra em que posição o piloto voltaria e quem fica à frente e atrás. Pare antes de passar de 100%: daí em diante o pneu perde muito tempo por volta.'],
+  resultado: ['Depois da corrida', 'A <b>análise da corrida</b> mostra o que mais pesou no resultado e o que dava para fazer diferente. É assim que você melhora de uma corrida para a outra. Pronto: o guia acaba aqui. Dá para revê-lo pela central quando quiser.']
+};
+const guiaPendente = id => GUIA.on && !GUIA.vistos.includes(id);
+function marcaGuia(id) {
+  if (!GUIA.vistos.includes(id)) GUIA.vistos.push(id);
+  if (id === 'resultado' && !GUIA.concluido) { GUIA.concluido = true; GUIA.on = false; evento('guia-concluido'); }
+  salvaGuia();
+}
+// cartão do guia dentro da página (não bloqueia)
+function guiaHTML(id) {
+  if (!guiaPendente(id)) return '';
+  const [t, txt] = TEXTO_GUIA[id];
+  return `<div class="guia" data-guia="${id}" role="note"><span class="k">Guia · ${t}</span><p>${txt}</p><div class="ops"><button type="button" class="bt mini am" data-guia-ok>Entendi</button><button type="button" class="bt mini cl" data-guia-fim>Desligar o guia</button></div></div>`;
+}
+function ligaGuia() {
+  document.querySelectorAll('[data-guia]').forEach(el => {
+    const id = el.dataset.guia;
+    el.querySelector('[data-guia-ok]').onclick = () => { marcaGuia(id); el.remove(); };
+    el.querySelector('[data-guia-fim]').onclick = () => { GUIA.on = false; salvaGuia(); document.querySelectorAll('[data-guia]').forEach(x => x.remove()); };
+  });
+}
+// cartão que pausa a corrida ou a classificação até o jogador ler
+function guiaBloqueia(id, aoFechar) {
+  if (!guiaPendente(id)) return false;
+  const [t, txt] = TEXTO_GUIA[id], d = document.createElement('div');
+  d.className = 'c-dec guia-dec';
+  d.innerHTML = `<div class="dec-card" role="dialog" aria-modal="true" aria-labelledby="gTit"><span class="k">Guia</span><h3 id="gTit">${t}</h3><p>${txt}</p><div class="dec-ops"><button type="button" class="bt am" data-ok>Entendi, continuar</button><button type="button" class="bt cl" data-fim>Desligar o guia</button></div></div>`;
+  (document.querySelector('.corrida') || document.body).appendChild(d);
+  const fecha = () => { d.remove(); aoFechar(); };
+  d.querySelector('[data-ok]').onclick = () => { marcaGuia(id); fecha(); };
+  d.querySelector('[data-fim]').onclick = () => { GUIA.on = false; salvaGuia(); fecha(); };
+  setTimeout(() => d.querySelector('[data-ok]').focus({ preventScroll: true }), 30);
+  return true;
+}
+
+/* ===================== MEDIÇÃO DE USO ===================== */
+// Contagem anônima de visitas e de marcos do jogo (GoatCounter: sem cookies e sem dados pessoais).
+// Só funciona no site publicado no GitHub Pages e só depois de preencher o endereço da conta abaixo.
+const GOATCOUNTER = 'https://boxbox.goatcounter.com/count';
+function ligaContador() {
+  if (!GOATCOUNTER || !/github\.io$/.test(location.hostname) || document.querySelector('script[data-goatcounter]')) return;
+  const s = document.createElement('script');
+  s.async = true; s.src = 'https://gc.zgo.at/count.js'; s.dataset.goatcounter = GOATCOUNTER;
+  document.head.appendChild(s);
+}
+function evento(nome) {
+  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'evento/' + nome, title: nome, event: true }); } catch (e) { }
 }
 
 /* ===================== RÁDIO POR VOZ ===================== */
@@ -1630,8 +1745,9 @@ function corridaAoVivo(S, aoFim) {
   $('#tela').innerHTML = `<section class="corrida" aria-label="Corrida ao vivo">
     <div class="c-topo">
       <div class="c-tit"><span class="k">${esc(circ.gp)} · ${S.sprint ? 'Sprint' : G.cat === 'mundial' ? esc(circ.pista) : 'Corrida principal'}</span><b id="cVolta">Largada</b></div>
-      <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span><span class="chip pitc oculto" id="cPit" aria-live="polite"></span></div>
+      <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span><span class="chip pitc oculto" id="cPit" aria-live="polite"></span><span class="chip lento oculto" id="cLento"></span></div>
       <div class="c-vel" role="group" aria-label="Velocidade">${[1, 2, 4, 8].map(v => `<button type="button" class="bt mini" data-v="${v}" aria-pressed="${v === 1}">${v}x</button>`).join('')}
+        <label class="q-lenta" title="Desacelera sozinho no safety car, na janela de box, na chuva e nas últimas voltas"><input type="checkbox" id="cAutoLento" ${opcoes().lento ? 'checked' : ''}> câmera lenta nos momentos-chave</label>
         <button type="button" class="bt mini cl r-tog" id="cRadio" aria-pressed="${RADIO.on}">Rádio por voz</button><button type="button" class="bt mini cl" id="cPula">Pular para o fim</button>${document.fullscreenEnabled ? '<button type="button" class="bt mini cl" id="cFull">Tela cheia</button>' : ''}</div>
     </div>
     <div class="c-corpo">
@@ -1657,7 +1773,7 @@ function corridaAoVivo(S, aoFim) {
   cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
   const pi = pista(circ), BOXD = pi.box * (pi.larg / 2 + 5), CL = Math.max(9, Math.min(13, pi.larg * 0.9)), CW = CL * 0.52;
   // largada: as cinco luzes acendem uma a uma e apagam; a arrancada roda em câmera lenta
-  let luzes = window.__VEL === 0 ? null : { t0: null, hold: rnd(0.5, 1.5), n: 0 }, apagou = 0;
+  let luzes = window.__VEL === 0 ? null : { t0: null, hold: rnd(0.5, 1.5), n: 0 }, apagou = 0, pausaGuia = false;
   let vel = 1, vivo = true, pausa = null, pausaRadio = false, escolheAtual = null, tPrev = performance.now(), ultDom = 0, nMsg = 0, chuvaGotas = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H]);
   document.querySelectorAll('.c-vel [data-v]').forEach(b => b.onclick = () => { vel = +b.dataset.v; document.querySelectorAll('.c-vel [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   $('#cPula').onclick = () => { if (pausa) return; luzes = null; vivo = false; simulaInteira(S); termina(); };
@@ -1721,6 +1837,22 @@ function corridaAoVivo(S, aoFim) {
     const cs = compostos(S.cat, S.circ).filter(p => temJogo(S, c, p)), o = cs.filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p)));
     return o.length ? o[o.length - 1] : (precisa && cs.find(p => !c.usados.has(p))) || cs[0] || compostos(S.cat, S.circ)[0];
   }
+  // momentos-chave: a corrida desacelera sozinha para você decidir com calma
+  let scAntes = false, chuvaAntes = false, gastoAvisado = -1;
+  function marcaMomento(motivo, voltas = 1.2) { S.lentoAte = Math.max(S.lentoAte || 0, S.t + S.T * voltas); S.lentoMotivo = motivo; }
+  function momento() {
+    if (c.dnf || c.fim || S.fimLider) return null;
+    if (S.L - c.volta <= 2 && S.voltaLider >= 1) return 'últimas voltas';
+    return S.t < (S.lentoAte || 0) ? S.lentoMotivo : null;
+  }
+  function vigiaMomentos() {
+    if (S.sc && !scAntes) marcaMomento('safety car', 1.5); scAntes = !!S.sc;
+    const chove = S.w > 0.15; if (chove && !chuvaAntes) marcaMomento('chuva', 1.5); chuvaAntes = chove;
+    if (desgaste(S, c) >= 70 && gastoAvisado !== c.pits && S.L - c.volta > 3) { gastoAvisado = c.pits; marcaMomento('janela de box', 1.5); }
+    const m = momento(), el = $('#cLento'), on = !!m && $('#cAutoLento').checked;
+    el.classList.toggle('oculto', !on); el.textContent = on ? `Câmera lenta: ${m}` : '';
+  }
+  $('#cAutoLento').onchange = ev => { opcoes().lento = ev.target.checked; salva(); };
   // o muro avisa quando o carro logo à frente, o de trás ou o companheiro vão para o box
   const pitsAntes = Object.fromEntries(S.carros.map(x => [x.id, x.pits]));
   let ordAntes = null;
@@ -1730,6 +1862,7 @@ function corridaAoVivo(S, aoFim) {
       if (x.pits > pitsAntes[x.id] && !x.meu && !c.dnf && !c.fim && !S.fimLider) {
         const i0 = ref.indexOf(x), pn = PNEUS[x.pneu].nome.toLowerCase() + 's', velho = c.idade >= 6, resta = S.L - c.volta;
         const rel = i0 === m0 - 1 ? 'frente' : i0 === m0 + 1 ? 'tras' : x.id === S.comp ? 'comp' : null;
+        if (rel) marcaMomento('janela de box', 1.2);
         if (rel === 'frente') fala(`${x.p.sob}, logo à frente, foi para o box e pôs ${pn}.${velho && resta > 3 ? ' Podemos parar na próxima volta ou ficar fora e tentar o overcut.' : ''}`, 'muro');
         else if (rel === 'tras') fala(`${x.p.sob}, logo atrás, foi para o box e pôs ${pn}.${velho && resta > 3 ? ' É o undercut: para cobrir, temos que parar na próxima volta.' : ''}`, 'muro');
         else if (rel === 'comp') fala(`${x.p.sob}, nosso companheiro, parou e pôs ${pn}.`, 'muro');
@@ -1767,6 +1900,7 @@ function corridaAoVivo(S, aoFim) {
     else { calaRadio(); if (RV.ouvindo) abreMic(); }
     dom();
   };
+  if (luzes) { evento('corrida-ao-vivo'); if (guiaPendente('corrida')) { pausaGuia = true; guiaBloqueia('corrida', () => { pausaGuia = false; tPrev = performance.now(); }); } }
   ligaRadio($('#cRb'));
   function painelMeu() {
     const ord = ordemAtual(S), pos = ord.indexOf(c) + 1, fr = ord[pos - 2], tr = ord[pos];
@@ -1784,6 +1918,7 @@ function corridaAoVivo(S, aoFim) {
     $('#cHud').innerHTML = `<b>${esc(nomeP(c.p))}</b> <small>${esc(c.e.nome)} · #${c.p.num}</small>
       <span>${fr && !c.dnf ? `à frente: ${esc(fr.p.cod)} +${dg(fr, c)}s` : c.dnf ? '' : 'liderando'}${tr && !tr.dnf && !c.dnf ? ` · atrás: ${esc(tr.p.cod)} −${dg(c, tr)}s` : ''}</span>
       <span>Última ${tempoFmt(c.ultima)} · Melhor ${tempoFmt(c.melhor)} · ${c.pits} parada${c.pits === 1 ? '' : 's'}</span>
+      ${!c.dnf && !c.fim && S.largou ? (() => { const pj = projecaoBox(S, c), dz = desgaste(S, c), f1 = s => s.toFixed(1).replace('.', ','); return `<span class="estr${dz >= 65 ? ' quente' : ''}"><b>Box agora:</b> volta em P${pj.pos}${pj.frente ? ` · ${f1(pj.frente.gap)}s atrás de ${esc(pj.frente.x.p.cod)}` : ''}${pj.tras ? ` · ${f1(pj.tras.gap)}s à frente de ${esc(pj.tras.x.p.cod)}` : ''}</span><span class="estr${dz >= 65 ? ' quente' : ''}">Pneu ${dz}%${pj.perdaAgora >= 0.15 ? ` · já perde ~${f1(pj.perdaAgora)}s/volta para um novo` : ''}${dz >= 65 && S.L - c.volta > 3 ? ' · janela de box aberta' : ''}</span>`; })() : ''}
       <span>Afinidade <b style="color:${corAfin(afin(c.id))}">${afin(c.id)}</b> · Respeito do chefe <b>${Math.round(G.respeito)}</b></span>`;
   }
   function dom() {
@@ -1795,7 +1930,8 @@ function corridaAoVivo(S, aoFim) {
     $('#cSC').classList.toggle('oculto', !S.sc);
     const pitando = ord.filter(x => !x.dnf && x.pitAte > S.t), chip = $('#cPit');
     chip.classList.toggle('oculto', !pitando.length); chip.textContent = pitando.length ? `No box: ${pitando.slice(0, 6).map(x => x.p.cod).join(' · ')}${pitando.length > 6 ? ` +${pitando.length - 6}` : ''}` : '';
-    alertaBox(ord);
+    alertaBox(ord); vigiaMomentos();
+    if (!pausa && !pausaGuia && !c.dnf && desgaste(S, c) >= 60 && guiaPendente('pneu')) { pausaGuia = true; guiaBloqueia('pneu', () => { pausaGuia = false; tPrev = performance.now(); }); }
     $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''} ${!c.dnf && c.pitAte > S.t ? 'pit' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pnw" title="${c.pits} parada(s)"><span class="pn ${c.pneu}">${c.pneu === 'D' ? 'M' : c.pneu === 'M' ? 'S' : c.pneu}</span>${c.pits ? `<sup>${c.pits}</sup>` : ''}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : !c.dnf && c.pitAte > S.t ? '<u class="sai">SAIU</u>' : `<em>${c.idade}</em>`}</li>`).join('');
     const novas = S.msgs.slice(nMsg); nMsg = S.msgs.length;
     for (const m of novas) $('#cFeed').insertAdjacentHTML('afterbegin', `<li class="${m.tipo} ${m.meu ? 'meu' : ''}"><b>V${m.volta}</b><span>${esc(m.txt)}</span></li>`);
@@ -1870,7 +2006,7 @@ function corridaAoVivo(S, aoFim) {
       ${dica ? '' : '<p class="nota">Com mais estrela em Estratégia, os dados passam a mostrar a melhor opção.</p>'}
       ${RADIO.on ? `<div class="r-dec"><p class="nota">Responda pelo rádio: diga o que fazer (por exemplo “${esc(ev.ops[0].t.replace(/["“”]/g, ''))}”) ou “opção 1”, “opção 2”.</p>${barraRadioHTML('cDr')}</div>` : ''}</div>`;
     d.classList.remove('oculto');
-    escolheAtual = i => { ev.ops[i].f(); S.decisoes++; S.recalc = 0; d.classList.add('oculto'); pausa = null; escolheAtual = null; tPrev = performance.now(); ligaRadio($('#cRb')); dom(); };
+    escolheAtual = i => { ev.ops[i].f(); S.decisoes++; anotaDecisao(S, ev, ev.ops[i]); S.recalc = 0; d.classList.add('oculto'); pausa = null; escolheAtual = null; tPrev = performance.now(); ligaRadio($('#cRb')); dom(); };
     d.querySelectorAll('[data-op]').forEach(b => b.onclick = () => escolheAtual(+b.dataset.op));
     if (RADIO.on) { ligaRadio(d); falaRadio(ev.fala, ev.quem === c.p.sob ? 'piloto' : /chefe/.test(ev.quem) ? 'chefe' : 'muro', c.p, true); }
     setTimeout(() => { const b = d.querySelector('[data-op]'); if (b) b.focus({ preventScroll: true }); }, 30);
@@ -1878,6 +2014,7 @@ function corridaAoVivo(S, aoFim) {
   function quadro(t) {
     if (!vivo || !cv.isConnected) return;
     const dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
+    if (luzes && pausaGuia) { desenha(); requestAnimationFrame(quadro); return; }
     if (luzes) {
       luzes.t0 ??= t;
       const e = (t - luzes.t0) / 1000;
@@ -1885,9 +2022,10 @@ function corridaAoVivo(S, aoFim) {
       if (e > 0.6 + 4 * 0.8 + 0.8 + luzes.hold) { luzes = null; apagou = t; tPrev = t; if (RADIO.on) radioClique(); }
       desenha(); requestAnimationFrame(quadro); return;
     }
-    if (!pausa && !pausaRadio) {
-      const lento = !S.largou || S.t < (S.lancFim || 0) + S.T * 0.06;
-      let sim = dt * (lento ? 0.25 : vel) * S.T * S.L / (DUR_CORRIDA[S.cat] * (S.sprint ? 0.5 : 1));
+    if (!pausa && !pausaRadio && !pausaGuia) {
+      const lento = !S.largou || S.t < (S.lancFim || 0) + S.T * 0.06, mom = momento();
+      const velEf = lento ? 0.25 : mom && $('#cAutoLento').checked ? Math.min(vel, 1) * 0.6 : vel;
+      let sim = dt * velEf * S.T * S.L / (DUR_CORRIDA[S.cat] * FATOR_DUR[S.duracao || 'normal'] * (S.sprint ? 0.5 : 1));
       while (sim > 0 && !pausa) {
         const st = Math.min(0.5, sim); sim -= st;
         passo(S, st);
@@ -2185,7 +2323,7 @@ function telaQuali(cfg, aoFim) {
     <div class="c-dec oculto" id="qEntre"></div>
   </section>`;
   window.scrollTo(0, 0);
-  let vel = 1, velAntes = null, vivo = true, pausaRadio = false, ultimo = performance.now(), acum = 1, nMsg = 0, dlg = false;
+  let vel = 1, velAntes = null, vivo = true, pausaRadio = false, pausaGuia = guiaBloqueia('qualiVivo', () => { pausaGuia = false; ultimo = performance.now(); }), ultimo = performance.now(), acum = 1, nMsg = 0, dlg = false;
   const cv = $('#cCv'), ctx = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = 640 * dpr; cv.height = 400 * dpr; ctx.scale(dpr, dpr);
   const marcaVel = () => document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.v === vel));
@@ -2368,7 +2506,7 @@ function telaQuali(cfg, aoFim) {
   function quadro(agora) {
     if (!vivo || !cv.isConnected) return;
     const dt = Math.min(0.1, (agora - ultimo) / 1000); ultimo = agora;
-    if (!Q.pausaEntre && !pausaRadio) {
+    if (!Q.pausaEntre && !pausaRadio && !pausaGuia) {
       if ($('#qLenta').checked) {
         if (c0.estado === 'lancada' && vel > 1 && velAntes === null) { velAntes = vel; vel = 1; marcaVel(); }
         if (c0.estado !== 'lancada' && velAntes !== null) { vel = velAntes; velAntes = null; marcaVel(); }
@@ -2396,7 +2534,7 @@ function topo() {
   const e = equipe(G.eqId);
   t.innerHTML = `<span class="chip" style="--c:${CATS[G.cat].cor}">${CATS[G.cat].curto}</span><span class="chip eq" style="--c:${e.cor}">${esc(e.nome)}</span><span class="chip">${G.ano}</span>`;
 }
-function tela(html) { if (RV.ouvindo) abreMic(); RV.alvo = null; document.body.classList.remove('corrida-on'); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); $('#tela').innerHTML = html; window.scrollTo({ top: 0 }); topo(); }
+function tela(html) { if (RV.ouvindo) abreMic(); RV.alvo = null; document.body.classList.remove('corrida-on'); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); $('#tela').innerHTML = html; ligaGuia(); window.scrollTo({ top: 0 }); topo(); }
 function barra(v, cor = '#ffb000', rot = '') { return `<div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}" aria-label="${esc(rot)}"><i style="width:${clamp(v)}%;background:${cor}"></i></div>`; }
 const corAfin = a => a >= 70 ? '#2ecc71' : a >= 45 ? '#ffb000' : '#ff5a4f';
 const txtAfin = a => a >= 80 ? 'te adora' : a >= 65 ? 'confia em você' : a >= 45 ? 'neutro' : a >= 25 ? 'desconfiado' : 'em atrito';
@@ -2437,6 +2575,7 @@ function telaInicio() {
         <fieldset class="cats"><legend>Por onde começar</legend>
           <div class="cats-op" role="radiogroup" aria-label="Categoria inicial">${cats.map(([c, id, tit, sub], i) => `<button type="button" role="radio" class="cat-op" id="${id}" data-cat="${c}" aria-checked="${i === 0}" style="--c:${CATS[c].cor}"><b>${CATS[c].curto}</b><span>${tit}</span><small>${CATS[c].ref}</small></button>`).join('')}</div>
         </fieldset>
+        <label class="guia-op"><input type="checkbox" id="inGuia" ${GUIA.concluido ? '' : 'checked'}> Mostrar o guia da primeira corrida</label>
         <button class="bt am grande" id="btComeca" type="submit">Entrar no paddock<small id="ccSub">Fórmula 3 · carreira completa</small></button>
       </div>
     </form>
@@ -2445,7 +2584,7 @@ function telaInicio() {
   <div class="zebra" aria-hidden="true"></div>
   <section class="vit-pistas"><div class="vit-cab"><h2>As 24 pistas de 2026</h2><p class="nota">Traçados reais. A F2 corre em 16 delas e a F3 em 10.</p></div>
     <ol class="pistas-grid">${CIRCUITOS.map((c, i) => `<li>${miniPista(c, 150, 94, '#e8eef5')}<b><i>${i + 1}</i>${esc(c.cidade)}</b><small>${esc(c.pista)}</small><span class="cs">${['mundial', 'acesso', 'base'].filter(k => CALENDARIO[k].includes(c.id)).map(k => `<u style="--c:${CATS[k].cor}">${CATS[k].curto}</u>`).join('')}</span></li>`).join('')}</ol></section>
-  <p class="nota rodape">Equipes, pistas, calendários e número de voltas reais de 2026; pilotos reais na F1 e na F2 (na F3 são fictícios). As notas e o estilo de pilotagem dos pilotos reais são estimativas do jogo; chefes de equipe, jornalistas e falas de rádio são inventados. Traçados a partir de dados abertos (bacinger/f1-circuits). A carreira fica salva neste navegador.</p>`);
+  <p class="nota rodape">Equipes, pistas, calendários e número de voltas reais de 2026; pilotos reais nas três categorias. As notas e o estilo de pilotagem dos pilotos reais são estimativas do jogo; chefes de equipe, jornalistas e falas de rádio são inventados. Traçados a partir de dados abertos (bacinger/f1-circuits). A carreira fica salva neste navegador.</p>`);
   let cat = 'base';
   const nome = () => ($('#inNome').value.trim() || 'Engenheiro');
   document.querySelectorAll('.cat-op').forEach(b => b.onclick = () => {
@@ -2453,7 +2592,7 @@ function telaInicio() {
     document.querySelectorAll('.cat-op').forEach(x => x.setAttribute('aria-checked', x === b));
     $('#ccSub').textContent = `${CATS[cat].nome} · ${cat === 'base' ? 'carreira completa' : 'prévia'}`;
   });
-  $('#fCred').onsubmit = e => { e.preventDefault(); comeca(nome(), cat); };
+  $('#fCred').onsubmit = e => { e.preventDefault(); GUIA.on = $('#inGuia').checked; GUIA.vistos = []; salvaGuia(); comeca(nome(), cat); };
   if (s) $('#btCont').onclick = () => { G = s.G; _id = s._id; telaCentral(); };
   vitrine();
 }
@@ -2519,6 +2658,7 @@ function vitrine() {
 function comeca(nome, cat) {
   if (carrega() && !confirm('Começar de novo apaga a carreira salva. Continuar?')) return;
   novaCarreira({ nome, cat });
+  evento('carreira-' + cat);
   // propostas iniciais: equipes do meio para baixo
   const eqs = equipesCat(cat).sort((a, b) => a.perf - b.perf).slice(0, Math.ceil(equipesCat(cat).length * 0.6)).sort(() => R() - 0.5).slice(0, 3);
   G.contrato = { eq: null, ate: G.ano - 1 };
@@ -2582,7 +2722,7 @@ function telaCentral(aviso) {
   const circ = CIRC[t.cal[t.rodada]], meta = metaChefe();
   const nov = (t.novidades || []).filter(n => !n.visto && (n.tipo === 'carros' || n.id === G.pilotoId || pilotosCat(G.cat).some(x => x.id === n.id)));
   nov.forEach(n => n.visto = 1);
-  tela(`${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}${nov.length ? `<div class="novid" role="status">${nov.slice(-4).map(n => `<p><b>${n.tipo === 'carros' ? 'Desenvolvimento' : 'Evolução'}</b> ${esc(n.txt)}</p>`).join('')}</div>` : ''}
+  tela(`${guiaHTML('central')}${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}${nov.length ? `<div class="novid" role="status">${nov.slice(-4).map(n => `<p><b>${n.tipo === 'carros' ? 'Desenvolvimento' : 'Evolução'}</b> ${esc(n.txt)}</p>`).join('')}</div>` : ''}
   <section class="central">
     <article class="cartao prox">
       <span class="k">Rodada ${t.rodada + 1} de ${t.cal.length} · ${cat.nome}</span>
@@ -2608,10 +2748,11 @@ function telaCentral(aviso) {
     </article>
   </section>
   <section class="abas"><div class="tabs" role="tablist">${[['class', 'Classificação'], ['cal', 'Calendário'], ['evo', 'Evolução'], ['rel', 'Relações'], ['car', 'Carreira'], ['grid', 'Grid']].map(([k, n]) => `<button role="tab" type="button" aria-selected="${abaCentral === k}" data-aba="${k}">${n}</button>`).join('')}</div><div id="aba"></div></section>
-  <p class="rodape"><button class="link" id="btSair" type="button">Sair para o início</button></p>`);
+  <p class="rodape"><button class="link" id="btGuia" type="button">${GUIA.on ? 'Guia ligado' : 'Rever o guia da primeira corrida'}</button> · <button class="link" id="btSair" type="button">Sair para o início</button></p>`);
   $('#btFds').onclick = () => fluxoFds(circ);
   $('#btSim').onclick = () => simulaRapido(circ);
   $('#btSair').onclick = () => { salva(); telaInicio(); };
+  $('#btGuia').onclick = () => { GUIA.on = true; GUIA.vistos = []; salvaGuia(); telaCentral(); };
   document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { abaCentral = b.dataset.aba; document.querySelectorAll('[data-aba]').forEach(x => x.setAttribute('aria-selected', x === b)); desenhaAba(); });
   desenhaAba();
 }
@@ -2680,7 +2821,7 @@ function fimDeSemana(circ) {
   const regraJogos = G.cat === 'mundial' ? `Regra de 2026: a Pirelli entrega ${tot} jogos secos por piloto${sp ? ' no fim de semana com sprint' : ''} (${al.H} duros, ${al.D} médios e ${al.M} macios), e quem chega ao Q3 ganha um macio extra só para o Q3. A divisão é fixa; a decisão da equipe é quais jogos gastar e quando. ${dev} jogo${dev > 1 ? 's são devolvidos' : ' é devolvido'} nos treinos livres: escolha qual${dev > 1 ? 'is' : ''}.`
     : G.cat === 'acesso' ? 'Regra da F2: 5 jogos secos por piloto, 3 do composto mais duro (prime) e 2 do mais macio (option). Um prime volta para a Pirelli depois do treino livre. Na corrida principal é obrigatório usar os dois.'
     : 'Regra da F3: 4 jogos secos do único composto da etapa para a classificação, a sprint e a corrida principal.';
-  tela(`<section class="painel largo fds"><span class="k">Treino livre · ${esc(circ.gp)}</span>
+  tela(`${guiaHTML('acerto')}<section class="painel largo fds"><span class="k">Treino livre · ${esc(circ.gp)}</span>
     <div class="fds-topo">${miniPista(circ, 200, 120, e.cor)}<div><h2>Acerto do carro</h2><p>${esc(circ.pista)} · ${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]} · ${temSprint(G.cat, circ.id) ? `sprint de ${voltasSprint(G.cat, circ)} voltas e ${G.cat === 'mundial' ? 'GP' : 'corrida principal'} de ${voltasDe(G.cat, circ)}` : `${voltasDe(G.cat, circ)} voltas`} · previsão: ${prevChuva(circ)} de chuva</p></div></div>
     <div class="radio-fala"><b>${esc(p.sob)} no rádio:</b> ${esc(fala)}${asaFala ? `<span class="nota">${esc(asaFala)}</span>` : ''}<small>A leitura do piloto é mais confiável quanto maior a afinidade (${afin(p.id)}) e a sua estrela em Acerto.</small></div>
     <form id="fAcerto" class="acerto">
@@ -2742,7 +2883,7 @@ function classificacaoTela(circ, modo) {
   const tit = sprint ? 'Classificação da sprint' : 'Classificação';
   const expl = modo === 'unica' ? `<p class="nota">Esta sessão define o grid da corrida principal (a pole vale ${PONTOS_CAT[G.cat].pole} pontos). A sprint larga com os ${INVERTE[G.cat]} primeiros em ordem invertida.</p>`
     : sprint ? '<p class="nota">Fim de semana com sprint: esta sessão define só o grid da sprint. A classificação do GP vem depois dela.</p>' : '';
-  tela(`<section class="painel largo"><span class="k">${tit} · ${esc(circ.gp)}</span><h2>${tit}</h2>
+  tela(`${guiaHTML('quali')}<section class="painel largo"><span class="k">${tit} · ${esc(circ.gp)}</span><h2>${tit}</h2>
     <p>O acerto ficou ${setup > 0.85 ? '<b>muito bom</b>' : setup > 0.7 ? '<b>bom</b>' : setup > 0.6 ? 'razoável' : '<b>ruim</b>'}${ac.asa === undefined ? '' : ac.asa ? ' (a asa estava certa' : ' (a asa não era a ideal'}${ac.asa === undefined ? '' : ac.bal ? ', o balanço também)' : ', o balanço não)'}.</p>
     <p class="nota">${esc(textoFormato(G.cat, circ.id, sprint))}</p>${expl}
     <div class="acoes"><button class="bt am grande" id="qVivo" type="button">Assistir à classificação ao vivo<small>você decide quando ${esc(p.sob)} sai do box e acompanha a volta setor por setor</small></button></div>
@@ -2759,7 +2900,7 @@ function classificacaoTela(circ, modo) {
   };
   const rapida = ult => { const g = gridDe(setup, ult), ids = g.map(x => x.p.id); gastaJogosQuali(f, circ, modo, ids.indexOf(G.pilotoId) + 1); vai(ids, Object.fromEntries(g.map(x => [x.p.id, x.t - g[0].t]))); };
   $('#qLim').onclick = () => rapida('limite'); $('#qSeg').onclick = () => rapida('segura');
-  $('#qVivo').onclick = () => telaQuali({ cat: G.cat, circ, setup, meu: G.pilotoId, sprint, jogos: jogosFds(f, circ) }, r => vai(r.ids, r.tempos));
+  $('#qVivo').onclick = () => evento('quali-ao-vivo') || telaQuali({ cat: G.cat, circ, setup, meu: G.pilotoId, sprint, jogos: jogosFds(f, circ) }, r => vai(r.ids, r.tempos));
 }
 function telaGrid(circ, tipo) {
   const f = G.fds, ids = tipo === 'sprint' ? f.gSprint : f.gPrincipal, p = piloto(G.pilotoId), pos = ids.indexOf(G.pilotoId) + 1;
@@ -2773,7 +2914,7 @@ function telaGrid(circ, tipo) {
   // uma opção por composto e estado (novo ou o usado menos gasto)
   const ops = compostos(G.cat, circ).slice().reverse().flatMap(pn => { const nv = melhorJogo(js, pn, null, true), us = jogosDe(js, pn).filter(j => j.uso > 0).sort((a, b) => a.uso - b.uso)[0]; return [nv, us].filter(Boolean); });
   notas.push(`${L} voltas · pontos para os ${tab.length} primeiros (${tab.join('-')})${PONTOS_CAT[G.cat].vr ? ' e 1 pela volta mais rápida dentro do top 10' : ''}${tipo === 'sprint' ? ' · sem parada obrigatória' : ''}.`);
-  tela(`<section class="painel largo"><span class="k">${tipo !== 'sprint' && G.cat === 'mundial' ? 'Grid do GP' : 'Grid da ' + nome} · ${esc(circ.gp)}</span><h2>${esc(p.sob)} larga em ${pos}º</h2>
+  tela(`${guiaHTML('grid')}<section class="painel largo"><span class="k">${tipo !== 'sprint' && G.cat === 'mundial' ? 'Grid do GP' : 'Grid da ' + nome} · ${esc(circ.gp)}</span><h2>${esc(p.sob)} larga em ${pos}º</h2>
     ${notas.map(n => `<p class="nota">${esc(n)}</p>`).join('')}
     <fieldset class="larg-pn"><legend>Pneu de largada</legend>
       <p class="nota">Jogos que sobraram: ${resumoJogos(G.cat, circ, js).map(r => `${r.total} ${PNEUS[r.pn].nome.toLowerCase()}${r.total > 1 ? 's' : ''} (${r.novos} novo${r.novos === 1 ? '' : 's'})`).join(' · ') || 'nenhum'}.</p>
@@ -2781,8 +2922,9 @@ function telaGrid(circ, tipo) {
       <p class="nota">${tipo === 'sprint' ? 'Na sprint não há parada obrigatória: o ideal é um pneu que aguente a prova inteira.' : CATS[G.cat].obrig ? 'Na corrida principal você vai ter que parar e usar o outro composto.' : 'Sem parada obrigatória: dá para ir até o fim se o pneu aguentar.'} Os jogos que você gastar aqui não voltam no resto do fim de semana.</p>
     </fieldset>
     <ol class="grid-q">${ids.map((id, i) => { const x = piloto(id); return `<li class="${id === G.pilotoId ? 'meu' : x.eq === G.eqId ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${equipe(x.eq).cor}"></i><span>${esc(nomeP(x))}<small>${esc(equipe(x.eq).nome)}</small></span><em>${tempos ? (i ? '+' + tempos[id].toFixed(3).replace('.', ',') : 'pole') : inv && i < INVERTE[G.cat] ? `${INVERTE[G.cat] - i}º na classif.` : ''}</em></li>`; }).join('')}</ol>
+    <fieldset class="dur-ops"><legend>Duração da corrida ao vivo (em 1x)</legend>${Object.entries({ curta: 'Curta', normal: 'Normal', longa: 'Longa' }).map(([k, n]) => `<label><input type="radio" name="dur" value="${k}" ${opcoes().duracao === k ? 'checked' : ''}> ${n} <small>~${Math.max(1, Math.round(DUR_CORRIDA[G.cat] * FATOR_DUR[k] * (tipo === 'sprint' ? 0.5 : 1) / 60))} min</small></label>`).join('')}<small class="nota">Dá para acelerar a qualquer momento (2x, 4x, 8x). A câmera lenta automática desacelera no safety car, na janela de box, na chuva e nas últimas voltas.</small></fieldset>
     <div class="acoes"><button class="bt am grande" id="btLarga" type="button">Luzes apagadas: largar ${tipo === 'sprint' ? 'a sprint' : G.cat === 'mundial' ? 'o GP' : 'a corrida principal'}!</button></div></section>`);
-  $('#btLarga').onclick = () => { const sel = document.querySelector('[name=largPn]:checked'); f.largadaJogo = sel ? sel.value : recJ && recJ.id; salva(); largaCorrida(circ, tipo); };
+  $('#btLarga').onclick = () => { const du = document.querySelector('[name=dur]:checked'); if (du) opcoes().duracao = du.value; const sel = document.querySelector('[name=largPn]:checked'); f.largadaJogo = sel ? sel.value : recJ && recJ.id; salva(); largaCorrida(circ, tipo); };
 }
 function largaCorrida(circ, tipo) {
   const f = G.fds, sprint = tipo === 'sprint', ids = sprint ? f.gSprint : f.gPrincipal;
@@ -2794,7 +2936,7 @@ function largaCorrida(circ, tipo) {
 function cfgCorrida(f, circ, ids, sprint) {
   const js = jogosFds(f, circ), j = js.find(x => x.id === f.largadaJogo && !x.fora) || largadaRecomendada(G.cat, circ, js, sprint);
   f.largadaJogo = null;
-  return { cat: G.cat, circ, grid: ids, setup: f.setup, largada: j ? j.pn : compostos(G.cat, circ).slice(-1)[0], usoIni: j ? j.uso : 0, jogoId: j ? j.id : null, jogos: js, meu: G.pilotoId, comp: companheiros()[0], clima: sprint ? null : climaRodada(circ), sprint };
+  return { cat: G.cat, circ, grid: ids, setup: f.setup, largada: j ? j.pn : compostos(G.cat, circ).slice(-1)[0], usoIni: j ? j.uso : 0, jogoId: j ? j.id : null, jogos: js, meu: G.pilotoId, comp: companheiros()[0], clima: sprint ? null : climaRodada(circ), sprint, duracao: opcoes().duracao };
 }
 function simulaRapido(circ) {
   let f = fdsAtual(circ);
@@ -2845,9 +2987,10 @@ function telaResultado(S) {
   const ganhos = avisos.splice(0);
   const lider = ordem[0], comentario = c.dnf ? `"Não era o fim de semana. Vamos entender o que aconteceu." – ${equipe(G.eqId).chefe}` : dif >= 3 ? `"Corrida fantástica do muro. É isso que eu quero ver!" – ${equipe(G.eqId).chefe}` : dif >= 0 ? `"Fizemos o nosso trabalho." – ${equipe(G.eqId).chefe}` : `"Esperava mais. Precisamos de decisões melhores." – ${equipe(G.eqId).chefe}`;
   const tp = tabelaPilotos(), minhaPos = tp.findIndex(x => x.p.id === G.pilotoId) + 1;
-  tela(`<section class="painel largo"><span class="k">${S.sprint ? 'Sprint' : 'Resultado'} · ${esc(circ.gp)} · rodada ${S.sprint ? G.temp.rodada + 1 : G.temp.rodada} de ${G.temp.cal.length}</span>
+  tela(`${guiaHTML('resultado')}<section class="painel largo"><span class="k">${S.sprint ? 'Sprint' : 'Resultado'} · ${esc(circ.gp)} · rodada ${S.sprint ? G.temp.rodada + 1 : G.temp.rodada} de ${G.temp.cal.length}</span>
     <h2>${c.dnf ? `${esc(c.p.sob)} abandonou` : pos === 1 ? `VITÓRIA de ${esc(c.p.sob)}!` : pos <= 3 ? `Pódio: ${esc(c.p.sob)} em ${pos}º` : `${esc(c.p.sob)} terminou em ${pos}º`}</h2>
     <p>${esc(nSprint)}Largou em ${S.grid}º · esperado: ${exp}º · ${S.decisoes} decisões no rádio${S.simulada ? ' (corrida simulada)' : ''}. ${esc(comentario)}</p>
+    ${relatorioCorrida(S, c, pos)}
     <div class="duas">
       <ol class="res">${ordem.map((x, i) => `<li class="${x.meu ? 'meu' : x.id === S.comp ? 'comp' : ''}"><b>${i + 1}</b><i style="background:${x.e.cor}"></i><span>${esc(nomeP(x.p))}<small>${esc(x.e.nome)}${x.pen ? ' · +' + x.pen + 's' : ''}${S.melhorVolta.id === x.id ? ' · volta mais rápida' : ''}</small></span><em>${i < tabP.length ? '+' + tabP[i] : ''}${PONTOS_CAT[G.cat].vr && S.melhorVolta.id === x.id && i < 10 ? ' +1' : ''}</em></li>`).join('')}
         ${dnf.map(x => `<li class="dnf ${x.meu ? 'meu' : ''}"><b>–</b><i style="background:${x.e.cor}"></i><span>${esc(nomeP(x.p))}<small>${x.dnf === 'batida' ? 'batida' : 'quebra'}</small></span><em>ABAND.</em></li>`).join('')}</ol>
@@ -2859,6 +3002,36 @@ function telaResultado(S) {
   $('#btSegue').onclick = () => { if (S.sprint) return fluxoFds(circ); const carta = sorteiaCarta(); if (carta) telaCarta(carta); else telaCentral(); };
 }
 
+// análise do engenheiro de dados: o que pesou no resultado e o que dava para fazer diferente
+function relatorioCorrida(S, c, pos) {
+  const r = S.rel; if (!r || !r.voltas.length) return '';
+  const f1 = x => x.toFixed(1).replace('.', ','), nm = pn => PNEUS[pn].nome.toLowerCase(), pl = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+  const itens = [], fatores = [];
+  if (c.ganhoLarg) { itens.push(`<b>Largada:</b> ${c.ganhoLarg > 0 ? 'ganhou' : 'perdeu'} ${pl(Math.abs(c.ganhoLarg), 'posição', 'posições')} na arrancada (largada ${largDe(c.p)} de 100).`); fatores.push({ p: Math.abs(c.ganhoLarg) * 2, t: c.ganhoLarg > 0 ? 'a ótima largada' : 'a largada ruim' }); }
+  else itens.push('<b>Largada:</b> segurou a posição.');
+  r.paradas.forEach(p => {
+    itens.push(`<b>Volta ${p.volta}:</b> box, ${nm(p.de)} → ${nm(p.para)}, com o pneu a ${p.usoSaida}%${p.sc ? `; no safety car, a parada custou ~${f1(CATS[S.cat].pit * 0.45)}s a menos` : ''}${p.posAntes && p.posDepois ? `; ${p.posDepois > p.posAntes ? `caiu de ${p.posAntes}º para ${p.posDepois}º` : `voltou em ${p.posDepois}º`}` : ''}.`);
+    if (p.sc) fatores.push({ p: 6, t: 'a parada barata no safety car' });
+    if (p.usoSaida < 45 && !p.sc && p.para !== 'I' && p.de !== 'I') itens.push(`<span class="nota">Essa parada veio cedo: o pneu ainda tinha ${100 - p.usoSaida}% de vida.</span>`);
+  });
+  if (!r.paradas.length && CATS[S.cat].obrig && !S.sprint && !c.dnf) itens.push('<b>Paradas:</b> nenhuma.');
+  if (r.voltasCliff) { itens.push(`<b>Pneu acabado:</b> ${pl(r.voltasCliff, 'volta', 'voltas')} além do limite custaram ~${f1(r.perdaCliff)}s. Parar ${pl(r.voltasCliff, 'volta', 'voltas')} antes teria evitado essa perda.`); fatores.push({ p: r.perdaCliff, t: 'ficar tempo demais com o pneu acabado' }); }
+  if (r.ataque || r.poupar) itens.push(`<b>Modos:</b> ${pl(r.ataque, 'volta', 'voltas')} atacando e ${pl(r.poupar, 'volta', 'voltas')} poupando.`);
+  const passou = S.msgs.filter(m => m.txt.startsWith(`${c.p.sob} passa `)).length, perdeu = S.msgs.filter(m => m.txt.endsWith(` passa ${c.p.sob}.`)).length;
+  itens.push(`<b>Na pista:</b> ${pl(passou, 'ultrapassagem feita', 'ultrapassagens feitas')} e ${pl(perdeu, 'sofrida', 'sofridas')}.`);
+  if (passou !== perdeu) fatores.push({ p: Math.abs(passou - perdeu) * 1.5, t: passou > perdeu ? 'as ultrapassagens na pista' : 'as posições perdidas na pista' });
+  if (c.melhor < 1e9 && S.melhorVolta.t < 1e9) itens.push(`<b>Ritmo:</b> melhor volta ${tempoFmt(c.melhor)}${S.melhorVolta.id === c.id ? ', a mais rápida da corrida' : `, ${f1(c.melhor - S.melhorVolta.t)}s mais lenta que a melhor da corrida`}.`);
+  if (c.pen) { itens.push(`<b>Punição:</b> +${c.pen}s.`); fatores.push({ p: c.pen, t: 'a punição' }); }
+  if (c.dnf) fatores.push({ p: 99, t: c.dnf === 'batida' ? 'a batida' : 'a quebra' });
+  const chave = fatores.sort((a, b) => b.p - a.p)[0];
+  const dec = r.decisoes.map(d => `<li>Volta ${d.volta} · ${esc((d.titulo || d.quem).replace(/[!:]+$/, ''))} → ${esc(d.escolha)}${d.rec === false ? ' <span class="nota">(diferente da sugestão dos dados)</span>' : ''}</li>`).join('');
+  const n = S.carros.length, graf = r.voltas.map(v => `<i class="${r.paradas.some(p => p.volta === v.v) ? 'pit' : v.sc ? 'sc' : ''}" style="height:${Math.round((n - v.pos + 1) / n * 100)}%" title="Volta ${v.v}: ${v.pos}º"></i>`).join('');
+  return `<div class="relat"><h3>Análise da corrida</h3>
+    ${chave ? `<p class="chave">O que mais pesou: <b>${chave.t}</b>.</p>` : ''}
+    <div class="graf" role="img" aria-label="Posição volta a volta, de ${r.voltas[0].pos}º a ${pos || 'abandono'}">${graf}</div><p class="nota">Posição volta a volta (mais alto = mais à frente; azul = parada, amarelo = safety car).</p>
+    <ul>${itens.map(t => `<li>${t}</li>`).join('')}</ul>
+    ${dec ? `<h4>Decisões no rádio</h4><ul>${dec}</ul>` : ''}</div>`;
+}
 /* ---------- paddock: decisões entre corridas ---------- */
 function sorteiaCarta() {
   if (G.temp.rodada >= G.temp.cal.length) return null;
@@ -2949,6 +3122,7 @@ function evoFimAno(out) {
     <div><h4>Carros no ano (${CATS[out.cat].curto})</h4><ul class="ganhos">${carros.map(x => `<li class="${x.d > 0 ? 'bom' : x.d < 0 ? 'ruim' : ''}">${esc(equipe(x.id).nome)}: ${fmt(x.d)}</li>`).join('')}</ul></div></div>`;
 }
 function telaFimAno() {
+  evento('temporada-concluida');
   const out = G.fimAno || (G.fimAno = fimTemporada());
   // meta do chefe
   if (!out.metaAplicada) { out.metaAplicada = 1; const meta = metaChefe(); mexeResp(out.posEquipe <= meta ? 8 : -(out.posEquipe - meta) * 3, out.posEquipe <= meta ? 'meta do chefe cumprida' : 'meta do chefe não cumprida'); out.avisos = avisos.splice(0); salva(); }
@@ -2967,7 +3141,7 @@ function telaFimAno() {
   $('#btProp').onclick = () => telaPropostas(out.ofertas, false, out);
 }
 
-carregaRadio(); setTimeout(carregaRadio, 1000); setTimeout(carregaRadio, 3500);
+ligaContador(); carregaRadio(); setTimeout(carregaRadio, 1000); setTimeout(carregaRadio, 3500);
 window.__bb = { G: () => G, novaCarreira, telaInicio, telaCentral, comeca, CIRC, simulaRapido, fimDeSemana, CIRCUITOS, FATOR_VOLTA, novaQuali, simulaQualiInteira, piloto, tempoFmt, intencaoCorrida, intencaoQuali, escolheOpcao, RADIO, RV };
 telaInicio();
 }

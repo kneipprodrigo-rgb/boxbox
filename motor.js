@@ -85,6 +85,8 @@ function mundoNovo(ano) {
   }
   return { P, E };
 }
+// preferências do jogador guardadas no save
+const opcoes = () => (G.opc ??= { duracao: 'normal', lento: true });
 const pilotosCat = cat => Object.values(G.P).filter(p => p.cat === cat && p.eq);
 const equipesCat = cat => Object.values(G.E).filter(e => e.cat === cat);
 const equipe = id => G.E[id];
