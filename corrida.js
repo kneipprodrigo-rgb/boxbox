@@ -10,26 +10,15 @@ const MODOS = { poupar: { nome: 'Poupar', dt: 0.42, desg: 0.6, risco: 0.6 }, nor
 function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-/* ---------- traçado: cada circuito ganha um desenho próprio, sempre o mesmo ---------- */
+/* ---------- traçado real de cada circuito (pistas.js), em coordenadas da tela 640x400 ---------- */
 const _pistas = {};
 function pista(c) {
   if (_pistas[c.id]) return _pistas[c.id];
-  const r = mulberry(hashStr(c.id + 'traçado')), N = 360, harm = [];
-  const forte = { rua: 0.2, tecnico: 0.17, misto: 0.13, rapido: 0.09 }[c.tipo];
-  for (let k = 2; k <= 6; k++) harm.push([k, (r() * 0.6 + 0.4) * forte * (k <= 3 ? 1.2 : 0.7), r() * 6.28]);
-  const raw = [];
-  for (let i = 0; i < N; i++) {
-    const th = (i / N) * Math.PI * 2;
-    let rr = 1; for (const [k, a, f] of harm) rr += a * Math.sin(k * th + f);
-    raw.push([Math.cos(th) * rr * (1 + r() * 0.0), Math.sin(th) * rr * 0.62]);
-  }
-  const xs = raw.map(p => p[0]), ys = raw.map(p => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const W = 640, H = 400, m = 34, k = Math.min((W - 2 * m) / (x1 - x0), (H - 2 * m) / (y1 - y0));
-  const pts = raw.map(([x, y]) => ({ x: W / 2 + (x - (x0 + x1) / 2) * k, y: H / 2 + (y - (y0 + y1) / 2) * k }));
-  const cum = [0];
+  const d = PISTAS[c.id], pts = [];
+  for (let i = 0; i < d.p.length; i += 2) pts.push({ x: d.p[i], y: d.p[i + 1] });
+  const N = pts.length, cum = [0];
   for (let i = 1; i <= N; i++) { const a = pts[i - 1], b = pts[i % N]; cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.y - a.y)); }
-  return (_pistas[c.id] = { pts, cum, total: cum[N] });
+  return (_pistas[c.id] = { pts, cum, total: cum[N], larg: d.l, box: d.b });
 }
 function pontoPista(pi, f) {
   f = ((f % 1) + 1) % 1;
@@ -274,7 +263,7 @@ function checaRadio(S) {
     c.seguido ??= S.t;
     if (S.t - c.seguido > S.T * 1.3 && (f.ataque || 0) < 2) {
       c.seguido = null; f.ataque = (f.ataque || 0) + 1;
-      return { tipo: 'ataque', titulo: `Atrás de ${frente.p.sob}`, quem: c.p.sob, fala: `"Eu sou mais rápido que o ${frente.p.sob}! Libera tudo, deixa eu ir pra cima!"`,
+      return { tipo: 'ataque', titulo: `Atrás de ${frente.p.sob}`, quem: c.p.sob, fala: `"Tenho ritmo para passar o carro da frente. Posso atacar?" (${frente.p.sob} está ${((frente.dist - c.dist) * S.T).toFixed(1).replace('.', ',')}s à frente)`,
         ops: [{ t: 'Modo ataque por 3 voltas', sub: 'mais ritmo, mais desgaste e risco', f: () => { c.modo = 'ataque'; c.modoAte = c.volta + 3; mexeAfin(c.id, c.p.temp === 'explosivo' ? 4 : 2); } },
           { t: 'Paciência, o pneu dele vai cair', sub: c.p.temp === 'explosivo' ? 'ele vai reclamar' : 'mais seguro', f: () => { if (c.p.temp === 'explosivo') mexeAfin(c.id, -4, 'queria atacar'); } }],
         rec: c.idade < vida(S, c) * 0.6 ? 0 : 1 };

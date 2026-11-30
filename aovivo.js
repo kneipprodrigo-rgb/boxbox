@@ -21,7 +21,7 @@ function corridaAoVivo(S, aoFim) {
   </section>`;
   const cv = $('#cCv'), ctx = cv.getContext('2d'), W = 640, H = 400, dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
-  const pi = pista(circ);
+  const pi = pista(circ), BOXD = pi.box * (pi.larg / 2 + 5), CL = Math.max(9, Math.min(13, pi.larg * 0.9)), CW = CL * 0.52;
   let vel = 2, vivo = true, pausa = null, tPrev = performance.now(), ultDom = 0, nMsg = 0, chuvaGotas = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H]);
   document.querySelectorAll('.c-vel [data-v]').forEach(b => b.onclick = () => { vel = +b.dataset.v; document.querySelectorAll('.c-vel [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   $('#cPula').onclick = () => { if (pausa) return; vivo = false; simulaInteira(S); termina(); };
@@ -62,26 +62,26 @@ function corridaAoVivo(S, aoFim) {
     // pista
     const caminho = () => { ctx.beginPath(); pi.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); };
     ctx.lineJoin = 'round';
-    caminho(); ctx.strokeStyle = '#3c4757'; ctx.lineWidth = 22; ctx.stroke();
-    caminho(); ctx.strokeStyle = S.w > 0.05 ? `rgb(${40 - S.w * 10},${48 - S.w * 8},${60})` : '#262f3b'; ctx.lineWidth = 17; ctx.stroke();
-    // box (faixa interna perto da largada)
+    caminho(); ctx.strokeStyle = '#4a5869'; ctx.lineWidth = pi.larg + 5; ctx.stroke();
+    caminho(); ctx.strokeStyle = S.w > 0.05 ? `rgb(${40 - S.w * 10},${48 - S.w * 8},${60})` : '#262f3b'; ctx.lineWidth = pi.larg; ctx.stroke();
+    // box (faixa ao lado da reta, perto da largada)
     ctx.beginPath();
-    for (let f = -0.06; f <= 0.05; f += 0.005) { const q = pontoPista(pi, f), x = q.x - q.ty * 15, y = q.y + q.tx * 15; f === -0.06 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
-    ctx.strokeStyle = 'rgba(143,163,184,.5)'; ctx.lineWidth = 3; ctx.stroke();
+    for (let f = -0.05; f <= 0.04; f += 0.004) { const q = pontoPista(pi, f), x = q.x - q.ty * BOXD, y = q.y + q.tx * BOXD; f === -0.05 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.strokeStyle = 'rgba(143,163,184,.55)'; ctx.lineWidth = 2.5; ctx.stroke();
     // linha de chegada
-    const s0 = pontoPista(pi, 0);
-    for (let k = -4; k < 4; k++) { ctx.fillStyle = k % 2 ? '#fff' : '#111'; ctx.fillRect(s0.x - s0.ty * k * 2.2 - 1.5, s0.y + s0.tx * k * 2.2 - 1.5, 3, 3); }
+    const s0 = pontoPista(pi, 0), nq = Math.max(3, Math.round(pi.larg / 4.4));
+    for (let k = -nq; k < nq; k++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (k + j) % 2 ? '#fff' : '#111'; ctx.fillRect(s0.x - s0.ty * k * 2.2 + s0.tx * (j - 1) * 2.2, s0.y + s0.tx * k * 2.2 + s0.ty * (j - 1) * 2.2, 2.2, 2.2); }
     // carros
     const ord = ordemAtual(S);
     const lista = S.carros.filter(c => !c.dnf).slice().sort((a, b) => (a.meu - b.meu) || ((a.id === S.comp) - (b.id === S.comp)));
     for (const c of lista) {
       const q = pontoPista(pi, c.fim ? 0.003 : c.dist), box = c.parado > 0 && c.noBox;
-      const x = box ? q.x - q.ty * 15 : q.x, y = box ? q.y + q.tx * 15 : q.y;
+      const x = box ? q.x - q.ty * BOXD : q.x, y = box ? q.y + q.tx * BOXD : q.y;
       ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(q.ty, q.tx));
-      if (c.meu) { ctx.fillStyle = 'rgba(255,176,0,.35)'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill(); }
+      if (c.meu) { ctx.fillStyle = 'rgba(255,176,0,.35)'; ctx.beginPath(); ctx.arc(0, 0, CL * 0.85, 0, 7); ctx.fill(); }
       ctx.fillStyle = c.e.cor; ctx.strokeStyle = c.meu ? '#ffb000' : c.id === S.comp ? '#fff' : 'rgba(0,0,0,.6)'; ctx.lineWidth = c.meu ? 2.2 : 1.2;
-      rr(ctx, -6.5, -3.4, 13, 6.8, 2.5); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = c.e.cor2; ctx.fillRect(-1, -3.4, 2, 6.8);
+      rr(ctx, -CL / 2, -CW / 2, CL, CW, 2.2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c.e.cor2; ctx.fillRect(-1, -CW / 2, 2, CW);
       ctx.restore();
       if (c.meu || c.id === S.comp || c === ord[0]) {
         const t = c === ord[0] && !c.meu ? `P1 ${c.p.cod}` : c.p.cod;
@@ -114,7 +114,7 @@ function corridaAoVivo(S, aoFim) {
     if (!vivo || !cv.isConnected) return;
     const dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
     if (!pausa) {
-      let sim = dt * 14 * vel;
+      let sim = dt * 14 * vel * circ.esc;
       while (sim > 0 && !pausa) {
         const st = Math.min(0.5, sim); sim -= st;
         passo(S, st);
@@ -136,5 +136,5 @@ function miniPista(circ, w = 220, h = 140, cor = '#ffb000') {
   const pi = pista(circ), k = Math.min(w / 640, h / 400), ox = (w - 640 * k) / 2, oy = (h - 400 * k) / 2;
   const d = pi.pts.map((p, i) => `${i ? 'L' : 'M'}${(ox + p.x * k).toFixed(1)} ${(oy + p.y * k).toFixed(1)}`).join('') + 'Z';
   const s = pi.pts[0];
-  return `<svg class="minipista" viewBox="0 0 ${w} ${h}" role="img" aria-label="Traçado de ${esc(circ.cidade)}"><path d="${d}" fill="none" stroke="#3c4757" stroke-width="7" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linejoin="round"/><rect x="${(ox + s.x * k - 2).toFixed(1)}" y="${(oy + s.y * k - 5).toFixed(1)}" width="4" height="10" fill="#fff"/></svg>`;
+  return `<svg class="minipista" viewBox="0 0 ${w} ${h}" role="img" aria-label="Traçado de ${esc(circ.cidade)}"><path d="${d}" fill="none" stroke="#3c4757" stroke-width="${Math.max(3.5, pi.larg * k * 1.15).toFixed(1)}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${cor}" stroke-width="${Math.max(1.6, pi.larg * k * 0.38).toFixed(1)}" stroke-linejoin="round"/><rect x="${(ox + s.x * k - 2).toFixed(1)}" y="${(oy + s.y * k - 5).toFixed(1)}" width="4" height="10" fill="#fff"/></svg>`;
 }

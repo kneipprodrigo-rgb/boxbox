@@ -32,8 +32,14 @@ function gerarPiloto(cat, idade) {
   const ritmo = rint(c.ritmo[0], c.ritmo[1]);
   idade = idade || rint(c.idade[0], c.idade[1]);
   const p = { id: nid('p'), nome, sob, nac, idade, cat, eq: null, ritmo, cons: rint(55, 92), chuva: rint(45, 95), pneus: rint(50, 92), agres: rint(30, 90),
-    pot: clamp(ritmo + (idade < 22 ? rint(4, 20) : idade < 27 ? rint(0, 8) : 0), 0, 99), temp: pick(Object.keys(TEMPERAMENTOS)), contrato: 0, titulos: 0, vit: 0 };
+    pot: clamp(ritmo + (idade < 22 ? rint(4, 20) : idade < 27 ? rint(0, 8) : 0), 0, 99), temp: pick(['calmo', 'explosivo', 'frio', 'sensivel']), contrato: 0, titulos: 0, vit: 0 };
   return p;
+}
+function pilotoReal(cat, [nome, sob, nac, nasc, num, cd, ritmo, cons, chuva, pneus, agres], ano) {
+  _nomes.add(nome + ' ' + sob);
+  const idade = ano - nasc;
+  return { id: nid('p'), nome, sob, nac, idade, cat, eq: null, ritmo, cons, chuva, pneus, agres, num, cod: cd, real: 1,
+    pot: clamp(ritmo + (idade < 22 ? 5 : idade < 26 ? 2 : 0), 0, 99), temp: 'padrao', contrato: 0, titulos: 0, vit: 0 };
 }
 function cod(p, usados) {
   const base = p.sob.normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase();
@@ -43,8 +49,10 @@ function cod(p, usados) {
   usados.add(c); return c;
 }
 function codigos(cat) {
-  const us = new Set(), ns = new Set();
-  for (const p of pilotosCat(cat)) {
+  const us = new Set(), ns = new Set(), lista = pilotosCat(cat);
+  for (const p of lista) if (p.real) { us.add(p.cod); ns.add(p.num); }
+  for (const p of lista) {
+    if (p.real) continue;
     p.cod = cod(p, us);
     if (!p.num || ns.has(p.num)) { do p.num = rint(2, 99); while (ns.has(p.num)); }
     ns.add(p.num);
@@ -58,14 +66,13 @@ function mundoNovo(ano) {
     EQUIPES0[cat].forEach(([nome, cor, cor2, perf], i) => {
       const e = { id: nid('e'), nome, cor, cor2, cat, perf: perf || rint(c.perf[0], c.perf[1]), pil: [], chefe: pick(CHEFES) };
       E[e.id] = e;
-      for (let k = 0; k < c.porEq; k++) { const p = gerarPiloto(cat); p.eq = e.id; p.contrato = ano + rint(0, 2); P[p.id] = p; e.pil.push(p.id); }
+      const reais = (PILOTOS0[cat] || [])[i] || [];
+      for (let k = 0; k < c.porEq; k++) {
+        const p = reais[k] ? pilotoReal(cat, reais[k], ano) : gerarPiloto(cat);
+        p.eq = e.id; p.contrato = ano + rint(0, 2); P[p.id] = p; e.pil.push(p.id);
+      }
     });
   }
-  // pilotos mais rápidos tendem a estar nas melhores equipes do Mundial
-  const em = Object.values(E).filter(e => e.cat === 'mundial').sort((a, b) => b.perf - a.perf);
-  const pm = em.flatMap(e => e.pil.map(id => P[id])).map(p => ({ p, v: valorPiloto(p) + rnd(-6, 6) })).sort((a, b) => b.v - a.v);
-  em.forEach(e => e.pil = []);
-  pm.forEach(({ p }, i) => { const e = em[Math.floor(i / 2)]; e.pil.push(p.id); p.eq = e.id; });
   return { P, E };
 }
 const pilotosCat = cat => Object.values(G.P).filter(p => p.cat === cat && p.eq);
@@ -78,8 +85,8 @@ const nomeP = p => `${p.nome} ${p.sob}`;
 /* ---------- carreira ---------- */
 function novaCarreira(cfg) {
   _id = 1; _nomes.clear();
-  const ano = cfg.ano || 2027;
-  G = { v: 1, ano, cat: cfg.cat, eqId: null, pilotoId: null, P: null, E: null,
+  const ano = cfg.ano || ANO_INICIAL;
+  G = { v: 2, ano, cat: cfg.cat, eqId: null, pilotoId: null, P: null, E: null,
     eng: { nome: cfg.nome || 'Engenheiro', st: { acerto: 1.5, estrategia: 1.5, radio: 1.5 }, xp: 0, pontosSkill: 0, rep: { base: 18, acesso: 34, mundial: 52 }[cfg.cat], ganhos: 0, vit: 0, pod: 0, corridas: 0, titulos: [], equipes: [] },
     contrato: null, respeito: 55, afin: {}, temp: null, noticias: [], hist: [], flags: {}, bonusAcerto: 0, inicio: ano };
   Object.assign(G, mundoNovo(ano));
@@ -212,7 +219,7 @@ function mercado(out) {
     for (const p of livres(cat)) { p.livre = null; p.fora = ano; }      // ninguém quis: sai do grid
   }
   for (const p of Object.values(P)) if (p.novato && !p.eq) delete P[p.id];   // novatos que não foram escolhidos
-  // dança das cadeiras no Mundial: piloto em alta vai para equipe melhor
+  // dança das cadeiras na F1: piloto em alta vai para equipe melhor
   const tm = out.tabelas.mundial.pilotos;
   for (const x of tm.slice(0, 8)) {
     const p = x.p; if (!p.eq || p.cat !== 'mundial' || R() > 0.22) continue;
@@ -270,7 +277,7 @@ function ofertas(out) {
     if (R() < 0.35 + d / 40) add(e, 'desempenho', d > 12 ? 'alto' : d > 2 ? 'medio' : 'baixo');
     if (L.filter(o => o.origem === 'desempenho').length >= 3) break;
   }
-  // ninguém quer? sempre aparece uma vaga na Base
+  // ninguém quer? sempre aparece uma vaga na F3
   if (contratoAcaba && !L.length) add(equipesCat('base').sort((a, b) => a.perf - b.perf)[0], 'desempenho', 'medio');
   // uma grande equipe "sem interesse", para mostrar o que falta
   const sonho = Object.values(G.E).filter(e => CATS[e.cat].nivel <= nv && !usados.has(e.id) && e.id !== G.eqId).sort((a, b) => requisito(b) - requisito(a))[0];
@@ -285,11 +292,20 @@ function aceitaOferta(o) {
 }
 function proximoAno() {
   G.ano++;
+  // seu piloto saiu da equipe no mercado? você passa a trabalhar com quem ficou no carro
+  const e = equipe(G.eqId);
+  if (e && !e.pil.includes(G.pilotoId) && e.pil.length) {
+    const antes = piloto(G.pilotoId);
+    G.pilotoId = e.pil.slice().sort((x, y) => afin(y) - afin(x))[0];
+    novaTemporada();
+    return `${antes ? antes.sob + ' deixou a ' + e.nome + '. ' : ''}Agora você trabalha com ${nomeP(piloto(G.pilotoId))}.`;
+  }
   novaTemporada();
+  return '';
 }
 
 /* ---------- salvar ---------- */
-const CHAVE = 'boxbox_carreira_v1';
+const CHAVE = 'boxbox_carreira_v2';
 function salva() { try { localStorage.setItem(CHAVE, JSON.stringify({ G, _id })); } catch (e) { } }
-function carrega() { try { const s = localStorage.getItem(CHAVE); if (!s) return null; const d = JSON.parse(s); if (!(d && d.G && d.G.v === 1)) return null; _nomes.clear(); for (const p of Object.values(d.G.P)) _nomes.add(p.nome + ' ' + p.sob); return d; } catch (e) { return null; } }
+function carrega() { try { const s = localStorage.getItem(CHAVE); if (!s) return null; const d = JSON.parse(s); if (!(d && d.G && d.G.v === 2)) return null; _nomes.clear(); for (const p of Object.values(d.G.P)) _nomes.add(p.nome + ' ' + p.sob); return d; } catch (e) { return null; } }
 function apaga() { try { localStorage.removeItem(CHAVE); } catch (e) { } }

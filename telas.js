@@ -16,25 +16,117 @@ const txtAfin = a => a >= 80 ? 'te adora' : a >= 65 ? 'confia em você' : a >= 4
 /* ---------- início ---------- */
 function telaInicio() {
   const s = carrega();
-  tela(`<section class="hero">
-    <div class="hero-txt"><span class="k">Simulador de engenheiro de corrida</span>
-      <h1>BOX<span>BOX</span></h1>
-      <p class="lead">O piloto acelera. <b>Você decide</b>: acerto do carro, estratégia de pneus, hora do box, chuva, safety car e o que falar no rádio.</p>
-      <ul class="feitos"><li>Três categorias: <b>Base</b> (10 corridas), <b>Acesso</b> (16) e <b>Mundial</b> (24)</li><li>Afinidade com cada piloto e respeito do chefe</li><li>Propostas, salários e pilotos que te levam junto quando trocam de equipe</li></ul>
+  const cats = [['base', 'btBase', 'Carreira completa', 'do zero, como todo mundo'], ['acesso', 'btAcesso', 'Prévia', 'direto na antessala da F1'], ['mundial', 'btMundial', 'Prévia', 'direto no grid da F1']];
+  const ic = {
+    pneu: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#1b1f26" stroke="#ffb000" stroke-width="3"/><circle cx="24" cy="24" r="12" fill="none" stroke="#ffd21f" stroke-width="3" stroke-dasharray="6 4"/><circle cx="24" cy="24" r="5" fill="#8fa3b8"/></svg>',
+    radio: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 28v-4a14 14 0 0 1 28 0v4" fill="none" stroke="#ffb000" stroke-width="3.5" stroke-linecap="round"/><rect x="6" y="26" width="9" height="13" rx="3" fill="#e8eef5"/><rect x="33" y="26" width="9" height="13" rx="3" fill="#e8eef5"/><path d="M38 39c0 4-4 5-9 5" fill="none" stroke="#e8eef5" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="44" r="2.5" fill="#ffb000"/></svg>',
+    contrato: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="5" width="26" height="36" rx="3" fill="#e8eef5"/><path d="M15 14h14M15 20h14M15 26h9" stroke="#8fa3b8" stroke-width="2.5" stroke-linecap="round"/><circle cx="34" cy="34" r="9" fill="#ffb000"/><path d="M30 34l3 3 5-6" fill="none" stroke="#14110a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+  tela(`<section class="abre">
+    <div class="abre-esq">
+    <div class="abre-mon" aria-hidden="true">
+      <div class="mon-topo"><span class="aovivo"><i></i>Ao vivo</span><span id="vtNome"></span><span id="vtVolta"></span></div>
+      <div class="mon-tela"><canvas id="vtCv"></canvas><ol class="mon-torre" id="vtTorre"></ol></div><div class="mon-radio" id="vtRadio"><b>Rádio</b><span></span></div>
     </div>
-    <div class="hero-form">
-      ${s ? `<button class="bt am grande" id="btCont" type="button">Continuar carreira<small>${esc(s.G.eng.nome)} · ${s.G.ano} · ${CATS[s.G.cat].nome} · ${esc(s.G.E[s.G.eqId].nome)}</small></button><hr>` : ''}
-      <label for="inNome">Seu nome de engenheiro(a)</label>
-      <input id="inNome" maxlength="24" value="" placeholder="Ex.: Romulo Freitas" autocomplete="off">
-      <button class="bt am grande" id="btBase" type="button">Começar na Fórmula Base<small>carreira completa, do zero (${CATS.base.ref})</small></button>
-      <div class="dupla"><button class="bt cl" id="btAcesso" type="button">Prévia: Acesso<small>${CATS.acesso.ref}</small></button><button class="bt cl" id="btMundial" type="button">Prévia: Mundial<small>${CATS.mundial.ref}</small></button></div>
-      <p class="nota">Equipes, pilotos e categorias são fictícios; as cidades do calendário são reais. A carreira é salva neste navegador.</p>
-    </div></section>`);
+    <div class="destaques">
+    <article>${ic.pneu}<div><h3>Estratégia ao vivo</h3><p>Você chama o box e escolhe o pneu enquanto os carros rodam no traçado real, com chuva e safety car.</p></div></article>
+    <article>${ic.radio}<div><h3>Rádio com o piloto</h3><p>Acalmar, cobrar, mandar atacar ou abrir passagem. Cada resposta mexe com a afinidade.</p></div></article>
+    <article>${ic.contrato}<div><h3>Contratos e mercado</h3><p>Equipes disputam você pelo desempenho, e o piloto que confia em você pode te levar junto.</p></div></article>
+    </div>
+    </div>
+    <div class="abre-dir">
+    <div class="abre-txt">
+      <span class="tag">Simulador de engenheiro de corrida · temporada 2026</span>
+      <h1>O piloto acelera.<br><em>Quem decide é você.</em></h1>
+      <p class="lead">Acerto do carro, estratégia de pneus, hora do box, chuva, safety car e o que falar no rádio. Comece na Fórmula 3 e chegue à Fórmula 1 com quem confia no seu trabalho.</p>
+    </div>
+    <form class="cred" id="fCred">
+      <div class="cred-topo"><span class="furo"></span><b>Paddock pass</b><small>2026 · engenharia de corrida</small></div>
+      <div class="cred-corpo">
+        ${s ? `<button class="bt preto grande" id="btCont" type="button">Continuar carreira<small>${esc(s.G.eng.nome)} · ${s.G.ano} · ${CATS[s.G.cat].nome} · ${esc(s.G.E[s.G.eqId].nome)}</small></button><p class="ou">ou comece outra</p>` : ''}
+        <label for="inNome">Nome na credencial</label>
+        <input id="inNome" maxlength="24" value="" placeholder="Ex.: Romulo Freitas" autocomplete="off">
+        <fieldset class="cats"><legend>Por onde começar</legend>
+          <div class="cats-op" role="radiogroup" aria-label="Categoria inicial">${cats.map(([c, id, tit, sub], i) => `<button type="button" role="radio" class="cat-op" id="${id}" data-cat="${c}" aria-checked="${i === 0}" style="--c:${CATS[c].cor}"><b>${CATS[c].curto}</b><span>${tit}</span><small>${CATS[c].ref}</small></button>`).join('')}</div>
+        </fieldset>
+        <button class="bt am grande" id="btComeca" type="submit">Entrar no paddock<small id="ccSub">Fórmula 3 · carreira completa</small></button>
+      </div>
+    </form>
+    </div>
+  </section>
+  <div class="zebra" aria-hidden="true"></div>
+  <section class="vit-pistas"><div class="vit-cab"><h2>As 24 pistas de 2026</h2><p class="nota">Traçados reais. A F2 corre em 16 delas e a F3 em 10.</p></div>
+    <ol class="pistas-grid">${CIRCUITOS.map((c, i) => `<li>${miniPista(c, 150, 94, '#e8eef5')}<b><i>${i + 1}</i>${esc(c.cidade)}</b><small>${esc(c.pista)}</small><span class="cs">${['mundial', 'acesso', 'base'].filter(k => CALENDARIO[k].includes(c.id)).map(k => `<u style="--c:${CATS[k].cor}">${CATS[k].curto}</u>`).join('')}</span></li>`).join('')}</ol></section>
+  <p class="nota rodape">Equipes, pistas e calendários reais de 2026; pilotos reais na F1 e na F2 (na F3 são fictícios). As notas dos pilotos, os chefes de equipe, os jornalistas e as falas de rádio são do jogo. Traçados a partir de dados abertos (bacinger/f1-circuits). A carreira fica salva neste navegador.</p>`);
+  let cat = 'base';
   const nome = () => ($('#inNome').value.trim() || 'Engenheiro');
+  document.querySelectorAll('.cat-op').forEach(b => b.onclick = () => {
+    cat = b.dataset.cat;
+    document.querySelectorAll('.cat-op').forEach(x => x.setAttribute('aria-checked', x === b));
+    $('#ccSub').textContent = `${CATS[cat].nome} · ${cat === 'base' ? 'carreira completa' : 'prévia'}`;
+  });
+  $('#fCred').onsubmit = e => { e.preventDefault(); comeca(nome(), cat); };
   if (s) $('#btCont').onclick = () => { G = s.G; _id = s._id; telaCentral(); };
-  $('#btBase').onclick = () => comeca(nome(), 'base');
-  $('#btAcesso').onclick = () => comeca(nome(), 'acesso');
-  $('#btMundial').onclick = () => comeca(nome(), 'mundial');
+  vitrine();
+}
+/* ---------- vitrine da tela inicial: um trecho de corrida rodando nas pistas reais ---------- */
+function vitrine() {
+  const cv = $('#vtCv'); if (!cv) return;
+  const W = 640, H = 400, dpr = Math.min(2, window.devicePixelRatio || 1), ctx = cv.getContext('2d');
+  cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+  const giro = ['bra', 'mon', 'bel', 'jpn', 'ita', 'gbr', 'sgp', 'lvg', 'aus', 'usa'].map(id => CIRC[id]);
+  const eqs = EQUIPES0.mundial, pil = PILOTOS0.mundial;
+  const carros = Array.from({ length: 14 }, (_, i) => ({ cor: eqs[i >> 1][1], cor2: eqs[i >> 1][2], cod: pil[i >> 1][i & 1][5], d: -i * 0.012, v: 1 - i * 0.004 + Math.random() * 0.01, f: Math.random() * 6 }));
+  const falas = ['Box, box! Pneu duro.', 'Gap de 1,2 s para o carro da frente.', 'Radar: chuva em três voltas.', 'Modo ataque liberado.', 'Pneus em 78%. Mais duas voltas.', 'Safety car! Box agora?', 'Ótimo ritmo. Mantém.'];
+  let idx = 0, t0 = performance.now(), tPrev = t0, fala = 0, ultTorre = 0, volta = 9;
+  const parado = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const troca = () => {
+    const c = giro[idx % giro.length];
+    $('#vtNome').textContent = `${c.gp} · ${c.pista}`;
+    carros.forEach((k, i) => k.d = -i * 0.012); volta = 6 + (idx * 5) % 12;
+  };
+  const radio = () => { const r = $('#vtRadio'); if (!r) return; r.querySelector('span').textContent = falas[fala++ % falas.length]; r.classList.remove('nova'); void r.offsetWidth; r.classList.add('nova'); };
+  function quadro(t) {
+    if (!cv.isConnected) return;
+    const dt = Math.min(0.05, (t - tPrev) / 1000); tPrev = t;
+    if (t - t0 > 9000) { t0 = t; idx++; troca(); }
+    const c = giro[idx % giro.length], pi = pista(c);
+    for (const k of carros) { k.d += dt * 0.11 * (k.v + 0.012 * Math.sin(t / 900 + k.f)); }
+    if (carros[0].d > volta - 5) { /* nada */ }
+    ctx.fillStyle = '#0c1219'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,.035)'; ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    const fade = Math.min(1, (t - t0) / 500);
+    ctx.globalAlpha = fade;
+    const cam = () => { ctx.beginPath(); pi.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); };
+    ctx.lineJoin = 'round';
+    cam(); ctx.strokeStyle = '#4a5869'; ctx.lineWidth = pi.larg + 5; ctx.stroke();
+    cam(); ctx.strokeStyle = '#232c38'; ctx.lineWidth = pi.larg; ctx.stroke();
+    const s0 = pontoPista(pi, 0);
+    for (let k = -3; k < 3; k++) { ctx.fillStyle = k % 2 ? '#fff' : '#111'; ctx.fillRect(s0.x - s0.ty * k * 2.2 - 1.1, s0.y + s0.tx * k * 2.2 - 1.1, 2.2, 2.2); }
+    const CL = Math.max(9, Math.min(13, pi.larg * 0.9)), CW = CL * 0.52;
+    for (const k of carros.slice().reverse()) {
+      const q = pontoPista(pi, k.d);
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.atan2(q.ty, q.tx));
+      ctx.fillStyle = k.cor; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.2; rr(ctx, -CL / 2, -CW / 2, CL, CW, 2.2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = k.cor2; ctx.fillRect(-1, -CW / 2, 2, CW); ctx.restore();
+    }
+    const lid = carros.reduce((a, b) => (b.d > a.d ? b : a)), q = pontoPista(pi, lid.d);
+    ctx.font = '700 12px "Barlow Condensed", "Arial Narrow", sans-serif';
+    const tx = `P1 ${lid.cod}`, w = ctx.measureText(tx).width + 8;
+    ctx.fillStyle = '#ffb000'; rr(ctx, q.x - w / 2, q.y - 24, w, 15, 4); ctx.fill(); ctx.fillStyle = '#111'; ctx.fillText(tx, q.x - w / 2 + 4, q.y - 12.5);
+    ctx.globalAlpha = 1;
+    if (t - ultTorre > 600) {
+      ultTorre = t;
+      const ord = carros.slice().sort((a, b) => b.d - a.d), L = ord[0];
+      $('#vtTorre').innerHTML = ord.slice(0, 6).map((k, i) => `<li><b>${i + 1}</b><i style="background:${k.cor}"></i>${k.cod}<em>${i ? '+' + ((L.d - k.d) * c.volta).toFixed(1).replace('.', ',') : 'LÍDER'}</em></li>`).join('');
+      $('#vtVolta').textContent = `Volta ${Math.min(22, volta + Math.max(0, Math.floor(L.d)))}/22`;
+    }
+    if (!parado) requestAnimationFrame(quadro);
+  }
+  troca(); radio();
+  const it = setInterval(() => { if (!cv.isConnected) return clearInterval(it); if (!parado) radio(); }, 3200);
+  requestAnimationFrame(quadro);
 }
 function comeca(nome, cat) {
   if (carrega() && !confirm('Começar de novo apaga a carreira salva. Continuar?')) return;
@@ -58,7 +150,7 @@ function cartaoOferta(o, podeNegociar = true) {
   return `<article class="oferta ${o.origem}" style="--c:${e.cor}" data-of="${o.id}"><header><b>${esc(e.nome)}</b><span class="chip" style="--c:${CATS[e.cat].cor}">${CATS[e.cat].curto}</span></header>
     <p class="orig ${o.origem}">${ORIGEM_TXT[o.origem]}${o.origem === 'piloto' ? `: <b>${esc(nomeP(p))}</b>` : ''}</p>
     <dl><dt>Carro</dt><dd>${estrelas(estEquipe(e))}</dd>
-      <dt>Seu piloto</dt><dd>${esc(nomeP(p))} ${estrelas(estPiloto(p))}<small>${TEMPERAMENTOS[p.temp].nome} · afinidade ${afin(p.id)}</small></dd>
+      <dt>Seu piloto</dt><dd>${esc(nomeP(p))} ${estrelas(estPiloto(p))}<small>${TEMPERAMENTOS[p.temp].nome ? TEMPERAMENTOS[p.temp].nome + ' · ' : ''}afinidade ${afin(p.id)}</small></dd>
       <dt>Salário</dt><dd><b>${fmtDin(o.sal)}</b> por ano<small>+ ${fmtDin(o.bonus)} por pódio</small></dd>
       <dt>Contrato</dt><dd>${o.anos} ano${o.anos > 1 ? 's' : ''} · ${INT_TXT[o.interesse]}</dd></dl>
     <div class="acoes"><button class="bt am" data-aceita="${o.id}" type="button">Assinar</button>${podeNegociar && !o.negociou ? `<button class="bt cl" data-pede="${o.id}" type="button">Pedir +20%</button>` : ''}</div></article>`;
@@ -76,7 +168,7 @@ function telaPropostas(ofs, inicio, fimAno) {
     const o = ofs.find(x => x.id === b.dataset.aceita);
     aceitaOferta(o); G.fimAno = null;
     if (inicio) { G.afin[o.piloto] = 55; novaTemporada(); salva(); return telaCentral(`Bem-vindo à ${equipe(o.eq).nome}! ${equipe(o.eq).chefe}, o chefe, espera ver a equipe entre as ${metaChefe()} primeiras.`); }
-    proximoAno(); salva(); telaCentral(`Contrato assinado com a ${equipe(o.eq).nome}: ${fmtDin(o.sal)} por ano.`);
+    const n = proximoAno(); salva(); telaCentral(`Contrato assinado com a ${equipe(o.eq).nome}: ${fmtDin(o.sal)} por ano.` + (n ? ' ' + n : ''));
   });
   document.querySelectorAll('[data-pede]').forEach(b => b.onclick = () => {
     const o = ofs.find(x => x.id === b.dataset.pede);
@@ -85,7 +177,7 @@ function telaPropostas(ofs, inicio, fimAno) {
     if (ok) { o.sal = Math.round(o.sal * 1.2 / 5) * 5; o.bonus = Math.round(o.sal * 0.04); telaPropostas(ofs, inicio, fimAno); $('#negMsg').textContent = `A ${equipe(o.eq).nome} topou: ${fmtDin(o.sal)} por ano.`; }
     else { o.retirada = 1; telaPropostas(ofs, inicio, fimAno); $('#negMsg').textContent = `A ${equipe(o.eq).nome} achou caro e retirou a proposta.`; }
   });
-  if ($('#btFica')) $('#btFica').onclick = () => { G.fimAno = null; proximoAno(); salva(); telaCentral('Você segue na equipe.'); };
+  if ($('#btFica')) $('#btFica').onclick = () => { G.fimAno = null; const n = proximoAno(); salva(); telaCentral('Você segue na equipe.' + (n ? ' ' + n : '')); };
   if (!inicio && !ativas.some(o => o.origem !== 'sem') && G.contrato.ate <= G.ano) {
     const e = equipesCat('base').sort((a, b) => a.perf - b.perf)[0];
     ofs.push({ id: nid('o'), eq: e.id, cat: 'base', origem: 'desempenho', interesse: 'medio', piloto: pick(e.pil), sal: salarioPara(e, G.eng.rep), bonus: 2, anos: 1 });
@@ -104,14 +196,14 @@ function telaCentral(aviso) {
   <section class="central">
     <article class="cartao prox">
       <span class="k">Rodada ${t.rodada + 1} de ${t.cal.length} · ${cat.nome}</span>
-      <div class="prox-in">${miniPista(circ, 240, 150, e.cor)}<div><h2>${esc(circ.gp)}</h2><p>${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]}</p>
-        <div class="chips"><span class="chip">${cat.voltas} voltas</span><span class="chip">${circ.ultra > .6 ? 'fácil ultrapassar' : circ.ultra > .35 ? 'ultrapassagem média' : 'difícil ultrapassar'}</span><span class="chip">${circ.desg > 1.15 ? 'gasta muito pneu' : circ.desg < .9 ? 'gasta pouco pneu' : 'desgaste normal'}</span><span class="chip ${circ.chuva > .3 ? 'chuva' : ''}">chuva: ${prevChuva(circ)}</span></div></div></div>
+      <div class="prox-in">${miniPista(circ, 240, 150, e.cor)}<div><h2>${esc(circ.gp)}</h2><p>${esc(circ.pista)} · ${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]}</p>
+        <div class="chips"><span class="chip">${cat.voltas} voltas</span><span class="chip">${String(circ.km).replace('.', ',')} km</span><span class="chip">${circ.ultra > .6 ? 'fácil ultrapassar' : circ.ultra > .35 ? 'ultrapassagem média' : 'difícil ultrapassar'}</span><span class="chip">${circ.desg > 1.15 ? 'gasta muito pneu' : circ.desg < .9 ? 'gasta pouco pneu' : 'desgaste normal'}</span><span class="chip ${circ.chuva > .3 ? 'chuva' : ''}">chuva: ${prevChuva(circ)}</span></div></div></div>
       <div class="acoes"><button class="bt am" id="btFds" type="button">Ir para o fim de semana</button><button class="bt cl" id="btSim" type="button">Simular corrida</button></div>
     </article>
     <article class="cartao piloto" style="--c:${e.cor}">
       <span class="k">Seu piloto</span>
-      <div class="pil"><span class="num">${p.num}</span><div><h3>${esc(nomeP(p))}</h3><small>${p.nac} · ${p.idade} anos · ${TEMPERAMENTOS[p.temp].nome}</small>${estrelas(estPiloto(p))}</div></div>
-      <p class="nota">${TEMPERAMENTOS[p.temp].txt}.</p>
+      <div class="pil"><span class="num">${p.num}</span><div><h3>${esc(nomeP(p))}</h3><small>${p.nac} · ${p.idade} anos${TEMPERAMENTOS[p.temp].nome ? ' · ' + TEMPERAMENTOS[p.temp].nome : ''}</small>${estrelas(estPiloto(p))}</div></div>
+      ${TEMPERAMENTOS[p.temp].txt ? `<p class="nota">${TEMPERAMENTOS[p.temp].txt}.</p>` : ''}
       <div class="lin"><span>Afinidade</span>${barra(afin(p.id), corAfin(afin(p.id)), 'Afinidade')}<b>${afin(p.id)}</b></div>
       ${cps.map(c => `<div class="lin peq"><span>Companheiro: ${esc(nomeP(c))}</span>${barra(afin(c.id), corAfin(afin(c.id)), 'Afinidade')}<b>${afin(c.id)}</b></div>`).join('')}
     </article>
@@ -149,7 +241,7 @@ function desenhaAba() {
     const ids = new Set([...pilotosCat(G.cat).map(p => p.id), ...Object.keys(G.afin).filter(id => piloto(id) && piloto(id).eq)]);
     const lista = [...ids].map(piloto).sort((x, y) => afin(y.id) - afin(x.id));
     a.innerHTML = `<p class="nota">Afinidade alta faz o piloto confiar no seu rádio e, se ele mudar de equipe, pedir você. O respeito do chefe decide a renovação; a reputação traz propostas de outras equipes.</p>
-      <ol class="rel">${lista.map(p => `<li class="${p.id === G.pilotoId ? 'meu' : ''}"><i style="background:${equipe(p.eq).cor}"></i><span>${esc(nomeP(p))}<small>${esc(equipe(p.eq).nome)} · ${CATS[p.cat].curto} · ${TEMPERAMENTOS[p.temp].nome}</small></span>${barra(afin(p.id), corAfin(afin(p.id)), 'Afinidade')}<em>${afin(p.id)} · ${txtAfin(afin(p.id))}</em></li>`).join('')}</ol>`;
+      <ol class="rel">${lista.map(p => `<li class="${p.id === G.pilotoId ? 'meu' : ''}"><i style="background:${equipe(p.eq).cor}"></i><span>${esc(nomeP(p))}<small>${esc(equipe(p.eq).nome)} · ${CATS[p.cat].curto}${TEMPERAMENTOS[p.temp].nome ? ' · ' + TEMPERAMENTOS[p.temp].nome : ''}</small></span>${barra(afin(p.id), corAfin(afin(p.id)), 'Afinidade')}<em>${afin(p.id)} · ${txtAfin(afin(p.id))}</em></li>`).join('')}</ol>`;
   } else if (abaCentral === 'car') {
     a.innerHTML = `<dl class="resumo"><dt>Corridas</dt><dd>${G.eng.corridas}</dd><dt>Vitórias</dt><dd>${G.eng.vit}</dd><dt>Pódios</dt><dd>${G.eng.pod}</dd><dt>Ganhos</dt><dd>${fmtDin(G.eng.ganhos)}</dd><dt>Títulos</dt><dd>${G.eng.titulos.length ? G.eng.titulos.map(esc).join('<br>') : '–'}</dd></dl>
       ${G.hist.length ? `<ol class="hist">${G.hist.map(h => `<li><b>${h.ano}</b><i style="background:${h.cor}"></i><span>${esc(h.eq)} · ${CATS[h.cat].curto}<small>com ${esc(h.piloto)}</small></span><em>${h.pos}º no campeonato${h.vit ? ` · ${h.vit} vitória${h.vit > 1 ? 's' : ''}` : ''}</em></li>`).join('')}</ol>` : '<p class="nota">Sua história começa agora.</p>'}`;
@@ -170,7 +262,7 @@ function fimDeSemana(circ) {
   const asaFala = G.eng.st.acerto >= 2.5 ? ` Pelos dados, ${circ.asa === 'baixa' ? 'as retas pedem pouca asa' : circ.asa === 'alta' ? 'as curvas lentas pedem muita asa' : 'o meio-termo de asa funciona'}.` : '';
   const vidas = ['M', 'D', 'H'].map(pn => `${PNEUS[pn].nome}: ~${Math.round(vidaPneu(G.cat, circ, pn))} voltas`).join(' · ');
   tela(`<section class="painel largo fds"><span class="k">Treino livre · ${esc(circ.gp)}</span>
-    <div class="fds-topo">${miniPista(circ, 200, 120, e.cor)}<div><h2>Acerto do carro</h2><p>${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]} · ${CATS[G.cat].voltas} voltas · chance de chuva ${prevChuva(circ)}</p></div></div>
+    <div class="fds-topo">${miniPista(circ, 200, 120, e.cor)}<div><h2>Acerto do carro</h2><p>${esc(circ.pista)} · ${esc(circ.cidade)} · ${TIPO_TXT[circ.tipo]} · ${CATS[G.cat].voltas} voltas · chance de chuva ${prevChuva(circ)}</p></div></div>
     <div class="radio-fala"><b>${esc(p.sob)} no rádio:</b> ${esc(fala)}${asaFala ? `<span class="nota">${esc(asaFala)}</span>` : ''}<small>A leitura do piloto é mais confiável quanto maior a afinidade (${afin(p.id)}) e a sua estrela em Acerto.</small></div>
     <form id="fAcerto" class="acerto">
       <fieldset><legend>Asa</legend>${['baixa', 'media', 'alta'].map(a => `<label><input type="radio" name="asa" value="${a}" ${a === 'media' ? 'checked' : ''}> ${ASA_TXT[a]}</label>`).join('')}</fieldset>
@@ -291,9 +383,9 @@ const CARTAS = [
     quem: () => equipe(G.eqId).chefe, papel: () => 'chefe da equipe', txt: () => `O ${piloto(companheiros()[0]).sob} está bem à frente no campeonato. Quero você ajudando ele também.`,
     ops: [{ t: 'Combinado, a equipe vem primeiro', f: () => { mexeResp(6, 'espírito de equipe'); mexeAfin(G.pilotoId, -6, 'se sentiu deixado de lado'); return 'O chefe gostou. Seu piloto, nem tanto.'; } },
       { t: 'Meu piloto vem primeiro', f: () => { mexeResp(-5, 'contrariou o chefe'); mexeAfin(G.pilotoId, 7, 'você bancou ele'); return 'Seu piloto soube e te agradeceu.'; } }] },
-  { id: 'rival_dica', ctx: () => ({ r: outroPiloto() }), quem: x => nomeP(x.r), papel: x => equipe(x.r.eq).nome, txt: () => 'Ei, como vocês acertaram a traseira na última corrida? Fica entre nós.',
-    ops: [{ t: 'Dá uma dica', f: x => { mexeAfin(x.r.id, 12, 'você ajudou'); if (R() < 0.3) { mexeResp(-8, 'vazou informação'); return 'O chefe descobriu. Não pegou bem.'; } return 'Ele ficou te devendo uma.'; } },
-      { t: 'Segredo de equipe', f: x => { mexeAfin(x.r.id, -2); mexeResp(2, 'lealdade'); return 'Ele entendeu. Ou fingiu entender.'; } }] },
+  { id: 'rival_dica', ctx: () => ({ e: equipe(outroPiloto().eq) }), quem: () => 'Engenheiro rival', papel: x => x.e.nome, txt: () => 'Ei, como vocês acertaram a traseira na última corrida? Fica entre nós.',
+    ops: [{ t: 'Dá uma dica', f: () => { mexeRep(1, 'ajudou um colega'); if (R() < 0.3) { mexeResp(-8, 'vazou informação'); return 'O chefe descobriu. Não pegou bem.'; } return 'Ele ficou te devendo uma.'; } },
+      { t: 'Segredo de equipe', f: () => { mexeResp(2, 'lealdade'); return 'Ele entendeu. Ou fingiu entender.'; } }] },
   { id: 'jornal', quem: () => 'Paula Antunes', papel: () => 'jornalista', txt: () => `O ${piloto(G.pilotoId).sob} merece continuar na equipe no ano que vem?`,
     ops: [{ t: '"Merece. É o melhor com quem já trabalhei."', f: () => { mexeAfin(G.pilotoId, 6, 'leu a entrevista'); mexeRep(1, 'boa entrevista'); return 'A frase rodou o paddock.'; } },
       { t: '"Ainda precisa evoluir."', f: () => { mexeAfin(G.pilotoId, -6, 'leu a entrevista'); mexeResp(3, 'sinceridade'); return 'O chefe gostou da sinceridade. O piloto não.'; } }] },
@@ -316,7 +408,7 @@ const CARTAS = [
   { id: 'comp_dados', cond: () => companheiros().length, quem: () => piloto(companheiros()[0]).sob, papel: () => 'companheiro de equipe', txt: () => 'Você só passa os dados bons para o seu piloto. Isso não é equipe.',
     ops: [{ t: 'Divido tudo com você', f: () => { mexeAfin(companheiros()[0], 8, 'dividiu dados'); mexeAfin(G.pilotoId, -4, 'ciúme'); mexeResp(3, 'espírito de equipe'); return 'O clima na garagem melhorou.'; } },
       { t: 'Cada um com seu trabalho', f: () => { mexeAfin(companheiros()[0], -5); mexeAfin(G.pilotoId, 3, 'lealdade'); return 'O companheiro ficou de cara feia.'; } }] },
-  { id: 'aniversario', quem: () => 'Garagem', papel: () => 'equipe', txt: () => `Hoje é aniversário do ${piloto(G.pilotoId).sob}.`,
+  { id: 'aniversario', cond: () => !piloto(G.pilotoId).real, quem: () => 'Garagem', papel: () => 'equipe', txt: () => `Hoje é aniversário do ${piloto(G.pilotoId).sob}.`,
     ops: [{ t: 'Bolo na garagem', f: () => { mexeAfin(G.pilotoId, 5, 'lembrou do aniversário'); G.eng.ganhos -= 0.3; return 'Teve até vela em forma de volante.'; } },
       { t: 'Mensagem rápida', f: () => { mexeAfin(G.pilotoId, 1); return 'Ele respondeu com um joinha.'; } }] },
   { id: 'upgrade', quem: () => equipe(G.eqId).chefe, papel: () => 'chefe da equipe', txt: () => 'A fábrica mandou peças novas. Estreamos já ou esperamos os testes?',
@@ -328,8 +420,8 @@ const CARTAS = [
   { id: 'promessa', cond: () => afin(G.pilotoId) >= 65 && G.temp.rodada >= G.temp.cal.length / 2, quem: () => piloto(G.pilotoId).sob, papel: () => 'seu piloto', txt: () => 'Recebi uma proposta de outra equipe. Se eu for, você vem comigo?',
     ops: [{ t: '"Se me chamarem, eu vou."', f: () => { G.flags.promessa = G.pilotoId; mexeAfin(G.pilotoId, 8, 'promessa'); if (R() < 0.3) mexeResp(-4, 'o chefe ouviu'); return 'Ele vai pedir você se trocar de equipe.'; } },
       { t: '"Meu lugar é aqui."', f: () => { mexeAfin(G.pilotoId, -4); mexeResp(4, 'lealdade'); return 'Ele respeitou, mas ficou chateado.'; } }] },
-  { id: 'midia_rival', ctx: () => ({ r: outroPiloto() }), quem: () => 'Paula Antunes', papel: () => 'jornalista', txt: x => `O ${x.r.sob} disse que o ${piloto(G.pilotoId).sob} é perigoso na pista. Quer responder?`,
-    ops: [{ t: 'Responder à altura', f: x => { mexeAfin(G.pilotoId, 5, 'você defendeu ele'); mexeAfin(x.r.id, -10, 'resposta na imprensa'); return 'A polêmica rendeu cliques.'; } },
+  { id: 'midia_rival', ctx: () => ({ r: outroPiloto() }), quem: () => 'Paula Antunes', papel: () => 'jornalista', txt: x => `Quer comentar a disputa entre o ${piloto(G.pilotoId).sob} e o ${x.r.sob} na última corrida?`,
+    ops: [{ t: 'Defender o seu piloto', f: x => { mexeAfin(G.pilotoId, 5, 'você defendeu ele'); mexeAfin(x.r.id, -6, 'resposta na imprensa'); return 'A entrevista rendeu cliques.'; } },
       { t: 'Sem comentários', f: () => { mexeResp(2, 'discrição'); return 'O assunto morreu.'; } }] },
 ];
 function trocaPiloto() { const cp = companheiros()[0]; if (cp) { G.pilotoId = cp; } }
