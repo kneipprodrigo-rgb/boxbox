@@ -74,6 +74,8 @@ const VIDA_PNEU = { mundial: { M: 20, D: 30, H: 40, I: 34 }, acesso: { M: 12, D:
 const PERDA_PNEU = { mundial: { M: 1.8, D: 1.5, H: 1.2, I: 1.4 }, acesso: { M: 2.4, D: 2.0, H: 1.7, I: 1.8 }, base: { M: 2.0, D: 2.0, H: 2.0, I: 1.8 } };
 // Duração de uma corrida em 1x, em segundos reais
 const DUR_CORRIDA = { mundial: 150, acesso: 110, base: 90 };
+// duração da corrida ao vivo em 1x: curta (a original), normal (o dobro) ou longa (quatro vezes)
+const FATOR_DUR = { curta: 1, normal: 2, longa: 4 };
 // Calendários de 2026: F1 com os 24 GPs anunciados; F2 com as 14 etapas originais mais Miami e Montreal
 // (que entraram no lugar de Bahrein e Jidá); F3 com as 10 etapas anunciadas.
 const CALENDARIO = {
@@ -96,13 +98,14 @@ const EQUIPES0 = {
     ['Trident', '#1b3c8c', '#cfd8e3', 68], ['Hitech', '#b10d2a', '#ffffff', 67], ['Prema Racing', '#e10600', '#ffffff', 65],
     ['AIX Racing', '#00a99d', '#111111', 64], ['Van Amersfoort Racing', '#f28c00', '#003b8e', 63]],
   base: [['Campos Racing', '#ffc20e', '#c8102e', 70], ['Trident', '#1b3c8c', '#cfd8e3', 68], ['Van Amersfoort Racing', '#f28c00', '#003b8e', 66],
-    ['ART Grand Prix', '#e6e6e6', '#111111', 65], ['Prema Racing', '#e10600', '#ffffff', 65], ['Rodin Motorsport', '#2f2f2f', '#f4d000', 64],
-    ['MP Motorsport', '#ff6b00', '#1c2b4a', 63], ['Hitech', '#b10d2a', '#ffffff', 62], ['DAMS Lucas Oil', '#0057b8', '#e4002b', 61], ['AIX Racing', '#00a99d', '#111111', 60]],
+    ['ART Grand Prix', '#e6e6e6', '#111111', 65], ['Prema Racing', '#e10600', '#ffffff', 63], ['Rodin Motorsport', '#2f2f2f', '#f4d000', 65],
+    ['MP Motorsport', '#ff6b00', '#1c2b4a', 64], ['Hitech', '#b10d2a', '#ffffff', 62], ['DAMS Lucas Oil', '#0057b8', '#e4002b', 61], ['AIX Racing', '#00a99d', '#111111', 60]],
 };
 
 // Pilotos reais de 2026 (F1 e F2), na ordem das equipes acima.
 // [nome, sobrenome, país, ano de nascimento, número, código, ritmo, constância, chuva, pneus, agressividade]
-// As notas são do jogo, estimadas pelos resultados de 2026 (F2: classificação depois de Baku); a F3 usa pilotos fictícios (boa parte do grid real tem menos de 18 anos).
+// As notas são do jogo, estimadas pelos resultados de 2026 (F2: classificação depois de Baku; F3: campeonato de 2026, com Ugochukwu campeão,
+// Slater vice e Taponen em 3º). Dos pilotos reais o jogo guarda só dados esportivos: nome, país, ano de nascimento, número e equipe.
 const PILOTOS0 = {
   mundial: [
     [['Kimi', 'Antonelli', 'ITA', 2006, 12, 'ANT', 95, 88, 84, 86, 63], ['George', 'Russell', 'GBR', 1998, 63, 'RUS', 93, 90, 86, 87, 60]],
@@ -129,6 +132,19 @@ const PILOTOS0 = {
     [['Sebastián', 'Montoya', 'COL', 2005, 11, 'MTY', 71, 72, 72, 72, 58], ['Mari', 'Boya', 'ESP', 2004, 12, 'BOY', 69, 70, 70, 72, 58]],
     [['Emerson', 'Fittipaldi', 'BRA', 2007, 20, 'FIT', 71, 70, 70, 72, 60], ['Cian', 'Shields', 'GBR', 2005, 21, 'SHI', 68, 68, 68, 70, 58]],
     [['Nicolás', 'Varrone', 'ARG', 2000, 22, 'VAR', 69, 70, 70, 72, 60], ['Rafael', 'Villagómez', 'MEX', 2001, 23, 'VIL', 72, 74, 72, 74, 56]],
+  ],
+  // F3 2026 (lista de inscritos da temporada; só dados esportivos: nome, país, ano de nascimento, número)
+  base: [
+    [['Ugo', 'Ugochukwu', 'EUA', 2007, 2, 'UGO', 80, 81, 77, 79, 60], ['Théophile', 'Naël', 'FRA', 2007, 1, 'NAE', 77, 78, 74, 76, 60], ['Ernesto', 'Rivera', 'MEX', 2008, 3, 'RIV', 75, 76, 72, 74, 60]],
+    [['Freddie', 'Slater', 'GBR', 2008, 5, 'SLA', 80, 81, 77, 79, 60], ['Noah', 'Strømsted', 'DEN', 2007, 4, 'STM', 76, 77, 73, 75, 60], ['Matteo', 'De Palo', 'ITA', 2007, 6, 'DPA', 70, 71, 67, 69, 60]],
+    [['Bruno', 'del Pino', 'ESP', 2006, 16, 'DPI', 75, 76, 72, 74, 60], ['Hiyu', 'Yamakoshi', 'JPN', 2006, 14, 'YAM', 74, 75, 71, 73, 60], ['Enzo', 'Deligny', 'FRA', 2008, 15, 'DEL', 73, 74, 70, 72, 60]],
+    [['Taito', 'Kato', 'JPN', 2007, 10, 'KAT', 73, 74, 70, 72, 60], ['Maciej', 'Gładysz', 'POL', 2008, 11, 'GLA', 71, 72, 68, 70, 60], ['Kanato', 'Le', 'JPN', 2007, 12, 'KLE', 68, 69, 65, 67, 60]],
+    [['James', 'Wharton', 'AUS', 2006, 21, 'WHA', 71, 72, 68, 70, 60], ['Louis', 'Sharp', 'NZL', 2007, 20, 'SHA', 68, 69, 65, 67, 60], ['José', 'Garfias', 'MEX', 2004, 22, 'GAR', 67, 68, 64, 66, 60]],
+    [['Brando', 'Badoer', 'ITA', 2006, 18, 'BAD', 75, 76, 72, 74, 60], ['Pedro', 'Clerot', 'BRA', 2006, 17, 'CLE', 74, 75, 71, 73, 60], ['Christian', 'Ho', 'SGP', 2006, 19, 'CHO', 67, 68, 64, 66, 60]],
+    [['Tuukka', 'Taponen', 'FIN', 2006, 8, 'TAP', 76, 77, 73, 75, 60], ['Alessandro', 'Giusti', 'FRA', 2006, 9, 'GIU', 71, 72, 68, 70, 60], ['Mattia', 'Colnaghi', 'ARG', 2008, 7, 'COL', 69, 70, 66, 68, 60]],
+    [['Jin', 'Nakamura', 'JPN', 2005, 25, 'NAK', 72, 73, 69, 71, 60], ['Fionn', 'McLaughlin', 'IRL', 2007, 24, 'MCL', 68, 69, 65, 67, 60], ['Michael', 'Shin', 'KOR', 2004, 23, 'SHN', 66, 67, 63, 65, 60]],
+    [['Gerrard', 'Xie', 'CHN', 2006, 31, 'XIE', 71, 72, 68, 70, 60], ['Nicola', 'Lacorte', 'ITA', 2007, 29, 'LAC', 68, 69, 65, 67, 60], ['Nandhavud', 'Bhirombhakdi', 'THA', 2006, 30, 'BHI', 66, 67, 63, 65, 60]],
+    [['Brad', 'Benavides', 'EUA', 2001, 26, 'BNV', 67, 68, 64, 66, 60], ['Yevan', 'David', 'SRI', 2007, 27, 'DAV', 66, 67, 63, 65, 60], ['Fernando', 'Barrichello', 'BRA', 2005, 28, 'BAR', 66, 67, 63, 65, 60]]
   ],
 };
 

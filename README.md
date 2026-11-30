@@ -8,7 +8,7 @@ Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de 
 
 ## O que tem no jogo
 
-- **Três categorias:** F3 (10 etapas), F2 (16) e F1 (24), com as equipes reais de 2026. Os pilotos da F1 e da F2 são reais; os da F3 são fictícios, porque muitos pilotos reais da categoria são menores de idade.
+- **Três categorias:** F3 (10 etapas), F2 (16) e F1 (24), com as equipes reais de 2026. Os pilotos das três categorias são os do grid real de 2026. Dos pilotos reais o jogo usa só dados esportivos (nome, país, ano de nascimento, número e equipe); as notas são estimativas do jogo.
 - **Pistas reais:** os 24 traçados do calendário, desenhados a partir de dados geográficos dos circuitos.
 - **Fim de semana completo:** acerto, classificação, sprint e corrida principal.
   - F1: Q1, Q2 e Q3, com seis sprints na temporada (SQ1, SQ2 e SQ3).
@@ -21,6 +21,10 @@ Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de 
   - Pilotos: evoluem pela idade, pelo potencial e pelo desempenho na temporada; jovens que andam acima do carro crescem mais rápido, inclusive durante o ano.
   - Carros da F1: pacotes de atualização a cada quatro etapas (quem está atrás no campeonato desenvolve um pouco mais).
   - F2 e F3: o carro é igual para todos, então só a operação das equipes varia pouco de um ano para o outro.
+- **Ritmo da corrida:** duração curta, normal ou longa e câmera lenta automática no safety car, na janela de box, na chuva e nas últimas voltas.
+- **Painel de estratégia:** mostra ao vivo em que posição o piloto voltaria se parasse agora, quem ficaria à frente e atrás e quanto o pneu atual já perde por volta.
+- **Análise da corrida:** depois de cada prova, o que mais pesou no resultado, a posição volta a volta, as paradas, o tempo perdido com pneu acabado e as decisões do rádio.
+- **Guia da primeira corrida:** apresenta um sistema por vez, na ordem em que aparecem (dá para desligar ou rever).
 - **Classificação ao vivo:** você decide quando o piloto sai do box, quantas voltas rápidas ele faz e se ataca no limite. Acompanha a volta setor por setor, com setores coloridos, delta, linha de corte, evolução da pista, tráfego e bandeiras.
 - **Corrida ao vivo:**
   - Comandos: modos poupar, normal e atacar; chamada de box com escolha de composto.
@@ -67,3 +71,4 @@ python3 build.py
 - Nomes de equipes, pilotos, categorias e circuitos são usados apenas para identificação. Este é um jogo independente, sem ligação com a FIA, a Formula One, a Fórmula 2, a Fórmula 3 ou as equipes.
 - Os números de desempenho dos pilotos e carros são estimativas do jogo, não dados oficiais.
 - Falas de rádio, chefes de equipe e jornalistas são fictícios.
+- No site do GitHub Pages, o jogo pode contar visitas e marcos (carreira iniciada, corrida ao vivo, temporada concluída) com o GoatCounter, que não usa cookies nem guarda dados pessoais. A contagem só liga depois de preencher o endereço da conta na constante `GOATCOUNTER`, em `guia.js`.

@@ -7,8 +7,9 @@ function corridaAoVivo(S, aoFim) {
   $('#tela').innerHTML = `<section class="corrida" aria-label="Corrida ao vivo">
     <div class="c-topo">
       <div class="c-tit"><span class="k">${esc(circ.gp)} · ${S.sprint ? 'Sprint' : G.cat === 'mundial' ? esc(circ.pista) : 'Corrida principal'}</span><b id="cVolta">Largada</b></div>
-      <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span><span class="chip pitc oculto" id="cPit" aria-live="polite"></span></div>
+      <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span><span class="chip pitc oculto" id="cPit" aria-live="polite"></span><span class="chip lento oculto" id="cLento"></span></div>
       <div class="c-vel" role="group" aria-label="Velocidade">${[1, 2, 4, 8].map(v => `<button type="button" class="bt mini" data-v="${v}" aria-pressed="${v === 1}">${v}x</button>`).join('')}
+        <label class="q-lenta" title="Desacelera sozinho no safety car, na janela de box, na chuva e nas últimas voltas"><input type="checkbox" id="cAutoLento" ${opcoes().lento ? 'checked' : ''}> câmera lenta nos momentos-chave</label>
         <button type="button" class="bt mini cl r-tog" id="cRadio" aria-pressed="${RADIO.on}">Rádio por voz</button><button type="button" class="bt mini cl" id="cPula">Pular para o fim</button>${document.fullscreenEnabled ? '<button type="button" class="bt mini cl" id="cFull">Tela cheia</button>' : ''}</div>
     </div>
     <div class="c-corpo">
@@ -34,7 +35,7 @@ function corridaAoVivo(S, aoFim) {
   cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
   const pi = pista(circ), BOXD = pi.box * (pi.larg / 2 + 5), CL = Math.max(9, Math.min(13, pi.larg * 0.9)), CW = CL * 0.52;
   // largada: as cinco luzes acendem uma a uma e apagam; a arrancada roda em câmera lenta
-  let luzes = window.__VEL === 0 ? null : { t0: null, hold: rnd(0.5, 1.5), n: 0 }, apagou = 0;
+  let luzes = window.__VEL === 0 ? null : { t0: null, hold: rnd(0.5, 1.5), n: 0 }, apagou = 0, pausaGuia = false;
   let vel = 1, vivo = true, pausa = null, pausaRadio = false, escolheAtual = null, tPrev = performance.now(), ultDom = 0, nMsg = 0, chuvaGotas = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H]);
   document.querySelectorAll('.c-vel [data-v]').forEach(b => b.onclick = () => { vel = +b.dataset.v; document.querySelectorAll('.c-vel [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   $('#cPula').onclick = () => { if (pausa) return; luzes = null; vivo = false; simulaInteira(S); termina(); };
@@ -98,6 +99,22 @@ function corridaAoVivo(S, aoFim) {
     const cs = compostos(S.cat, S.circ).filter(p => temJogo(S, c, p)), o = cs.filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p)));
     return o.length ? o[o.length - 1] : (precisa && cs.find(p => !c.usados.has(p))) || cs[0] || compostos(S.cat, S.circ)[0];
   }
+  // momentos-chave: a corrida desacelera sozinha para você decidir com calma
+  let scAntes = false, chuvaAntes = false, gastoAvisado = -1;
+  function marcaMomento(motivo, voltas = 1.2) { S.lentoAte = Math.max(S.lentoAte || 0, S.t + S.T * voltas); S.lentoMotivo = motivo; }
+  function momento() {
+    if (c.dnf || c.fim || S.fimLider) return null;
+    if (S.L - c.volta <= 2 && S.voltaLider >= 1) return 'últimas voltas';
+    return S.t < (S.lentoAte || 0) ? S.lentoMotivo : null;
+  }
+  function vigiaMomentos() {
+    if (S.sc && !scAntes) marcaMomento('safety car', 1.5); scAntes = !!S.sc;
+    const chove = S.w > 0.15; if (chove && !chuvaAntes) marcaMomento('chuva', 1.5); chuvaAntes = chove;
+    if (desgaste(S, c) >= 70 && gastoAvisado !== c.pits && S.L - c.volta > 3) { gastoAvisado = c.pits; marcaMomento('janela de box', 1.5); }
+    const m = momento(), el = $('#cLento'), on = !!m && $('#cAutoLento').checked;
+    el.classList.toggle('oculto', !on); el.textContent = on ? `Câmera lenta: ${m}` : '';
+  }
+  $('#cAutoLento').onchange = ev => { opcoes().lento = ev.target.checked; salva(); };
   // o muro avisa quando o carro logo à frente, o de trás ou o companheiro vão para o box
   const pitsAntes = Object.fromEntries(S.carros.map(x => [x.id, x.pits]));
   let ordAntes = null;
@@ -107,6 +124,7 @@ function corridaAoVivo(S, aoFim) {
       if (x.pits > pitsAntes[x.id] && !x.meu && !c.dnf && !c.fim && !S.fimLider) {
         const i0 = ref.indexOf(x), pn = PNEUS[x.pneu].nome.toLowerCase() + 's', velho = c.idade >= 6, resta = S.L - c.volta;
         const rel = i0 === m0 - 1 ? 'frente' : i0 === m0 + 1 ? 'tras' : x.id === S.comp ? 'comp' : null;
+        if (rel) marcaMomento('janela de box', 1.2);
         if (rel === 'frente') fala(`${x.p.sob}, logo à frente, foi para o box e pôs ${pn}.${velho && resta > 3 ? ' Podemos parar na próxima volta ou ficar fora e tentar o overcut.' : ''}`, 'muro');
         else if (rel === 'tras') fala(`${x.p.sob}, logo atrás, foi para o box e pôs ${pn}.${velho && resta > 3 ? ' É o undercut: para cobrir, temos que parar na próxima volta.' : ''}`, 'muro');
         else if (rel === 'comp') fala(`${x.p.sob}, nosso companheiro, parou e pôs ${pn}.`, 'muro');
@@ -144,6 +162,7 @@ function corridaAoVivo(S, aoFim) {
     else { calaRadio(); if (RV.ouvindo) abreMic(); }
     dom();
   };
+  if (luzes) { evento('corrida-ao-vivo'); if (guiaPendente('corrida')) { pausaGuia = true; guiaBloqueia('corrida', () => { pausaGuia = false; tPrev = performance.now(); }); } }
   ligaRadio($('#cRb'));
   function painelMeu() {
     const ord = ordemAtual(S), pos = ord.indexOf(c) + 1, fr = ord[pos - 2], tr = ord[pos];
@@ -161,6 +180,7 @@ function corridaAoVivo(S, aoFim) {
     $('#cHud').innerHTML = `<b>${esc(nomeP(c.p))}</b> <small>${esc(c.e.nome)} · #${c.p.num}</small>
       <span>${fr && !c.dnf ? `à frente: ${esc(fr.p.cod)} +${dg(fr, c)}s` : c.dnf ? '' : 'liderando'}${tr && !tr.dnf && !c.dnf ? ` · atrás: ${esc(tr.p.cod)} −${dg(c, tr)}s` : ''}</span>
       <span>Última ${tempoFmt(c.ultima)} · Melhor ${tempoFmt(c.melhor)} · ${c.pits} parada${c.pits === 1 ? '' : 's'}</span>
+      ${!c.dnf && !c.fim && S.largou ? (() => { const pj = projecaoBox(S, c), dz = desgaste(S, c), f1 = s => s.toFixed(1).replace('.', ','); return `<span class="estr${dz >= 65 ? ' quente' : ''}"><b>Box agora:</b> volta em P${pj.pos}${pj.frente ? ` · ${f1(pj.frente.gap)}s atrás de ${esc(pj.frente.x.p.cod)}` : ''}${pj.tras ? ` · ${f1(pj.tras.gap)}s à frente de ${esc(pj.tras.x.p.cod)}` : ''}</span><span class="estr${dz >= 65 ? ' quente' : ''}">Pneu ${dz}%${pj.perdaAgora >= 0.15 ? ` · já perde ~${f1(pj.perdaAgora)}s/volta para um novo` : ''}${dz >= 65 && S.L - c.volta > 3 ? ' · janela de box aberta' : ''}</span>`; })() : ''}
       <span>Afinidade <b style="color:${corAfin(afin(c.id))}">${afin(c.id)}</b> · Respeito do chefe <b>${Math.round(G.respeito)}</b></span>`;
   }
   function dom() {
@@ -172,7 +192,8 @@ function corridaAoVivo(S, aoFim) {
     $('#cSC').classList.toggle('oculto', !S.sc);
     const pitando = ord.filter(x => !x.dnf && x.pitAte > S.t), chip = $('#cPit');
     chip.classList.toggle('oculto', !pitando.length); chip.textContent = pitando.length ? `No box: ${pitando.slice(0, 6).map(x => x.p.cod).join(' · ')}${pitando.length > 6 ? ` +${pitando.length - 6}` : ''}` : '';
-    alertaBox(ord);
+    alertaBox(ord); vigiaMomentos();
+    if (!pausa && !pausaGuia && !c.dnf && desgaste(S, c) >= 60 && guiaPendente('pneu')) { pausaGuia = true; guiaBloqueia('pneu', () => { pausaGuia = false; tPrev = performance.now(); }); }
     $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''} ${!c.dnf && c.pitAte > S.t ? 'pit' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pnw" title="${c.pits} parada(s)"><span class="pn ${c.pneu}">${c.pneu === 'D' ? 'M' : c.pneu === 'M' ? 'S' : c.pneu}</span>${c.pits ? `<sup>${c.pits}</sup>` : ''}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : !c.dnf && c.pitAte > S.t ? '<u class="sai">SAIU</u>' : `<em>${c.idade}</em>`}</li>`).join('');
     const novas = S.msgs.slice(nMsg); nMsg = S.msgs.length;
     for (const m of novas) $('#cFeed').insertAdjacentHTML('afterbegin', `<li class="${m.tipo} ${m.meu ? 'meu' : ''}"><b>V${m.volta}</b><span>${esc(m.txt)}</span></li>`);
@@ -247,7 +268,7 @@ function corridaAoVivo(S, aoFim) {
       ${dica ? '' : '<p class="nota">Com mais estrela em Estratégia, os dados passam a mostrar a melhor opção.</p>'}
       ${RADIO.on ? `<div class="r-dec"><p class="nota">Responda pelo rádio: diga o que fazer (por exemplo “${esc(ev.ops[0].t.replace(/["“”]/g, ''))}”) ou “opção 1”, “opção 2”.</p>${barraRadioHTML('cDr')}</div>` : ''}</div>`;
     d.classList.remove('oculto');
-    escolheAtual = i => { ev.ops[i].f(); S.decisoes++; S.recalc = 0; d.classList.add('oculto'); pausa = null; escolheAtual = null; tPrev = performance.now(); ligaRadio($('#cRb')); dom(); };
+    escolheAtual = i => { ev.ops[i].f(); S.decisoes++; anotaDecisao(S, ev, ev.ops[i]); S.recalc = 0; d.classList.add('oculto'); pausa = null; escolheAtual = null; tPrev = performance.now(); ligaRadio($('#cRb')); dom(); };
     d.querySelectorAll('[data-op]').forEach(b => b.onclick = () => escolheAtual(+b.dataset.op));
     if (RADIO.on) { ligaRadio(d); falaRadio(ev.fala, ev.quem === c.p.sob ? 'piloto' : /chefe/.test(ev.quem) ? 'chefe' : 'muro', c.p, true); }
     setTimeout(() => { const b = d.querySelector('[data-op]'); if (b) b.focus({ preventScroll: true }); }, 30);
@@ -255,6 +276,7 @@ function corridaAoVivo(S, aoFim) {
   function quadro(t) {
     if (!vivo || !cv.isConnected) return;
     const dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
+    if (luzes && pausaGuia) { desenha(); requestAnimationFrame(quadro); return; }
     if (luzes) {
       luzes.t0 ??= t;
       const e = (t - luzes.t0) / 1000;
@@ -262,9 +284,10 @@ function corridaAoVivo(S, aoFim) {
       if (e > 0.6 + 4 * 0.8 + 0.8 + luzes.hold) { luzes = null; apagou = t; tPrev = t; if (RADIO.on) radioClique(); }
       desenha(); requestAnimationFrame(quadro); return;
     }
-    if (!pausa && !pausaRadio) {
-      const lento = !S.largou || S.t < (S.lancFim || 0) + S.T * 0.06;
-      let sim = dt * (lento ? 0.25 : vel) * S.T * S.L / (DUR_CORRIDA[S.cat] * (S.sprint ? 0.5 : 1));
+    if (!pausa && !pausaRadio && !pausaGuia) {
+      const lento = !S.largou || S.t < (S.lancFim || 0) + S.T * 0.06, mom = momento();
+      const velEf = lento ? 0.25 : mom && $('#cAutoLento').checked ? Math.min(vel, 1) * 0.6 : vel;
+      let sim = dt * velEf * S.T * S.L / (DUR_CORRIDA[S.cat] * FATOR_DUR[S.duracao || 'normal'] * (S.sprint ? 0.5 : 1));
       while (sim > 0 && !pausa) {
         const st = Math.min(0.5, sim); sim -= st;
         passo(S, st);
