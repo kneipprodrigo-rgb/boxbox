@@ -1,0 +1,63 @@
+# BOX BOX: engenheiro de corrida
+
+Jogo de navegador em que você é o engenheiro de corrida. O piloto acelera; quem decide é você: acerto do carro, classificação, estratégia de pneus, paradas, modo do motor e as conversas no rádio. A carreira começa na Fórmula 3, passa pela Fórmula 2 e chega à Fórmula 1, com equipes e pilotos da temporada 2026.
+
+## Como jogar
+
+Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de servidor nem de instalação. O progresso fica salvo no próprio navegador.
+
+## O que tem no jogo
+
+- **Três categorias:** F3 (10 etapas), F2 (16) e F1 (24), com as equipes reais de 2026. Os pilotos da F1 e da F2 são reais; os da F3 são fictícios, porque muitos pilotos reais da categoria são menores de idade.
+- **Pistas reais:** os 24 traçados do calendário, desenhados a partir de dados geográficos dos circuitos.
+- **Fim de semana completo:** acerto, classificação, sprint e corrida principal.
+  - F1: Q1, Q2 e Q3, com seis sprints na temporada (SQ1, SQ2 e SQ3).
+  - F2: sprint com os 10 primeiros invertidos; a pole vale 2 pontos.
+  - F3: sprint com os 12 primeiros invertidos; um composto de pneu por etapa.
+  - Mônaco na F2 e na F3: classificação em dois grupos, com grid alternado.
+- **Classificação ao vivo:** você decide quando o piloto sai do box, quantas voltas rápidas ele faz e se ataca no limite. Acompanha a volta setor por setor, com setores coloridos, delta, linha de corte, evolução da pista, tráfego e bandeiras.
+- **Corrida ao vivo:**
+  - Comandos: modos poupar, normal e atacar; chamada de box com escolha de composto.
+  - Imprevistos: safety car, chuva com radar e ordens de equipe.
+  - Desgaste de pneu por categoria.
+- **Rádio por voz** (opcional): fale com o piloto pelo microfone ou digite ("box, pneu médio", "pode atacar", "como estão os pneus?") e ouça as respostas. As vozes são sintéticas e genéricas; o jogo não imita a voz de nenhum piloto real.
+- **Carreira:**
+  - Relações: afinidade com os pilotos e respeito do chefe de equipe.
+  - Contratos: propostas de outras equipes e salário.
+  - Mercado de transferências entre temporadas.
+
+### Sobre o rádio por voz
+
+- **No site do jogo** (fora do claude.ai): o microfone usa o reconhecimento de voz do próprio navegador. No Chrome e no Edge, o áudio é processado pelo serviço do navegador (Google ou Microsoft). As vozes usam as do sistema.
+- **No Safari e no Firefox:** pode não haver reconhecimento de voz. Nesse caso, digite a mensagem no campo do rádio.
+- **Na versão publicada no claude.ai:** são usados o ditado e as vozes da própria plataforma.
+
+## Estrutura do código
+
+O jogo é um único arquivo HTML, montado a partir das partes abaixo pelo `build.py`:
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `base.html` | Página, estilos e marcadores onde entram os scripts |
+| `pistas.js` | Traçados dos circuitos (pontos já processados) |
+| `dados.js` | Categorias, circuitos, voltas, pneus, pontos, equipes e pilotos |
+| `motor.js` | Carreira, campeonato, contratos e mercado |
+| `corrida.js` | Simulação da corrida e decisões de rádio |
+| `radio.js` | Rádio por voz: microfone, vozes e interpretação dos comandos |
+| `aovivo.js` | Tela da corrida ao vivo |
+| `quali.js` | Classificação ao vivo |
+| `telas.js` | Demais telas: início, central, fim de semana, resultados |
+| `tools/` | Scripts usados para gerar os traçados a partir dos dados geográficos |
+
+Para gerar o `index.html` depois de editar alguma parte:
+
+```
+python3 build.py
+```
+
+## Créditos e avisos
+
+- Os traçados foram gerados a partir do projeto [f1-circuits](https://github.com/bacinger/f1-circuits), de Tomislav Bacinger, sob licença MIT. A licença está em [`LICENCA-f1-circuits.md`](LICENCA-f1-circuits.md).
+- Nomes de equipes, pilotos, categorias e circuitos são usados apenas para identificação. Este é um jogo independente, sem ligação com a FIA, a Formula One, a Fórmula 2, a Fórmula 3 ou as equipes.
+- Os números de desempenho dos pilotos e carros são estimativas do jogo, não dados oficiais.
+- Falas de rádio, chefes de equipe e jornalistas são fictícios.
