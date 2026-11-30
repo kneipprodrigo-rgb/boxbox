@@ -1,3 +1,5 @@
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="logo.svg"><img src="logo-claro.svg" alt="BOX BOX" height="96"></picture></p>
+
 # BOX BOX: engenheiro de corrida
 
 Jogo de navegador em que você é o engenheiro de corrida. O piloto acelera; quem decide é você: acerto do carro, classificação, estratégia de pneus, paradas, modo do motor e as conversas no rádio. A carreira começa na Fórmula 3, passa pela Fórmula 2 e chega à Fórmula 1, com equipes e pilotos da temporada 2026.
