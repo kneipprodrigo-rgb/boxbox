@@ -9,7 +9,7 @@ function corridaAoVivo(S, aoFim) {
       <div class="c-tit"><span class="k">${esc(circ.gp)} · ${S.sprint ? 'Sprint' : G.cat === 'mundial' ? esc(circ.pista) : 'Corrida principal'}</span><b id="cVolta">Largada</b></div>
       <div class="c-chips"><span class="chip" id="cClima">Seco</span><span class="chip sc oculto" id="cSC">SAFETY CAR</span></div>
       <div class="c-vel" role="group" aria-label="Velocidade">${[1, 2, 4, 8].map(v => `<button type="button" class="bt mini" data-v="${v}" aria-pressed="${v === 1}">${v}x</button>`).join('')}
-        <button type="button" class="bt mini cl" id="cPula">Pular para o fim</button>${document.fullscreenEnabled ? '<button type="button" class="bt mini cl" id="cFull">Tela cheia</button>' : ''}</div>
+        <button type="button" class="bt mini cl r-tog" id="cRadio" aria-pressed="${RADIO.on}">Rádio por voz</button><button type="button" class="bt mini cl" id="cPula">Pular para o fim</button>${document.fullscreenEnabled ? '<button type="button" class="bt mini cl" id="cFull">Tela cheia</button>' : ''}</div>
     </div>
     <div class="c-corpo">
       <div class="c-pista">
@@ -17,7 +17,7 @@ function corridaAoVivo(S, aoFim) {
           <span class="c-pos" id="cPos">P–</span>
           <span class="c-pn" id="cPn"></span>
           <div class="seg" role="group" aria-label="Modo do motor">${Object.entries(MODOS).map(([k, m]) => `<button type="button" class="bt mini" data-modo="${k}" aria-pressed="false">${m.nome}</button>`).join('')}</div>
-          <div class="c-boxw"><button type="button" class="bt mini am" id="cBox">BOX</button>
+          ${micMiniHTML()}<div class="c-boxw"><button type="button" class="bt mini am" id="cBox">BOX</button>
             <div class="m-box oculto" id="cBoxOp" role="menu">${opsBox.map(p => `<button type="button" class="bt mini" role="menuitem" data-pn="${p}"><span class="pn ${p}">${pnL(p)}</span> ${PNEUS[p].nome} <small>~${Math.round(vidaPneu(S.cat, circ, p))} voltas</small></button>`).join('')}</div></div>
         </div>
         <div class="c-tela"><canvas id="cCv" role="img" aria-label="Pista com a posição de todos os carros"></canvas><div class="c-band oculto" id="cBand"></div></div>
@@ -25,7 +25,7 @@ function corridaAoVivo(S, aoFim) {
       </div>
       <aside class="c-lado">
         <div class="c-torre"><div class="t-cab"><span>Pos</span><span>Piloto</span><span>Dif.</span><span>Pneu</span></div><ol id="cTorre"></ol><p class="c-vr" id="cVR"></p></div>
-        <div class="c-radio"><h3>Rádio e pista</h3><ol id="cFeed" aria-live="polite"></ol></div>
+        <div class="c-radio"><h3>Rádio e pista</h3>${barraRadioHTML('cRb')}<ol id="cFeed" aria-live="polite"></ol></div>
       </aside>
     </div>
     <div class="c-dec oculto" id="cDec" role="dialog" aria-modal="false" aria-labelledby="cDecT"></div>
@@ -33,10 +33,10 @@ function corridaAoVivo(S, aoFim) {
   const cv = $('#cCv'), ctx = cv.getContext('2d'), W = 640, H = 400, dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
   const pi = pista(circ), BOXD = pi.box * (pi.larg / 2 + 5), CL = Math.max(9, Math.min(13, pi.larg * 0.9)), CW = CL * 0.52;
-  let vel = 1, vivo = true, pausa = null, tPrev = performance.now(), ultDom = 0, nMsg = 0, chuvaGotas = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H]);
+  let vel = 1, vivo = true, pausa = null, pausaRadio = false, escolheAtual = null, tPrev = performance.now(), ultDom = 0, nMsg = 0, chuvaGotas = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H]);
   document.querySelectorAll('.c-vel [data-v]').forEach(b => b.onclick = () => { vel = +b.dataset.v; document.querySelectorAll('.c-vel [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   $('#cPula').onclick = () => { if (pausa) return; vivo = false; simulaInteira(S); termina(); };
-  const termina = () => { vivo = false; if (!S.penAplicada) { S.penAplicada = 1; if (!corridaAcabou(S)) simulaInteira(S); else penalidades(S); } desenha(); dom(); aoFim(S); };
+  const termina = () => { vivo = false; radioFim(); if (!S.penAplicada) { S.penAplicada = 1; if (!corridaAcabou(S)) simulaInteira(S); else penalidades(S); } desenha(); dom(); aoFim(S); };
 
   const c = c0;
   document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { c.modo = b.dataset.modo; c.modoAte = 0; S.recalc = 0; painelMeu(); });
@@ -47,6 +47,79 @@ function corridaAoVivo(S, aoFim) {
     $('#cFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => { $('#cFull').remove(); }); };
     document.onfullscreenchange = () => { const b = $('#cFull'); if (b) b.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; };
   }
+  /* ---------- rádio por voz ---------- */
+  let rPos = null, rPneu = c.pneu, rIdade = 0, rUlt = 0, rFim = false, rLider = false, rVolta = 0;
+  const pts = PONTOS_CAT[S.cat][S.sprint ? 'sprint' : 'principal'].length;
+  function ligaRadio(raiz) { ligaBarraRadio(raiz, { texto: radioTexto, aviso: t => { msg(S, t, 'ruim'); dom(); }, pausa: on => { pausaRadio = on; tPrev = performance.now(); } }); }
+  function fala(txt, quem = 'piloto', prio = false) { falaRadio(txt, quem, c.p, prio); }
+  function radioTexto(txt) {
+    msg(S, `Você: “${txt}”`, 'eu', true);
+    if (pausa && escolheAtual) {
+      const i = escolheOpcao(txt, pausa.ops);
+      if (i < 0) { fala(respostaR('naoEntendi', c.p)); msg(S, `Não entendi. Diga uma das opções (${pausa.ops.map((o, k) => `${k + 1}: ${o.t.replace(/["“”]/g, '')}`).join(' · ')}).`, 'ruim'); dom(); return; }
+      const o = pausa.ops[i].t;
+      fala(respostaR(/^Box/.test(o) ? 'box' : /ataque|máximo/i.test(o) ? 'ataque' : /Poupar/.test(o) ? 'poupar' : 'ok', c.p));
+      return escolheAtual(i);
+    }
+    if (c.dnf || c.fim) { fala('A corrida já acabou para nós.', 'muro'); dom(); return; }
+    const it = intencaoCorrida(txt), ord = ordemAtual(S), pos = ord.indexOf(c) + 1, fr = ord[pos - 2], tr = ord[pos], resta = S.L - c.volta;
+    if (it.tipo === 'box') {
+      let pn = it.pn || pneuSugerido(), nota = '';
+      if (S.cat === 'base' && pn !== 'I' && pn !== S.circ.compF3) { nota = ` Na F3 só temos o ${PNEUS[S.circ.compF3].nome.toLowerCase()} nesta etapa.`; pn = S.circ.compF3; }
+      c.boxPara = pn; msg(S, `Box, box! ${PNEUS[pn].nome} na próxima volta.${nota}`, '', true);
+      fala(respostaR('box', c.p)); if (nota) fala(nota, 'muro');
+    } else if (it.tipo === 'cancela') {
+      if (c.boxPara) { c.boxPara = null; msg(S, 'Box cancelado.', '', true); fala(respostaR('cancela', c.p)); } else fala('Não tinha box chamado. Sigo na pista.');
+    } else if (it.tipo === 'modo') {
+      c.modo = it.modo; c.modoAte = 0; S.recalc = 0; msg(S, `Modo ${MODOS[it.modo].nome.toLowerCase()}.`, '', true); fala(respostaR(it.modo, c.p));
+    } else if (it.tipo === 'info') {
+      const dz = desgaste(S, c), dg = (a, b) => (a.dist - b.dist) * S.T;
+      let t = '', quem = 'muro';
+      if (it.sobre === 'pneu') { t = sentimentoPneu(dz); quem = 'piloto'; msg(S, `Pneu ${PNEUS[c.pneu].nome.toLowerCase()} com ${c.idade} voltas · desgaste ${dz}%.`, ''); }
+      else if (it.sobre === 'gap') t = `${fr ? `À frente, ${fr.p.sob}, a ${segTxt(dg(fr, c))}.` : 'Você está liderando.'}${tr && !tr.dnf ? ` Atrás, ${tr.p.sob}, a ${segTxt(dg(c, tr))}.` : ''}`;
+      else if (it.sobre === 'pos') t = `Estamos em P${pos}. Faltam ${resta} voltas.`;
+      else if (it.sobre === 'voltas') t = resta <= 1 ? 'Última volta!' : `Faltam ${resta} voltas.`;
+      else t = S.w > 0.05 ? `Está chovendo agora${c.pneu === 'I' ? '' : ' e estamos de pneu liso'}.` : G.eng.st.estrategia >= 2 && S.chuvaRadar && S.chuvaRadar > S.voltaLider && S.chuvaRadar - S.voltaLider <= 5 ? `O radar mostra chuva em cerca de ${S.chuvaRadar - S.voltaLider} voltas.` : G.eng.st.estrategia >= 2 ? 'O radar não mostra chuva nas próximas voltas.' : 'Sem chuva por enquanto. Com mais estrela em Estratégia o radar avisa antes.';
+      msg(S, t, quem === 'piloto' ? '' : 'info', quem === 'piloto'); fala(t, quem);
+    } else if (it.tipo === 'elogio') {
+      fala(respostaR('elogio', c.p));
+      if ((S.rElogio || 0) < 2 && c.volta - (S.rElogioV ?? -99) >= 5) { S.rElogio = (S.rElogio || 0) + 1; S.rElogioV = c.volta; mexeAfin(c.id, mec(c.p) === 'sensivel' ? 3 : 2, 'apoio no rádio'); }
+    } else { fala(respostaR('naoEntendi', c.p)); msg(S, `Não entendi. Exemplos: ${DICA_CORRIDA}.`, 'ruim'); }
+    dom();
+  }
+  function pneuSugerido() {
+    const resta = S.L - c.volta, precisa = S.obrig && c.usados.size < 2 && !c.usados.has('I') && S.w < 0.2;
+    if (S.w > 0.3) return 'I';
+    const o = compostos(S.cat, S.circ).filter(p => vidaPneu(S.cat, S.circ, p) >= resta * 0.92 && !(precisa && c.usados.has(p)));
+    return o.length ? o[o.length - 1] : precisa ? ['H', 'D', 'M'].find(p => !c.usados.has(p)) : compostos(S.cat, S.circ)[0];
+  }
+  // falas espontâneas do piloto (poucas, para não poluir)
+  function radioEventos() {
+    if (!RADIO.on || pausa || c.dnf || c.fim) return;
+    const ord = ordemAtual(S), pos = ord.indexOf(c) + 1, agora = performance.now(), livre = agora - rUlt > 9000;
+    if (rPos === null) { rPos = pos; rVolta = c.volta; return; }
+    if ((c.pneu !== rPneu || c.idade < rIdade) && livre) { fala(pick(['Pneus novos, o carro voltou a ter aderência.', 'Boa parada, pessoal!'])); rUlt = agora; }
+    else if (c.volta !== rVolta && livre && S.voltaLider > 1) {
+      if (pos === 1 && !rLider) { rLider = true; fala('Estamos liderando! Vamos manter.'); rUlt = agora; }
+      else if (pos < rPos && R() < 0.6) { fala(pick(['Passei! Mais um.', 'Ganhamos uma posição!', 'Essa foi boa!'])); rUlt = agora; }
+      else if (pos > rPos + (c.noBox ? 9 : 0) && R() < 0.5) { fala(pick(['Perdi a posição.', 'Não deu para segurar.'])); rUlt = agora; }
+    }
+    if (c.volta !== rVolta) { rPos = pos; rVolta = c.volta; }
+    rPneu = c.pneu; rIdade = c.idade;
+  }
+  function radioFim() {
+    if (!RADIO.on || rFim) return; rFim = true;
+    const pos = classificacao(S).ordem.indexOf(c) + 1;
+    fala(c.dnf ? 'Acabou para nós... desculpem, pessoal.' : pos === 1 ? 'Vencemos! Que corrida! Obrigado, time!' : pos <= 3 ? `Pódio! P${pos}! Valeu, pessoal!` : pos <= pts ? `P${pos}. Pontos importantes, bom trabalho.` : `P${pos}. Não foi o nosso dia. Vamos voltar mais fortes.`, 'piloto', true);
+  }
+  $('#cRadio').onclick = () => {
+    RADIO.on = !RADIO.on; salvaRadio();
+    $('#cRadio').setAttribute('aria-pressed', RADIO.on); $('#cRb').classList.toggle('oculto', !RADIO.on); document.querySelectorAll('[data-rmicx]').forEach(b => b.classList.toggle('oculto', !RADIO.on));
+    if (RADIO.on) { carregaRadio(); radioClique(); msg(S, `Rádio por voz ligado. Clique em Falar (ou tecla R) e fale, ou digite. Exemplos: ${DICA_CORRIDA}.`, 'info'); fala('Rádio ok, estou ouvindo vocês.', 'piloto', true); }
+    else { calaRadio(); if (RV.ouvindo) abreMic(); }
+    dom();
+  };
+  ligaRadio($('#cRb'));
   function painelMeu() {
     const ord = ordemAtual(S), pos = ord.indexOf(c) + 1, fr = ord[pos - 2], tr = ord[pos];
     const dg = (a, b) => ((a.dist - b.dist) * S.T).toFixed(1).replace('.', ',');
@@ -123,15 +196,18 @@ function corridaAoVivo(S, aoFim) {
     d.innerHTML = `<div class="dec-card"><span class="k">Rádio · volta ${Math.max(1, S.voltaLider)}</span><h3 id="cDecT">${esc(ev.titulo)}</h3>
       <p class="fala"><b>${esc(ev.quem)}:</b> ${esc(ev.fala)}</p>
       <div class="dec-ops">${ev.ops.map((o, i) => `<button type="button" class="bt ${i === 0 ? 'am' : 'cl'}" data-op="${i}">${esc(o.t)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}${dica && i === ev.rec ? '<em>os dados recomendam</em>' : ''}</button>`).join('')}</div>
-      ${dica ? '' : '<p class="nota">Com mais estrela em Estratégia, os dados passam a mostrar a melhor opção.</p>'}</div>`;
+      ${dica ? '' : '<p class="nota">Com mais estrela em Estratégia, os dados passam a mostrar a melhor opção.</p>'}
+      ${RADIO.on ? `<div class="r-dec"><p class="nota">Responda pelo rádio: diga o que fazer (por exemplo “${esc(ev.ops[0].t.replace(/["“”]/g, ''))}”) ou “opção 1”, “opção 2”.</p>${barraRadioHTML('cDr')}</div>` : ''}</div>`;
     d.classList.remove('oculto');
-    d.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { ev.ops[+b.dataset.op].f(); S.decisoes++; S.recalc = 0; d.classList.add('oculto'); pausa = null; tPrev = performance.now(); dom(); });
+    escolheAtual = i => { ev.ops[i].f(); S.decisoes++; S.recalc = 0; d.classList.add('oculto'); pausa = null; escolheAtual = null; tPrev = performance.now(); ligaRadio($('#cRb')); dom(); };
+    d.querySelectorAll('[data-op]').forEach(b => b.onclick = () => escolheAtual(+b.dataset.op));
+    if (RADIO.on) { ligaRadio(d); falaRadio(ev.fala, ev.quem === c.p.sob ? 'piloto' : /chefe/.test(ev.quem) ? 'chefe' : 'muro', c.p, true); }
     setTimeout(() => { const b = d.querySelector('[data-op]'); if (b) b.focus({ preventScroll: true }); }, 30);
   }
   function quadro(t) {
     if (!vivo || !cv.isConnected) return;
     const dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
-    if (!pausa) {
+    if (!pausa && !pausaRadio) {
       let sim = dt * vel * S.T * S.L / (DUR_CORRIDA[S.cat] * (S.sprint ? 0.5 : 1));
       while (sim > 0 && !pausa) {
         const st = Math.min(0.5, sim); sim -= st;
@@ -142,7 +218,7 @@ function corridaAoVivo(S, aoFim) {
       }
     }
     desenha();
-    if (t - ultDom > 250) { ultDom = t; dom(); }
+    if (t - ultDom > 250) { ultDom = t; dom(); radioEventos(); }
     requestAnimationFrame(quadro);
   }
   dom(); desenha();

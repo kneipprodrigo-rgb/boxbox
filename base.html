@@ -210,6 +210,20 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 #cFeed.qf li{grid-template-columns:3em 1fr}
 .c-band.vm{background:#d81f1f;border-color:#ff6b6b;color:#fff}
 .q-rapida{margin-top:14px;color:var(--sub)}.q-rapida summary{cursor:pointer;font-weight:600}.q-rapida .acoes{margin-top:10px}
+/* ---------- rádio por voz ---------- */
+.r-barra{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
+.r-mic{flex-direction:row;gap:6px;min-height:36px;padding:4px 12px;font-size:15px}.r-mic kbd{font:700 11px var(--mono);border:1px solid #14110a55;border-radius:4px;padding:0 4px}
+.r-mic.on{background:#d81f1f;border-color:#ff6b6b;color:#fff;animation:rPulsa 1s ease-in-out infinite}.r-mic.on kbd{border-color:#fff8}
+@keyframes rPulsa{50%{box-shadow:0 0 0 5px rgba(216,31,31,.25)}}
+@media (prefers-reduced-motion:reduce){.r-mic.on{animation:none}}
+.r-form{display:flex;gap:6px;flex:1 1 140px;min-width:0}.r-env{flex:none;width:40px;padding:0!important}
+@media (min-width:901px){.c-lado:has(.c-radio .r-barra:not(.oculto)){grid-template-rows:minmax(0,1fr) minmax(210px,38%)}}
+.r-mini{width:40px;padding:0!important;margin-left:auto}.r-mini:not(.oculto)+.c-boxw{margin-left:0}.r-mini.on{background:#d81f1f;border-color:#ff6b6b;color:#fff;animation:rPulsa 1s ease-in-out infinite}.r-form input{flex:1;min-width:0;min-height:36px;border-radius:8px;border:1px solid var(--linha);background:#0b121a;color:var(--texto);padding:4px 10px;font:16px var(--sans,system-ui)}
+.r-form input:focus-visible{outline:2px solid var(--amb);outline-offset:1px}.r-form .bt{min-height:36px;padding:4px 10px;font-size:14px}
+.r-ouve{flex-basis:100%;margin:0;font-size:14px;color:var(--amb);font-style:italic}
+.r-dec{margin-top:10px;border-top:1px solid var(--linha);padding-top:8px}.r-dec .r-barra{margin:6px 0 0}
+#cFeed li.eu span{color:var(--amb)}#cFeed li.info span{color:#9fd0ff}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* ---------- tela inicial ---------- */
 .abre{position:relative;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:22px 34px;align-items:start;padding:22px 0 30px}
 .abre-esq,.abre-dir{display:grid;gap:22px;align-content:start}
@@ -279,10 +293,12 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 /*DADOS*/
 /*MOTOR*/
 /*CORRIDA*/
+/*RADIO*/
 /*AOVIVO*/
 /*QUALI*/
 /*TELAS*/
-window.__bb = { G: () => G, novaCarreira, telaInicio, telaCentral, comeca, CIRC, simulaRapido, fimDeSemana, CIRCUITOS, FATOR_VOLTA, novaQuali, simulaQualiInteira, piloto, tempoFmt };
+carregaRadio(); setTimeout(carregaRadio, 1000); setTimeout(carregaRadio, 3500);
+window.__bb = { G: () => G, novaCarreira, telaInicio, telaCentral, comeca, CIRC, simulaRapido, fimDeSemana, CIRCUITOS, FATOR_VOLTA, novaQuali, simulaQualiInteira, piloto, tempoFmt, intencaoCorrida, intencaoQuali, escolheOpcao, RADIO, RV };
 telaInicio();
 }
 </script>

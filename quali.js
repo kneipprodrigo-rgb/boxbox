@@ -46,7 +46,7 @@ const ativosQ = Q => Q.carros.filter(c => c.ativo && (sessaoQ(Q).grupo === undef
 const ordemQ = Q => ativosQ(Q).sort((a, b) => a.best[Q.si] - b.best[Q.si]);
 const posQ = (Q, c) => ordemQ(Q).indexOf(c) + 1;
 const tempoV = v => v.s[0] + v.s[1] + v.s[2];
-function msgQ(Q, txt, tipo = '', meu = false) { Q.msgs.push({ t: Q.t, txt, tipo, meu }); }
+function msgQ(Q, txt, tipo = '', meu = false, voz = null) { Q.msgs.push({ t: Q.t, txt, tipo, meu, voz: voz === '@' ? { quem: 'muro', txt } : voz }); }
 function relogio(s) { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 const dec3 = x => x.toFixed(3).replace('.', ',');
 
@@ -110,7 +110,9 @@ function terminaLancada(Q, c) {
   }
   if (c.meu) {
     const tipo = v.erro === 'limite' ? 'limite' : v.erro === 'erro' ? 'erro' : v.trafego > 0.2 ? 'trafego' : tempo <= Q.bestV ? 'pole' : tempo < antes ? 'bom' : null;
-    if (tipo) msgQ(Q, `${c.p.sob}: "${pick(FALA[tipo])}"`, tipo === 'pole' || tipo === 'bom' ? 'bom' : 'ruim', true);
+    const muro = v.erro === 'limite' ? 'Volta anulada, limite de pista.' : tempo < antes ? (c.best[Q.si] <= Q.bestV ? `P1! Você está no topo.` : `P${posQ(Q, c)}, a ${segTxt(c.best[Q.si] - Q.bestV)} do P1.`) : 'Não melhorou.';
+    msgQ(Q, '', '', true, { quem: 'muro', txt: muro });
+    if (tipo) { const l = pick(FALA[tipo]); msgQ(Q, `${c.p.sob}: "${l}"`, tipo === 'pole' || tipo === 'bom' ? 'bom' : 'ruim', true, { quem: 'piloto', txt: l }); }
   }
   if (c.rest > 0 && !Q.fimSessao) { c.volta = montaVolta(Q, c); c.estado = 'lancada'; c.dist = 1; if (c.meu) msgQ(Q, 'Mais uma volta rápida com o mesmo jogo de pneus.', '', true); }
   else { c.estado = 'volta'; c.dist = 1; }
@@ -125,7 +127,7 @@ function avaliaSetor(Q, c, k) {
 }
 function bandeiraVermelha(Q, c, setor) {
   c.estado = 'fora'; c.volta = null; c.batido = true; Q.vermelha = 110; Q.amarela = null;
-  msgQ(Q, `BANDEIRA VERMELHA! ${c.p.cod} bateu no setor ${setor + 1}. Relógio parado.`, 'ruim', c.meu);
+  msgQ(Q, `BANDEIRA VERMELHA! ${c.p.cod} bateu no setor ${setor + 1}. Relógio parado.`, 'ruim', c.meu, { quem: 'muro', txt: 'Bandeira vermelha, bandeira vermelha. Volta para o box.' });
   if (c.meu) msgQ(Q, `${c.p.sob} está bem, mas o carro não volta mais nesta classificação.`, 'ruim', true);
   const L = durSessao(Q);
   for (const o of ativosQ(Q)) {
@@ -181,11 +183,11 @@ function avisosEngenheiro(Q) {
   const c = Q.carros.find(x => x.meu), s = sessaoQ(Q), L = durSessao(Q), A = Q.avisos;
   if (!c || c.auto || !ativosQ(Q).includes(c) || c.estado === 'fora' || Q.fimSessao) return;
   const resta = L - Q.t, ultSaida = resta - Q.T * 1.35;
-  if (c.best[Q.si] >= 1e9 && c.estado === 'box' && resta < 300 && !A.semTempo) { A.semTempo = 1; msgQ(Q, `Faltam ${Math.ceil(resta / 60)} minutos e ${c.p.sob} ainda não tem tempo!`, 'ruim', true); }
-  if (c.estado === 'box' && c.runs < c.maxRuns && ultSaida > 0 && ultSaida < 40 && !A.ultima) { A.ultima = 1; msgQ(Q, 'Última chance de sair: depois disso a volta de saída não fecha antes da bandeira.', 'ruim', true); }
+  if (c.best[Q.si] >= 1e9 && c.estado === 'box' && resta < 300 && !A.semTempo) { A.semTempo = 1; msgQ(Q, `Faltam ${Math.ceil(resta / 60)} minutos e ${c.p.sob} ainda não tem tempo!`, 'ruim', true, '@'); }
+  if (c.estado === 'box' && c.runs < c.maxRuns && ultSaida > 0 && ultSaida < 40 && !A.ultima) { A.ultima = 1; msgQ(Q, 'Última chance de sair: depois disso a volta de saída não fecha antes da bandeira.', 'ruim', true, '@'); }
   if (s.corta && c.best[Q.si] < 1e9) {
     const pos = posQ(Q, c), lim = ativosQ(Q).length - s.corta;
-    if (pos > lim && !A.zona) { A.zona = 1; msgQ(Q, `Caímos para P${pos}: zona de eliminação.`, 'ruim', true); }
+    if (pos > lim && !A.zona) { A.zona = 1; msgQ(Q, `Caímos para P${pos}: zona de eliminação.`, 'ruim', true, '@'); }
     if (pos <= lim) A.zona = 0;
   }
 }
@@ -236,7 +238,7 @@ function telaQuali(cfg, aoFim) {
       <div class="c-chips"><span class="chip" id="qEvo"></span><span class="chip sc oculto" id="qBand"></span></div>
       <div class="c-vel" role="group" aria-label="Velocidade">${[1, 2, 4, 8].map(v => `<button type="button" class="bt mini" data-v="${v}" aria-pressed="${v === 1}">${v}x</button>`).join('')}
         <label class="q-lenta"><input type="checkbox" id="qLenta" checked> 1x na volta rápida</label>
-        <button type="button" class="bt mini cl" id="qPula">Pular sessão</button>${document.fullscreenEnabled ? '<button type="button" class="bt mini cl" id="cFull">Tela cheia</button>' : ''}</div>
+        <button type="button" class="bt mini cl r-tog" id="qRadio" aria-pressed="${RADIO.on}">Rádio por voz</button><button type="button" class="bt mini cl" id="qPula">Pular sessão</button>${document.fullscreenEnabled ? '<button type="button" class="bt mini cl" id="cFull">Tela cheia</button>' : ''}</div>
     </div>
     <div class="c-corpo">
       <div class="c-pista">
@@ -245,20 +247,20 @@ function telaQuali(cfg, aoFim) {
           <span class="q-est" id="qEst"></span>
           <div class="seg" role="group" aria-label="Voltas rápidas por saída"><button type="button" class="bt mini" data-plano="1">1 volta</button><button type="button" class="bt mini" data-plano="2">2 voltas</button></div>
           <div class="seg" role="group" aria-label="Como atacar a volta"><button type="button" class="bt mini" data-qm="normal">Volta limpa</button><button type="button" class="bt mini" data-qm="limite">No limite</button></div>
-          <div class="c-boxw"><button type="button" class="bt mini am" id="qSai">Mandar para a pista</button></div>
+          ${micMiniHTML()}<div class="c-boxw"><button type="button" class="bt mini am" id="qSai">Mandar para a pista</button></div>
         </div>
         <div class="c-tela"><canvas id="cCv" role="img" aria-label="Pista com os carros em volta"></canvas><div class="c-band oculto" id="qFaixa"></div></div>
         <div class="c-hud q-hud" id="qHud" aria-live="off"></div>
       </div>
       <aside class="c-lado">
         <div class="c-torre"><div class="q-cab"><span>Pos</span><span></span><span>Piloto</span><span></span><span>Tempo</span><span>Dif.</span></div><ol id="qTorre"></ol></div>
-        <div class="c-radio"><h3>Rádio e pista</h3><ol id="cFeed" class="qf" aria-live="polite"></ol></div>
+        <div class="c-radio"><h3>Rádio e pista</h3>${barraRadioHTML('qRb', 'ou digite: pode sair…')}<ol id="cFeed" class="qf" aria-live="polite"></ol></div>
       </aside>
     </div>
     <div class="c-dec oculto" id="qEntre"></div>
   </section>`;
   window.scrollTo(0, 0);
-  let vel = 1, velAntes = null, vivo = true, ultimo = performance.now(), acum = 1, nMsg = 0, dlg = false;
+  let vel = 1, velAntes = null, vivo = true, pausaRadio = false, ultimo = performance.now(), acum = 1, nMsg = 0, dlg = false;
   const cv = $('#cCv'), ctx = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = 640 * dpr; cv.height = 400 * dpr; ctx.scale(dpr, dpr);
   const marcaVel = () => document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.v === vel));
@@ -288,6 +290,41 @@ function telaQuali(cfg, aoFim) {
     while (!Q.pausaEntre && g++ < 200000) passoQ(Q, 0.5);
     c0.auto = 0; c0.sai = [];
   };
+  /* ---------- rádio por voz ---------- */
+  const fala = (t, quem = 'piloto', prio = false) => falaRadio(t, quem, c0.p, prio);
+  function ligaRadio() { ligaBarraRadio($('#qRb'), { texto: radioTexto, aviso: t => { msgQ(Q, t, 'ruim'); feed(); }, pausa: on => { pausaRadio = on; } }); }
+  function radioTexto(txt) {
+    msgQ(Q, `Você: “${txt}”`, 'eu', true);
+    const acts = intencaoQuali(txt), s = sessaoQ(Q), ativo = ativosQ(Q).includes(c0), resp = [];
+    if (Q.pausaEntre || Q.acabou) { fala('A sessão acabou. Vamos para a próxima.', 'muro'); painel(); feed(); return; }
+    if (!acts.length) { fala(respostaR('naoEntendi', c0.p)); msgQ(Q, `Não entendi. Exemplos: ${DICA_QUALI}.`, 'ruim'); painel(); feed(); return; }
+    for (const it of acts) {
+      if (it.tipo === 'plano') { document.querySelector(`[data-plano="${it.n}"]`).click(); resp.push(it.n === 2 ? 'duas voltas rápidas' : 'uma volta rápida'); }
+      else if (it.tipo === 'modo') { c0.modo = it.modo; resp.push(it.modo === 'limite' ? 'no limite' : 'volta limpa'); }
+      else if (it.tipo === 'sai') {
+        if (podeSair()) { saiPista(Q, c0); resp.unshift(respostaR('sai', c0.p).replace(/\.$/, '')); }
+        else fala(c0.estado !== 'box' ? 'Ele já está na pista.' : !c0.ativo ? 'Fomos eliminados, não dá mais para sair.' : !ativo ? 'Não é o nosso grupo agora.' : c0.runs >= c0.maxRuns ? 'Não temos mais pneus novos nesta sessão.' : Q.vermelha > 0 ? 'Pista fechada, bandeira vermelha. Aguarde.' : Q.fimSessao ? 'A bandeira já caiu.' : 'Ainda estamos trocando os pneus, só um instante.', 'muro');
+      } else if (it.tipo === 'aborta') {
+        if (c0.estado === 'lancada' || c0.estado === 'saida') { $('#qSai').click(); fala(respostaR('aborta', c0.p)); }
+        else fala(c0.estado === 'box' ? 'Ele já está no box.' : 'Ele já está voltando para o box.', 'muro');
+      } else if (it.tipo === 'info') {
+        const ord = ordemQ(Q), pos = ativo ? ord.indexOf(c0) + 1 : 0, b = c0.best[Q.si], p1 = ord[0] && ord[0].best[Q.si] < 1e9 ? ord[0].best[Q.si] : null, lim = s.corta ? ord.length - s.corta : 0, corte = lim ? ord[lim - 1] : null;
+        const r = Math.max(0, Math.ceil(durSessao(Q) - Q.t)), mi = Math.floor(r / 60), sg = r % 60;
+        const t = it.sobre === 'relogio' ? `Faltam ${mi ? `${mi} minuto${mi > 1 ? 's' : ''}${sg ? ` e ${sg} segundos` : ''}` : `${sg} segundos`}.` : !ativo ? 'Não estamos nesta sessão.' : b >= 1e9 ? 'Ainda não temos tempo.' : `P${pos}${p1 && pos > 1 ? `, a ${segTxt(b - p1)} do P1` : ''}.${corte && corte.best[Q.si] < 1e9 && corte !== c0 ? pos <= lim ? ` Margem de ${segTxt(corte.best[Q.si] - b)} para a linha de corte.` : ` Faltam ${segTxt(b - corte.best[Q.si])} para sair da zona de eliminação.` : ''}`;
+        msgQ(Q, t, 'info'); fala(t, 'muro');
+      } else if (it.tipo === 'elogio') fala(respostaR('elogio', c0.p));
+    }
+    if (resp.length) { const t = resp.join(', '); fala(t.charAt(0).toUpperCase() + t.slice(1) + '.'); if (!acts.some(a => a.tipo === 'sai')) msgQ(Q, `Plano: ${resp.join(', ')}.`, '', true); }
+    painel(); feed();
+  }
+  $('#qRadio').onclick = () => {
+    RADIO.on = !RADIO.on; salvaRadio();
+    $('#qRadio').setAttribute('aria-pressed', RADIO.on); $('#qRb').classList.toggle('oculto', !RADIO.on); document.querySelectorAll('[data-rmicx]').forEach(b => b.classList.toggle('oculto', !RADIO.on));
+    if (RADIO.on) { carregaRadio(); radioClique(); msgQ(Q, `Rádio por voz ligado. Clique em Falar (ou tecla R) e fale, ou digite. Exemplos: ${DICA_QUALI}.`, 'info'); fala('Rádio ok, estou pronto.', 'piloto', true); }
+    else { calaRadio(); if (RV.ouvindo) abreMic(); }
+    feed();
+  };
+  ligaRadio();
   function painel() {
     const s = sessaoQ(Q), ativo = ativosQ(Q).includes(c0), pos = ativo ? posQ(Q, c0) : 0, L = durSessao(Q);
     $('#qSess').textContent = `${s.nome} · ${Q.vermelha > 0 ? 'interrompida' : Q.fimSessao ? 'bandeira' : relogio(L - Q.t)}`;
@@ -340,7 +377,10 @@ function telaQuali(cfg, aoFim) {
   function feed() {
     if (Q.msgs.length === nMsg) return;
     const ol = $('#cFeed'), L = durSessao(Q);
-    for (const m of Q.msgs.slice(nMsg)) ol.insertAdjacentHTML('afterbegin', `<li class="${m.tipo} ${m.meu ? 'meu' : ''}"><b>${relogio(L - m.t)}</b><span>${esc(m.txt)}</span></li>`);
+    for (const m of Q.msgs.slice(nMsg)) {
+      if (m.txt) ol.insertAdjacentHTML('afterbegin', `<li class="${m.tipo} ${m.meu ? 'meu' : ''}"><b>${relogio(L - m.t)}</b><span>${esc(m.txt)}</span></li>`);
+      if (m.voz && RADIO.on) falaRadio(m.voz.txt, m.voz.quem, c0.p, m.voz.quem === 'muro' && /vermelha/i.test(m.voz.txt));
+    }
     nMsg = Q.msgs.length;
     while (ol.children.length > 50) ol.lastChild.remove();
   }
@@ -399,7 +439,7 @@ function telaQuali(cfg, aoFim) {
   function quadro(agora) {
     if (!vivo || !cv.isConnected) return;
     const dt = Math.min(0.1, (agora - ultimo) / 1000); ultimo = agora;
-    if (!Q.pausaEntre) {
+    if (!Q.pausaEntre && !pausaRadio) {
       if ($('#qLenta').checked) {
         if (c0.estado === 'lancada' && vel > 1 && velAntes === null) { velAntes = vel; vel = 1; marcaVel(); }
         if (c0.estado !== 'lancada' && velAntes !== null) { vel = velAntes; velAntes = null; marcaVel(); }

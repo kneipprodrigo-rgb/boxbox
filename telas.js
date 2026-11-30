@@ -8,7 +8,7 @@ function topo() {
   const e = equipe(G.eqId);
   t.innerHTML = `<span class="chip" style="--c:${CATS[G.cat].cor}">${CATS[G.cat].curto}</span><span class="chip eq" style="--c:${e.cor}">${esc(e.nome)}</span><span class="chip">${G.ano}</span>`;
 }
-function tela(html) { document.body.classList.remove('corrida-on'); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); $('#tela').innerHTML = html; window.scrollTo({ top: 0 }); topo(); }
+function tela(html) { if (RV.ouvindo) abreMic(); RV.alvo = null; document.body.classList.remove('corrida-on'); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); $('#tela').innerHTML = html; window.scrollTo({ top: 0 }); topo(); }
 function barra(v, cor = '#ffb000', rot = '') { return `<div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}" aria-label="${esc(rot)}"><i style="width:${clamp(v)}%;background:${cor}"></i></div>`; }
 const corAfin = a => a >= 70 ? '#2ecc71' : a >= 45 ? '#ffb000' : '#ff5a4f';
 const txtAfin = a => a >= 80 ? 'te adora' : a >= 65 ? 'confia em você' : a >= 45 ? 'neutro' : a >= 25 ? 'desconfiado' : 'em atrito';
