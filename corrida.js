@@ -51,16 +51,79 @@ function largadaIA(circ) { const pM = clamp(0.22 + (1 - circ.desg) * 0.8, 0.06, 
 const compostos = (cat, circ) => cat === 'base' ? [circ.compF3] : cat === 'acesso' ? compF2(circ) : ['H', 'D', 'M'];
 const voltasDe = (cat, circ) => circ.voltas[cat] || CATS[cat].voltas;
 function tempoFmt(s) { if (!isFinite(s) || s <= 0 || s > 1e6) return '–'; const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(3).padStart(6, '0')}`; }
+/* ---------- clima: a chuva que cai e a água que fica na pista ----------
+   A chuva vem em células (uma pancada, uma chuva longa ou uma que vai até o fim, às vezes com uma segunda).
+   A pista enche de água em cerca de uma volta, mas seca devagar quando a chuva para (5 a 10% por volta). */
+function geraClima(L, pChuva) {
+  if (R() >= pChuva) return { chove: false };
+  const ini = rint(2, Math.max(3, L - 6)), r = R();
+  const tipo = r < 0.4 ? 'pancada' : r < 0.8 ? 'longa' : 'ate-o-fim';
+  const dur = tipo === 'pancada' ? rint(3, 6) : tipo === 'longa' ? rint(Math.max(5, Math.round(L * 0.3)), Math.max(7, Math.round(L * 0.6))) : L + 5;
+  const pico = rnd(0.35, 0.95), cel = [{ ini, dur, pico }];
+  if (R() < 0.3 && ini + dur + 6 < L) cel.push({ ini: ini + dur + rint(3, 8), dur: rint(2, 6), pico: rnd(0.3, 0.8) });
+  return { chove: true, tipo, ini, pico, dur, cel, seca: rnd(0.05, 0.1), onda: rnd(0, 6.28) };
+}
+// saves antigos guardavam só início, pico e duração
+const normalizaClima = cr => ({ ini: cr.ini, pico: cr.pico, dur: cr.dur, tipo: cr.tipo || (cr.dur <= 6 ? 'pancada' : 'longa'), cel: cr.cel || [{ ini: cr.ini, dur: cr.dur, pico: cr.pico }], seca: cr.seca || 0.075, onda: cr.onda ?? 1 });
+// intensidade da chuva (0 a 1) na volta Lx, com variação leve dentro da célula
+function chuvaEm(cl, Lx) {
+  if (!cl) return 0;
+  let v = 0;
+  for (const c of cl.cel) v = Math.max(v, clamp(Math.min((Lx - c.ini) / 1.2, (c.ini + c.dur - Lx) / 1.5, 1), 0, 1) * c.pico);
+  return v ? clamp(v * (1 + 0.12 * Math.sin(Lx * 0.9 + cl.onda)), 0, 1) : 0;
+}
+// água na pista: sobe rápido com a chuva e baixa devagar quando ela para
+const aguaPasso = (w, ch, dL, seca) => ch > w ? w + (ch - w) * Math.min(1, dL * 1.5) : Math.max(ch, w - seca * dL);
+// pneu mais rápido para a quantidade de água (cruzamentos dos tempos de volta): liso abaixo de ~26%, chuva acima de ~67% na F1
+const pneuIdeal = (cat, w) => w < 0.26 ? 'liso' : cat === 'mundial' ? (w > 0.67 ? 'W' : 'I') : 'W';
+const ruidoMet = (sem, x) => { const v = Math.sin(sem * 12.9898 + x * 78.233) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
+// previsão do muro para as próximas voltas: o alcance e a precisão crescem com as estrelas de Estratégia;
+// o erro de cada volta é fixo (a previsão não pisca) e diminui conforme a volta chega
+function previsaoMeteo(S) {
+  const est = S.estrat ?? 2, H = clamp(Math.round(4 + est * 2), 5, 14), sig = clamp(0.42 - est * 0.07, 0.06, 0.4), cl = S.clima;
+  const L0 = S.carros.reduce((m, c) => Math.max(m, c.dist), 0), v0 = Math.floor(L0), out = { H, est, v0, ch: [], w: [], ideal: [] };
+  const seca = cl ? cl.seca * (1 + ruidoMet(S.semMet + 5, 1) * sig * 0.5) : 0.075;
+  let w = S.w;
+  for (let k = 1; k <= H; k++) {
+    const alvo = v0 + k, fr = k / H, n1 = ruidoMet(S.semMet, alvo), n2 = ruidoMet(S.semMet + 17, alvo);
+    // erro de intensidade proporcional à chuva real e erro de horário; alarme falso só como sinal fraco
+    const real = chuvaEm(cl, alvo + n2 * fr * 2.5 * (1 - est / 6));
+    const ch = real > 0 ? clamp(real * (1 + n1 * sig * fr * 1.5), 0, 1) : clamp(n1 * sig * fr * 0.6 - 0.12, 0, 1);
+    w = aguaPasso(w, ch, 1, seca);
+    out.ch.push(ch); out.w.push(w); out.ideal.push(pneuIdeal(S.cat, w));
+  }
+  const acha = f => { const i = out.ch.findIndex((_, k) => f(k)); return i < 0 ? null : i + 1; };
+  const agora = S.chuva || 0;
+  out.comeca = agora < 0.05 ? acha(k => out.ch[k] >= 0.1) : null;
+  out.para = agora >= 0.05 ? acha(k => out.ch[k] < 0.05) : null;
+  out.liso = S.w >= 0.26 ? acha(k => out.w[k] < 0.26) : null;
+  out.molha = S.w < 0.26 ? acha(k => out.w[k] >= 0.26) : null;
+  return out;
+}
+const CHUVA_TXT = v => v >= 0.65 ? 'forte' : v >= 0.35 ? 'moderada' : v >= 0.05 ? 'fraca' : 'sem chuva';
+const PISTA_TXT = w => w >= 0.67 ? 'encharcada' : w >= 0.4 ? 'molhada' : w >= 0.26 ? 'úmida' : w >= 0.08 ? 'secando, com trilho seco' : 'seca';
+// resumo falado da previsão (rádio e muro)
+function textoPrevisao(S) {
+  const pv = previsaoMeteo(S), ag = S.chuva || 0, p = [];
+  if (ag >= 0.05) p.push(`Chuva ${CHUVA_TXT(ag)} agora, pista ${PISTA_TXT(S.w)}.`);
+  else if (S.w >= 0.08) p.push(`Parou de chover, pista ${PISTA_TXT(S.w)}.`);
+  if (pv.comeca) p.push(`O radar mostra chuva em cerca de ${pv.comeca} volta${pv.comeca > 1 ? 's' : ''}.`);
+  if (pv.para) p.push(`A chuva deve parar em ${pv.para > 1 ? `umas ${pv.para} voltas` : 'uma volta'}.`);
+  else if (ag >= 0.05) p.push(`Não para nas próximas ${pv.H} voltas.`);
+  if (pv.liso) p.push(`Pista boa para pneu liso em ~${pv.liso} volta${pv.liso > 1 ? 's' : ''}.`);
+  if (!p.length) p.push(`O radar não mostra chuva nas próximas ${pv.H} voltas.`);
+  return p.join(' ');
+}
 function novaCorrida(cfg) {
   // cfg: { cat, circ, grid:[ids], setup (0-1, seu carro), largada (pneu do seu piloto), meu (id), comp (id do companheiro) }
   const cat = CATS[cfg.cat], circ = cfg.circ, sprint = !!cfg.sprint, L = sprint ? voltasSprint(cfg.cat, circ) : voltasDe(cfg.cat, circ), T = circ.volta * FATOR_VOLTA[cfg.cat];
-  const cr = cfg.clima || { chove: R() < circ.chuva, ini: rint(2, Math.max(3, L - 6)), pico: rnd(0.4, 0.95), dur: rint(3, Math.max(4, Math.round(L * 0.45))) };
+  const cr = cfg.clima || geraClima(L, circ.chuva);
   const chove = cr.chove, ini = cr.ini;
-  const clima = chove ? { ini, pico: cr.pico, dur: cr.dur, rampa: 1.4 } : null;
+  const clima = chove ? normalizaClima(cr) : null;
   const S = {
     sprint, obrig: cat.obrig && !sprint, cat: cfg.cat, circ, L, T, t: 0, carros: [], msgs: [], fimLider: false, w: 0, clima, sc: null, scFeito: 0,
     meu: cfg.meu, comp: cfg.comp, decisoes: 0, feitos: {}, ordemFim: [], scPlan: R() < circ.sc * 0.45 ? rint(2, L - 3) : -1,
-    duracao: cfg.duracao || 'normal', voltaLider: 0, melhorVolta: { t: 1e9, id: null }, estrat: G.eng.st.estrategia, chuvaRadar: chove ? ini : null, jogos: cfg.jogos || null, largou: false,
+    duracao: cfg.duracao || 'normal', voltaLider: 0, melhorVolta: { t: 1e9, id: null }, estrat: G.eng.st.estrategia, chuva: 0, semMet: rint(1, 9999), jogos: cfg.jogos || null, largou: false,
     rel: { voltas: [], paradas: [], decisoes: [], perdaPneu: 0, perdaCliff: 0, voltasCliff: 0, ataque: 0, poupar: 0, ultUso: 0, scGanho: 0 },
   };
   const comps = compostos(cfg.cat, circ);
@@ -120,12 +183,13 @@ function passo(S, dt) {
   const arrancada = S.t < S.lancFim;
   // clima
   if (S.clima) {
-    const L = S.carros.reduce((m, c) => Math.max(m, c.dist), 0), cl = S.clima;
-    const a = (L - cl.ini) / cl.rampa, b = (cl.ini + cl.dur - L) / 2.5;
-    const nw = clamp(Math.min(a, b, 1), 0, 1) * cl.pico;
-    if (S.w < 0.05 && nw >= 0.05) msg(S, 'Começou a chover!', 'chuva');
-    if (S.w >= 0.2 && nw < 0.2 && L > cl.ini + 1) msg(S, 'A pista está secando.', 'chuva');
-    S.w = nw;
+    const L = S.carros.reduce((m, c) => Math.max(m, c.dist), 0), cl = S.clima, dL = Math.max(0, L - (S.clL ?? L));
+    S.clL = L;
+    const ch = chuvaEm(cl, L), nw = aguaPasso(S.w, ch, dL, cl.seca * (S.sc ? 0.6 : 1));   // com safety car o trilho seca mais devagar
+    if ((S.chuva || 0) < 0.05 && ch >= 0.05) msg(S, S.w >= 0.26 ? 'Voltou a chover!' : 'Começou a chover!', 'chuva');
+    if ((S.chuva || 0) >= 0.05 && ch < 0.05 && nw >= 0.15) msg(S, 'A chuva parou. A pista começa a secar, devagar.', 'chuva');
+    if (S.w >= 0.26 && nw < 0.26 && ch < 0.05) msg(S, 'Pista quase seca: o pneu liso já é mais rápido.', 'chuva');
+    S.chuva = ch; S.w = nw;
   }
   // safety car
   if (S.sc && S.voltaLider >= S.sc.ate) { S.sc = null; msg(S, 'Safety car recolhido: relargada!', 'sc'); }
@@ -210,7 +274,7 @@ function cruzaLinha(S, c) {
     c.pitAte = S.t + perda + S.T * 0.6; // janela em que a tela sinaliza a parada
     if (!c.meu) msg(S, `${c.p.sob} para no box: ${PNEUS[de].nome.toLowerCase()} → ${PNEUS[pn].nome.toLowerCase()}${c.pits > 1 ? ` (${c.pits}ª parada)` : ''}.`, 'box');
     if (!c.meu) c.alvoPit = (S.cat === 'base' || S.sprint) && !molhado(pn) ? 1e9 : vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
-    if (c.meu) { msg(S, `Box! Pneus ${PNEUS[pn].pl}, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true); S.rel.paradas.push({ volta: c.volta, de, para: pn, perda, sc: !!S.sc, posAntes: posicaoDe(S, c), usoSaida: S.rel.ultUso }); }
+    if (c.meu) { msg(S, `Box! Pneus ${PNEUS[pn].pl.replace(/^pneus /, '')}, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true); S.rel.paradas.push({ volta: c.volta, de, para: pn, perda, sc: !!S.sc, posAntes: posicaoDe(S, c), usoSaida: S.rel.ultUso }); }
   }
   c.ruido = rnd(-1, 1) * (1 - c.p.cons / 100) * 0.8;
   c.v = 1 / (tempoVolta(S, c) + c.ruido);
@@ -277,7 +341,7 @@ function checaRadio(S) {
     f.chuva = 1;
     return { tipo: 'chuva', titulo: 'Chuva!', quem: c.p.sob, fala: '"Tá molhando muito aqui! O carro está escorregando nas curvas."',
       ops: [{ t: `Box: ${PNEUS[pc].pl}`, sub: 'certo se a chuva aumentar', f: () => { c.boxPara = pc; } }, { t: 'Aguenta mais uma volta', sub: 'aposta que passa', f: () => { f.chuvaVolta = c.volta + 1; } }],
-      rec: S.clima && S.clima.pico > 0.4 ? 0 : 1 };
+      rec: (() => { const pv = previsaoMeteo(S); return pv.para && pv.para <= 2 && S.w < 0.45 ? 1 : 0; })() };
   }
   if (f.chuvaVolta && c.volta >= f.chuvaVolta && S.w > 0.3 && !molhado(c.pneu) && !c.boxPara && !f.chuva2) {
     f.chuva2 = 1;
@@ -288,7 +352,7 @@ function checaRadio(S) {
   if (S.cat === 'mundial' && c.pneu === 'I' && S.w > 0.72 && !f.chuvaForte && !c.boxPara && resta > 2) {
     f.chuvaForte = 1;
     return { tipo: 'chuva', titulo: 'Chuva forte', quem: c.p.sob, fala: '"Tem água demais! O carro está aquaplanando nas retas."',
-      ops: [{ t: 'Box: pneus de chuva', sub: 'o azul, feito para muita água', f: () => { c.boxPara = 'W'; } }, { t: 'Fica de intermediário', sub: 'aposta que a chuva diminui', f: () => { } }], rec: S.clima && S.clima.pico > 0.8 ? 0 : 1 };
+      ops: [{ t: 'Box: pneus de chuva', sub: 'o azul, feito para muita água', f: () => { c.boxPara = 'W'; } }, { t: 'Fica de intermediário', sub: 'aposta que a chuva diminui', f: () => { } }], rec: previsaoMeteo(S).w.slice(0, 3).every(w => w > 0.67) ? 0 : 1 };
   }
   if (S.cat === 'mundial' && c.pneu === 'W' && S.w < 0.5 && S.w >= 0.2 && !f.chuvaMenos && !c.boxPara && resta > 2) {
     f.chuvaMenos = 1;
@@ -298,9 +362,9 @@ function checaRadio(S) {
   // secando
   if (S.w < 0.2 && molhado(c.pneu) && S.clima && !f.seca && !c.boxPara && resta > 1 && (!f.secaDepois || c.volta >= f.secaDepois)) {
     f.seca = 1;
-    const pn = recPneu();
+    const pn = recPneu(), pv = previsaoMeteo(S), volta = pv.molha && pv.molha <= 4;
     return { tipo: 'seca', titulo: 'Pista secando', quem: c.p.sob, fala: c.pneu === 'I' ? '"Os intermediários estão derretendo, já tem trilho seco."' : '"O pneu de chuva está derretendo, já tem trilho seco."',
-      ops: [{ t: `Box: ${PNEUS[pn].pl}`, sub: 'volta para o pneu liso', f: () => { c.boxPara = pn; } }, { t: 'Fica na pista', sub: 'espera secar mais; o muro volta a perguntar em 2 voltas', f: () => { f.seca = 0; f.secaDepois = c.volta + 2; } }], rec: 0 };
+      ops: [{ t: `Box: ${PNEUS[pn].pl}`, sub: volta ? `o radar mostra chuva de novo em ~${pv.molha} voltas` : 'volta para o pneu liso', f: () => { c.boxPara = pn; } }, { t: 'Fica na pista', sub: 'espera secar mais; o muro volta a perguntar em 2 voltas', f: () => { f.seca = 0; f.secaDepois = c.volta + 2; } }], rec: volta ? 1 : 0 };
   }
   // pneus no fim
   const lim = vida(S, c) - (est >= 3 ? 1 : 0);

@@ -32,6 +32,7 @@ Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de 
 - **Corrida ao vivo:**
   - Comandos: modos poupar, normal e atacar; chamada de box com escolha de composto.
   - Imprevistos: safety car, chuva com radar e ordens de equipe.
+  - Meteorologia: boletim antes da largada (chance, quando começa, se é pancada ou chuva longa, intensidade e quanto a pista leva para secar) e, na corrida, um painel com chuva agora, água na pista, radar das próximas voltas e o melhor pneu. A pista enche de água rápido, mas seca devagar quando a chuva para. O alcance e a precisão da previsão crescem com as estrelas de Estratégia.
   - Desgaste de pneu por categoria.
 - **Rádio por voz** (opcional): fale com o piloto pelo microfone ou digite ("box, pneu médio", "pode atacar", "como estão os pneus?") e ouça as respostas. As vozes são sintéticas e genéricas; o jogo não imita a voz de nenhum piloto real.
 - **Carreira:**

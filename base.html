@@ -173,6 +173,13 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 .c-boxw .m-box .bt{justify-content:flex-start;gap:8px}
 .c-tela{position:relative;min-height:0}
 .c-tela canvas{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:contain}
+.c-pista>.c-tela{grid-row:2;grid-column:1}.c-meteo{grid-row:2;grid-column:1;align-self:start;justify-self:end;z-index:3;margin:10px;width:min(320px,46%);display:grid;gap:6px;background:rgba(8,12,18,.9);border:1px solid #2b3a4f;border-left:3px solid var(--azul);border-radius:8px;padding:8px 10px;font-size:12.5px;color:var(--sub)}
+.c-meteo.oculto{display:none}.met-cab{display:flex;justify-content:space-between;align-items:center}.met-cab b{font:700 14px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--texto)}.met-cab .bt{min-height:24px;padding:0 8px}
+.met-agora{display:flex;flex-wrap:wrap;gap:2px 12px}.met-agora b{color:var(--texto)}
+.met-radar{display:flex;align-items:flex-end;gap:3px;height:46px;padding:2px 0;border-bottom:1px solid #2b3a4f}.met-radar span{flex:1;height:var(--h);opacity:var(--a);border-radius:3px 3px 0 0;background:#5aa8ff}.met-radar span.l{background:#8fa3b8}.met-radar span.I{background:#2ecc71}.met-radar span.W{background:#2f8bff}
+.met-eixo{display:flex;justify-content:space-between;font-size:11px}.c-meteo p{margin:0;color:var(--texto)}.c-meteo small{display:block;color:var(--sub);margin-top:2px}
+.met-tog{cursor:pointer;font:inherit}
+.meteo-pre{margin:10px 0;padding:8px 12px;border:1px solid #2b3a4f;border-left:3px solid var(--azul);border-radius:8px;background:rgba(58,160,255,.06)}.meteo-pre p{margin:3px 0}.meteo-pre.seco{border-left-color:var(--verde);background:rgba(46,204,113,.05)}
 .c-hud{position:absolute;left:10px;bottom:10px;z-index:3;display:grid;gap:2px;max-width:min(420px,70%);background:rgba(8,12,18,.82);border:1px solid #2b3a4f;border-left:3px solid var(--amb);border-radius:8px;padding:7px 10px;font-size:13px;color:var(--sub);pointer-events:none}
 .c-hud>b{font:700 16px/1.1 var(--cond);color:var(--texto)}.c-hud small{color:var(--sub)}.c-hud span{font-variant-numeric:tabular-nums}
 .c-lado{display:grid;grid-template-rows:minmax(0,1fr) minmax(130px,30%);gap:10px;min-height:0}
@@ -185,6 +192,7 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
   .c-pista{grid-template-rows:auto auto auto;overflow:visible;background:none;border:0}.c-tela{aspect-ratio:16/10;background:#0e151d;border:1px solid var(--linha);border-top:0}
   .c-ctrl{position:sticky;top:52px;z-index:6;border:1px solid var(--linha);border-radius:12px 12px 0 0}
   .c-hud{position:static;max-width:none;border-radius:0 0 12px 12px;border-left-width:1px;border-top:0}
+  .c-meteo{grid-row:auto;justify-self:stretch;width:auto;margin:0;border-radius:0;border-left-width:1px;border-top:0}
   .c-lado{grid-template-rows:auto auto}.corrida .c-torre{max-height:320px}.corrida #cFeed{max-height:220px}}
 @media (max-width:640px){.c-pos{font-size:22px;min-width:2em}.c-ctrl{gap:6px}.c-ctrl .bt.mini{padding:4px 8px;font-size:13px}.mini-barra{width:60px}.c-boxw .m-box{min-width:200px}.corrida .c-topo b{font-size:19px}}
 /* ---------- classificação ao vivo ---------- */
@@ -347,7 +355,7 @@ body.corrida-on main{max-width:none;padding:8px 12px 12px}
 /*QUALI*/
 /*TELAS*/
 ligaContador(); carregaRadio(); setTimeout(carregaRadio, 1000); setTimeout(carregaRadio, 3500);
-window.__bb = { G: () => G, novaCarreira, telaInicio, telaCentral, comeca, CIRC, simulaRapido, fimDeSemana, CIRCUITOS, FATOR_VOLTA, novaQuali, simulaQualiInteira, piloto, tempoFmt, intencaoCorrida, intencaoQuali, escolheOpcao, RADIO, RV, compostos, letraPneu };
+window.__bb = { G: () => G, novaCarreira, telaInicio, telaCentral, comeca, CIRC, simulaRapido, fimDeSemana, CIRCUITOS, FATOR_VOLTA, novaQuali, simulaQualiInteira, piloto, tempoFmt, intencaoCorrida, intencaoQuali, escolheOpcao, RADIO, RV, compostos, letraPneu, pneuIdeal, aguaPasso, normalizaClima };
 telaInicio();
 }
 </script>

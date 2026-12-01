@@ -231,23 +231,36 @@ function telaCentral(aviso) {
   document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { abaCentral = b.dataset.aba; document.querySelectorAll('[data-aba]').forEach(x => x.setAttribute('aria-selected', x === b)); desenhaAba(); });
   desenhaAba();
 }
-// clima da rodada: sorteado uma vez e guardado, para a previsão bater com o que acontece na corrida
-function climaRodada(circ) {
+// clima da rodada: sorteado uma vez e guardado, para a previsão bater com o que acontece na corrida (a sprint tem o seu)
+function climaRodada(circ, sprint = false) {
   const t = G.temp; t.clima ??= {};
-  const k = t.rodada + ':' + circ.id;
+  const k = t.rodada + ':' + circ.id + (sprint ? ':s' : '');
   if (!t.clima[k]) {
-    const L = voltasDe(G.cat, circ), chove = R() < circ.chuva, ini = rint(2, Math.max(3, L - 6));
+    const L = sprint ? voltasSprint(G.cat, circ) : voltasDe(G.cat, circ), cl = geraClima(L, circ.chuva);
     const est = G.eng.st.estrategia, erro = est >= 3 ? 5 : est >= 2 ? 10 : 16;
-    const pct = chove ? clamp(Math.round(rnd(62, 88) + rnd(-erro, erro)), 35, 98) : clamp(Math.round(circ.chuva * 45 + rnd(0, 12) + rnd(-erro, erro) * 0.5), 0, 30);
-    t.clima[k] = { chove, ini, pico: rnd(0.4, 0.95), dur: rint(3, Math.max(4, Math.round(L * 0.45))), pct, erro };
+    const pct = cl.chove ? clamp(Math.round(rnd(62, 88) + rnd(-erro, erro)), 35, 98) : clamp(Math.round(circ.chuva * 45 + rnd(0, 12) + rnd(-erro, erro) * 0.5), 0, 30);
+    t.clima[k] = { ...cl, pct, erro, dIni: rint(-2, 2) };
   }
   return t.clima[k];
 }
-function prevChuva(circ) {
-  const c = climaRodada(circ), est = G.eng.st.estrategia;
+function prevChuva(circ, sprint = false) {
+  const c = climaRodada(circ, sprint), est = G.eng.st.estrategia;
   const faixa = est >= 3 ? `${c.pct}%` : `${Math.max(0, c.pct - c.erro)} a ${Math.min(100, c.pct + c.erro)}%`;
-  const L = voltasDe(G.cat, circ), quando = c.chove && est >= 2 ? `, a partir da volta ~${clamp(c.ini + rint(-2, 2), 1, L)}` : '';
+  const L = sprint ? voltasSprint(G.cat, circ) : voltasDe(G.cat, circ), quando = c.chove && est >= 2 ? `, a partir da volta ~${clamp(c.ini + (c.dIni ?? 0), 1, L)}` : '';
   return faixa + quando;
+}
+// boletim da meteorologia antes da corrida: o detalhe cresce com as estrelas de Estratégia
+function meteoHTML(circ, sprint = false) {
+  const c = climaRodada(circ, sprint), est = G.eng.st.estrategia, L = sprint ? voltasSprint(G.cat, circ) : voltasDe(G.cat, circ);
+  const nome = sprint ? 'Sprint' : G.cat === 'mundial' ? 'GP' : 'Corrida principal';
+  if (c.pct < 35) return `<div class="meteo-pre seco"><b>Meteorologia · ${nome}</b><p>Tempo firme: chance de chuva de ${prevChuva(circ, sprint)}.</p></div>`;
+  const cl = c.chove ? normalizaClima(c) : null, li = [];
+  li.push(`Chance de chuva: <b>${prevChuva(circ, sprint)}</b>.`);
+  if (cl && est >= 2) li.push(cl.tipo === 'pancada' ? 'Tipo: <b>pancada</b>, de 3 a 6 voltas.' : cl.tipo === 'longa' ? `Tipo: <b>chuva longa</b>, cerca de ${Math.round(cl.dur / 5) * 5 || cl.dur} voltas.` : 'Tipo: <b>pode durar até o fim</b>.');
+  else if (cl) li.push('Duração: incerta (com mais estrela em Estratégia, o boletim diz se é pancada ou chuva longa).');
+  if (cl && est >= 3) li.push(`Intensidade: <b>${CHUVA_TXT(cl.pico)}</b>.${cl.cel.length > 1 && est >= 4 ? ' Pode voltar a chover depois de uma pausa.' : ''}`);
+  if (cl) { const v = Math.max(1, Math.round((cl.pico - 0.26) / cl.seca)); li.push(`Depois que parar, a pista leva <b>~${v} volta${v > 1 ? 's' : ''}</b> para o pneu liso voltar a ser o mais rápido.`); }
+  return `<div class="meteo-pre"><b>Meteorologia · ${nome} (${L} voltas)</b>${li.map(x => `<p>${x}</p>`).join('')}<p class="nota">Na corrida, o painel de meteorologia mostra o radar volta a volta. Toque no chip do tempo para abrir.</p></div>`;
 }
 function desenhaAba() {
   const a = $('#aba'), t = G.temp;
@@ -311,6 +324,7 @@ function fimDeSemana(circ) {
         <div class="pn-lista">${Object.entries(al).reverse().map(([pn, n]) => `<div class="pn-lin"><span class="pn ${pn}">${pnL(pn)}</span><b>${PNEUS[pn].nome}${G.cat === 'acesso' ? (pn === compostos(G.cat, circ)[0] ? ' (prime)' : ' (option)') : ''}</b><span>${n} jogo${n > 1 ? 's' : ''}</span>${podeEscolher ? `<label>devolver nos treinos <select name="dev_${pn}" data-dev>${Array.from({ length: Math.min(n, dev) + 1 }, (_, k) => `<option value="${k}" ${(rec[pn] || 0) === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>` : (rec[pn] ? `<span class="nota">${rec[pn]} devolvido no treino (regra)</span>` : '')}<small>~${Math.round(vidaPneu(G.cat, circ, pn))} voltas</small></div>`).join('')}</div>
         ${podeEscolher ? `<p class="nota" id="devMsg"></p><button type="button" class="bt mini cl" id="btRecPn">Usar o recomendado</button>` : ''}
         <p class="nota"><b>Recomendado:</b> ${esc(textoRecomendado(G.cat, circ, sp))}${G.cat === 'base' ? ' Na F3 não há parada obrigatória: o jogo é poupar pneu.' : CATS[G.cat].obrig ? ' Regra: na corrida principal, usar os dois' + (G.cat === 'mundial' ? ' (ou mais) compostos' : ' compostos') + ' no seco.' : ''} O pneu de largada você escolhe no grid, antes de cada corrida.</p>
+        ${temSprint(G.cat, circ.id) ? meteoHTML(circ, true) : ''}${meteoHTML(circ)}
         <p class="nota"><b>Se chover:</b> ${G.cat === 'mundial' ? 'na F1 há o <span class="pn I">I</span> intermediário (chuva leve e média) e o <span class="pn W">W</span> de chuva (muita água)' : 'na ' + CATS[G.cat].curto + ' há um só pneu de chuva, o <span class="pn W">W</span>; não existe intermediário'}. Os jogos de chuva não entram nesta conta.</p>
       </fieldset>
       <button class="bt am grande" type="submit">Ir para a classificação</button>
@@ -397,6 +411,7 @@ function telaGrid(circ, tipo) {
   notas.push(`${L} voltas · pontos para os ${tab.length} primeiros (${tab.join('-')})${PONTOS_CAT[G.cat].vr ? ' e 1 pela volta mais rápida dentro do top 10' : ''}${tipo === 'sprint' ? ' · sem parada obrigatória' : ''}.`);
   tela(`${guiaHTML('grid')}<section class="painel largo"><span class="k">${tipo !== 'sprint' && G.cat === 'mundial' ? 'Grid do GP' : 'Grid da ' + nome} · ${esc(circ.gp)}</span><h2>${esc(p.sob)} larga em ${pos}º</h2>
     ${notas.map(n => `<p class="nota">${esc(n)}</p>`).join('')}
+    ${meteoHTML(circ, tipo === 'sprint')}
     <fieldset class="larg-pn"><legend>Pneu de largada</legend>
       <p class="nota">Jogos que sobraram: ${resumoJogos(G.cat, circ, js).map(r => `${r.total} ${PNEUS[r.pn].nome.toLowerCase()}${r.total > 1 ? 's' : ''} (${r.novos} novo${r.novos === 1 ? '' : 's'})`).join(' · ') || 'nenhum'}.</p>
       <div class="larg-ops">${ops.map((j, i) => `<label class="larg-op${j.id === recJ?.id ? ' rec' : ''}"><input type="radio" name="largPn" value="${j.id}" ${j.id === (recJ || ops[0]).id ? 'checked' : ''}><span class="pn ${j.pn}">${pnL(j.pn)}</span><span><b>${PNEUS[j.pn].nome} ${j.uso === 0 ? 'novo' : `usado (${pctUso(G.cat, circ, j)}% gasto)`}</b><small>aguenta ~${Math.max(1, Math.round(vidaPneu(G.cat, circ, j.pn) - j.uso))} de ${L} voltas${j.id === recJ?.id ? ' · recomendado' : ''}</small></span></label>`).join('')}</div>
@@ -417,7 +432,7 @@ function largaCorrida(circ, tipo) {
 function cfgCorrida(f, circ, ids, sprint) {
   const js = jogosFds(f, circ), j = js.find(x => x.id === f.largadaJogo && !x.fora) || largadaRecomendada(G.cat, circ, js, sprint);
   f.largadaJogo = null;
-  return { cat: G.cat, circ, grid: ids, setup: f.setup, largada: j ? j.pn : compostos(G.cat, circ).slice(-1)[0], usoIni: j ? j.uso : 0, jogoId: j ? j.id : null, jogos: js, meu: G.pilotoId, comp: companheiros()[0], clima: sprint ? null : climaRodada(circ), sprint, duracao: opcoes().duracao };
+  return { cat: G.cat, circ, grid: ids, setup: f.setup, largada: j ? j.pn : compostos(G.cat, circ).slice(-1)[0], usoIni: j ? j.uso : 0, jogoId: j ? j.id : null, jogos: js, meu: G.pilotoId, comp: companheiros()[0], clima: climaRodada(circ, sprint), sprint, duracao: opcoes().duracao };
 }
 function simulaRapido(circ) {
   let f = fdsAtual(circ);
