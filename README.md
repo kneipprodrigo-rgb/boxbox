@@ -57,7 +57,7 @@ Em vez de engenheiro, você é dono de uma marca de corrida, como a LN4 Fusion d
   - **Nova equipe:** US$ 450 milhões de taxa antidiluição (o valor pago pela Cadillac) mais US$ 150 milhões de montagem.
   - **Comprar uma equipe pronta:** mais caro, e os sócios pedem mais participação, mas vem com carro, fábrica, pilotos e patrocínios.
   - **Financiamento:** montadora, fundo de investimento, adiantamento de patrocínio e banco. Você precisa manter pelo menos 51% da marca.
-- **Números de referência:** temporada de F3 por piloto € 1,2 a 1,8 milhão; F2 € 2,5 a 3,5 milhões; teto de gastos da F1 US$ 215 milhões em 2026. Os valores de compra de equipes de F1 são comprimidos pelo jogo.
+- **Números de referência:** temporada de F3 por piloto cerca de £ 1,15 milhão; F2 € 2 a 3 milhões; teto de gastos da F1 US$ 215 milhões em 2026; equipes de F1 valendo de US$ 2,7 a 8,2 bilhões em 2026 (Sportico). Os valores de compra de equipes de F1 são comprimidos pelo jogo.
 - A marca fica salva no navegador, separada da carreira de engenheiro.
 
 ### Sobre o rádio por voz

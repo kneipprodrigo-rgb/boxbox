@@ -3369,9 +3369,9 @@ function telaFimAno() {
    A temporada não é corrida a corrida: são 4 blocos, cada um com perguntas, e o jogo simula as etapas do bloco
    com as três categorias juntas (o mesmo motor de corrida rápida do modo engenheiro).
    Dinheiro em milhares de dólares (como o resto do jogo). Valores de referência:
-   - F3: temporada de um piloto custa cerca de € 1,2 a 1,8 milhão; F2: € 2,5 a 3,5 milhões (pagos pelos pilotos e patrocinadores).
+   - F3: temporada de um piloto custa cerca de £ 1,15 milhão; F2: € 2 a 3 milhões (pagos pelos pilotos e patrocinadores).
    - F1: teto de gastos de US$ 215 milhões em 2026; a Cadillac pagou US$ 450 milhões de taxa antidiluição para entrar;
-     equipes existentes valem de US$ 2 a 6 bilhões. O jogo comprime esses valores para a carreira caber em alguns anos. */
+     em 2026 as equipes valem de US$ 2,7 a 8,2 bilhões (Sportico). O jogo comprime esses valores para a carreira caber em alguns anos. */
 const CHAVE_MARCA = 'boxbox_marca_v1';
 const BLOCOS_F1 = [5, 11, 17, 23];                 // o bloco termina depois desta etapa do calendário da F1
 const NOME_CAT = { base: 'Fórmula 3', acesso: 'Fórmula 2', mundial: 'Fórmula 1' };
@@ -3471,8 +3471,8 @@ function carregaMarca() {
 const sorteFixa = (p, k = '') => (hashStr(String(p.id) + k + G.ano) % 1000) / 1000;
 function aporteDe(p, cat) {
   const v = valorPiloto(p), r = sorteFixa(p);
-  if (cat === 'base') return clamp(Math.round((2000 - (v - 60) * 40 + (r - 0.5) * 400) / 10) * 10, 600, 2200);      // F3: € 1,2 a 1,8 milhão por temporada
-  if (cat === 'acesso') return clamp(Math.round((3300 - (v - 66) * 55 + (r - 0.5) * 600) / 10) * 10, 1200, 3600);   // F2: € 2,5 a 3,5 milhões
+  if (cat === 'base') return clamp(Math.round((2000 - (v - 60) * 40 + (r - 0.5) * 400) / 10) * 10, 600, 2200);      // F3: cerca de £ 1,15 milhão por temporada
+  if (cat === 'acesso') return clamp(Math.round((3300 - (v - 66) * 55 + (r - 0.5) * 600) / 10) * 10, 1200, 3600);   // F2: € 2 a 3 milhões
   if (p.serie) return -Math.round(Math.max(2000, (v - 68) * 1300) / 100) * 100;            // vem de outra categoria: salário de estrela
   if (r > 0.82 && v < 82) return Math.round((4000 + r * 9000) / 100) * 100;                  // estreante com patrocínio pessoal
   return -Math.round(Math.max(800, (v - 68) * 1100) / 100) * 100;
@@ -4147,7 +4147,7 @@ function desenhaNegocios(a, volta) {
     const eqsF1 = equipesCat('mundial').filter(e => !e.marca).sort((x, y) => precoEquipeF1(x) - precoEquipeF1(y));
     html += `<h3>Financiamento da F1</h3><div class="mk-grid">${linha(`Nova equipe (${equipesCat('mundial').length + 1}ª do grid)`, CUSTO_NOVA_F1.taxa + CUSTO_NOVA_F1.montagem, `<button class="bt am" data-f1="nova" type="button">Entrar como nova equipe</button>`)}
       ${eqsF1.slice(0, 3).map(e => linha(`Comprar a ${esc(e.nome)}`, precoEquipeF1(e), `<button class="bt am" data-f1="${e.id}" type="button">Comprar a ${esc(e.nome)}</button>`, e)).join('')}</div>
-      <p class="nota">Valores comprimidos pelo jogo: na vida real, equipes de F1 valem de US$ 2 a 6 bilhões.</p>`;
+      <p class="nota">Valores comprimidos pelo jogo: em 2026, as equipes de F1 valem de US$ 2,7 bilhões (Cadillac) a US$ 8,2 bilhões (Ferrari), segundo a Sportico.</p>`;
   }
   if (m.hist.length) html += `<h3>Histórico da marca</h3><table class="mk-tab"><tr><td><b>Ano</b></td><td><b>Equipes</b></td><td><b>Vitórias</b></td><td><b>Títulos</b></td></tr>${m.hist.map(h => `<tr><td>${h.ano}</td><td>${Object.entries(h.cats).map(([c, pos]) => `${CATS[c].curto} ${pos}º`).join(' · ')}</td><td>${h.vit}</td><td>${h.titulos.map(esc).join('; ') || '–'}</td></tr>`).join('')}</table>`;
   a.innerHTML = html;
