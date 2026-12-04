@@ -297,8 +297,10 @@ function fimTemporada() {
   const minha = out.tabelas[G.cat].pilotos, posMeu = minha.findIndex(x => x.p.id === G.pilotoId) + 1;
   const posEq = out.tabelas[G.cat].equipes.findIndex(x => x.e.id === G.eqId) + 1;
   out.posPiloto = posMeu; out.posEquipe = posEq;
-  if (posMeu === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (pilotos)`); mexeRep(8); }
-  if (posEq === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (equipes)`); mexeRep(4); }
+  // títulos nas categorias de base pesam mais: são eles que abrem a porta da categoria de cima
+  const baseCat = G.cat !== 'mundial';
+  if (posMeu === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (pilotos)`); mexeRep(baseCat ? 12 : 8); }
+  if (posEq === 1) { G.eng.titulos.push(`${CATS[G.cat].nome} ${ano} (equipes)`); mexeRep(baseCat ? 6 : 4); }
   const tm = temporadaMinha(), ptsMeu = (minha.find(x => x.p.id === G.pilotoId) || {}).pts || 0;
   G.hist.unshift({ ano, cat: G.cat, eq: equipe(G.eqId).nome, cor: equipe(G.eqId).cor, piloto: nomeP(piloto(G.pilotoId)), pos: posMeu, posEq, vit: G.temp.res.filter(r => r.tipo !== 'sprint' && r.ordem[0] === G.pilotoId).length, pod: tm.pod, pole: tm.pole, vr: tm.vr, pts: ptsMeu, titP: posMeu === 1, titE: posEq === 1 });
   G.eng.pontosSkill += 1 + (posMeu <= 3 ? 1 : 0);
@@ -524,8 +526,10 @@ function ofertas(out) {
     else out.semRenovacao = 1;
   }
   // 2) seu piloto subiu de categoria: se a amizade é forte, ele pede à nova equipe para levar você
+  //    (campeões juntos ou vice: o piloto faz questão de levar quem ganhou com ele)
   if (out.subiuMeu) {
-    const s = out.subiuMeu, e = equipe(s.para), a = afin(s.id), ch = clamp((a - 50) / 25, 0, 1) * (e.cat === 'mundial' ? 0.8 : 1);
+    const s = out.subiuMeu, e = equipe(s.para), a = afin(s.id), juntos = out.posPiloto === 1 ? 0.35 : out.posPiloto === 2 ? 0.2 : 0;
+    const ch = clamp(clamp((a - 50) / 25, 0, 1) * (e.cat === 'mundial' ? 0.8 : 1) + (a >= 60 ? juntos : 0), 0, 1);
     if (e && R() < ch) { add(e, 'subida', 'alto', s.id, 1.08); out.convite = s.id; }
     else out.semConvite = s.id;
   }
@@ -543,8 +547,19 @@ function ofertas(out) {
     if (R() < 0.35 + d / 40) add(e, 'desempenho', d > 12 ? 'alto' : d > 2 ? 'medio' : 'baixo');
     if (L.filter(o => o.origem === 'desempenho').length >= 3) break;
   }
-  // ninguém quer? sempre aparece uma vaga na F3
-  if (contratoAcaba && !L.length) add(equipesCat('base').sort((a, b) => a.perf - b.perf)[0], 'desempenho', 'medio');
+  // temporada forte (piloto em 1º ou 2º, ou título de equipes) garante ao menos uma proposta da categoria de cima
+  const forte = nv > 1 && (out.posPiloto <= 2 || out.posEquipe === 1);
+  if (forte && !L.some(o => CATS[o.cat].nivel < nv)) {
+    const acima = Object.values(G.E).filter(e => CATS[e.cat].nivel === nv - 1 && !usados.has(e.id)).sort((a, b) => requisito(a) - requisito(b));
+    const e = acima.find(x => requisito(x) <= rep + 22) || acima[0];
+    if (e) add(e, 'desempenho', 'medio');
+  }
+  // ninguém quer? aparece uma vaga na sua categoria (só cai uma categoria se não houver nenhuma)
+  if (contratoAcaba && !L.length) {
+    const mesma = equipesCat(G.cat).filter(e => e.id !== G.eqId).sort((a, b) => a.perf - b.perf)[0];
+    const abaixo = ORDEM_CATS[ORDEM_CATS.indexOf(G.cat) - 1];
+    add(mesma || equipesCat(abaixo || 'base').sort((a, b) => a.perf - b.perf)[0], 'desempenho', 'baixo');
+  }
   // uma grande equipe "sem interesse", para mostrar o que falta
   const sonho = Object.values(G.E).filter(e => CATS[e.cat].nivel <= nv && !usados.has(e.id) && e.id !== G.eqId).sort((a, b) => requisito(b) - requisito(a))[0];
   if (sonho && requisito(sonho) > rep) L.push({ id: nid('o'), eq: sonho.id, cat: sonho.cat, origem: 'sem', interesse: 'nenhum', req: Math.round(requisito(sonho)) });
