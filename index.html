@@ -3385,13 +3385,49 @@ function fmtUS(v) {
 }
 
 /* ---------- dados ---------- */
-// patrocinadores fictícios (nome, cor, cor 2, país)
-const PATROS = [['Trovão Energia', '#ffd21f', '#1a1a1a', 'BRA'], ['Ipê Cosméticos', '#e84393', '#2d0a1e', 'BRA'], ['Maré Bebidas', '#00a8e8', '#06283d', 'BRA'],
-  ['Rumo Logística', '#ff6b00', '#1b1b1b', 'BRA'], ['Pixel Bank', '#7b2ff7', '#f1e9ff', 'GBR'], ['Nordlicht Tech', '#00c2a8', '#0a2a28', 'GER'],
-  ['Sakura Motors', '#ff4d6d', '#ffffff', 'JPN'], ['Café Serra', '#6f4e37', '#f3e3c3', 'BRA'], ['Aurora Telecom', '#2ecc71', '#0b3d20', 'ESP'],
-  ['Faísca Apps', '#ff3b30', '#fff4f2', 'BRA'], ['Nébula Seguros', '#1e90ff', '#0a1f3d', 'ITA'], ['Garoa Tech', '#9aa5b1', '#1c232b', 'BRA'],
-  ['Maple Air', '#d62828', '#ffffff', 'CAN'], ['Brasa Grill', '#c0392b', '#2b0f0b', 'ARG'], ['Lince Pagamentos', '#00b894', '#00281f', 'MEX'],
-  ['Bölge Enerji', '#e67e22', '#2a1405', 'TUR'], ['Kanguru Mining', '#f6b93b', '#2b1d00', 'AUS'], ['Orla Turismo', '#48dbfb', '#06343d', 'BRA']];
+// patrocinadores: empresas fictícias de vários setores, como na F1 de verdade (bancos, tecnologia, bebidas, aviação...).
+// Cada setor tem um jeito de patrocinar: uns pagam mais, outros trazem parceria técnica, logística ou ações com os fãs.
+const SETORES = {
+  banco: { nome: 'Banco', mult: 1.25 },
+  pagamentos: { nome: 'Pagamentos digitais', mult: 1.1 },
+  tecnologia: { nome: 'Tecnologia e nuvem', mult: 1.05, perk: 'tecnico', txt: 'parceria de dados e simulação: carro +0,3' },
+  combustivel: { nome: 'Combustível e lubrificantes', mult: 1.1, perk: 'tecnico', txt: 'parceiro técnico do motor: carro +0,3' },
+  pecas: { nome: 'Peças automotivas', mult: 0.95, perk: 'tecnico', txt: 'parceiro técnico: carro +0,3' },
+  energia: { nome: 'Energia', mult: 1.1 },
+  bebidas: { nome: 'Bebidas', mult: 1, perk: 'mkt', txt: 'ações com os fãs: +1 de reputação por ano' },
+  alimentos: { nome: 'Alimentos', mult: 0.95, perk: 'mkt', txt: 'ações com os fãs: +1 de reputação por ano' },
+  telecom: { nome: 'Telecomunicações', mult: 1.05 },
+  aviacao: { nome: 'Aviação', mult: 1, perk: 'logistica', txt: 'passagens da equipe: custos 5% menores' },
+  logistica: { nome: 'Logística', mult: 0.95, perk: 'logistica', txt: 'transporte dos carros: custos 5% menores' },
+  luxo: { nome: 'Relógios e luxo', mult: 1.4, minCat: 'acesso', txt: 'só patrocina equipes a partir da F2' },
+  moda: { nome: 'Moda esportiva', mult: 0.9, perk: 'loja', txt: 'produtos licenciados: a loja rende 50% mais' },
+  cosmeticos: { nome: 'Cosméticos', mult: 1 },
+  seguros: { nome: 'Seguros', mult: 1.15 },
+  mineracao: { nome: 'Mineração', mult: 1.2 },
+  apps: { nome: 'Aplicativos', mult: 1.05, perk: 'mkt', txt: 'campanhas nas redes: +1 de reputação por ano' },
+  turismo: { nome: 'Turismo', mult: 0.9 },
+};
+// [nome, como aparece no nome da equipe, setor, cor, cor 2, país]
+const CATALOGO = [
+  ['Banco Aurora', 'Aurora', 'banco', '#d4a017', '#0d1b2a', 'BRA'], ['Meridian Bank', 'Meridian', 'banco', '#14213d', '#fca311', 'GBR'],
+  ['Banque Lumière', 'Lumière', 'banco', '#2e86de', '#f5f6fa', 'FRA'], ['Banco Capitânia', 'Capitânia', 'banco', '#0a3d62', '#f8c291', 'ESP'],
+  ['Lince Pay', 'Lince', 'pagamentos', '#00b894', '#00281f', 'MEX'], ['Pixel Bank', 'Pixel', 'pagamentos', '#7b2ff7', '#f1e9ff', 'GBR'], ['Coral Pagamentos', 'Coral', 'pagamentos', '#ff7675', '#2d1b1b', 'BRA'],
+  ['Nébula Cloud', 'Nébula', 'tecnologia', '#1e90ff', '#0a1f3d', 'EUA'], ['Quantix Dados', 'Quantix', 'tecnologia', '#00cec9', '#081c1c', 'EUA'], ['Orbis Computadores', 'Orbis', 'tecnologia', '#dfe6e9', '#2d3436', 'JPN'], ['Kairo Labs', 'Kairo', 'tecnologia', '#a29bfe', '#1b1730', 'FIN'],
+  ['Petrolux', 'Petrolux', 'combustivel', '#e1b12c', '#192a56', 'NED'], ['Andina Lubrificantes', 'Andina', 'combustivel', '#e84118', '#f5f6fa', 'ARG'],
+  ['Torque Peças', 'Torque', 'pecas', '#636e72', '#ffeaa7', 'GER'], ['Trovão Energia', 'Trovão', 'energia', '#ffd21f', '#1a1a1a', 'BRA'], ['Solenne Energia', 'Solenne', 'energia', '#fdcb6e', '#2d3436', 'ITA'],
+  ['Raio Energético', 'Raio', 'bebidas', '#ff3838', '#0c0c0c', 'AUS'], ['Refrigerantes Maré', 'Maré', 'bebidas', '#00a8e8', '#06283d', 'BRA'], ['Café Serra Alta', 'Serra Alta', 'bebidas', '#6f4e37', '#f3e3c3', 'BRA'],
+  ['Laticínios Vaca Brava', 'Vaca Brava', 'alimentos', '#ffffff', '#111111', 'BRA'], ['Grão Dourado', 'Grão Dourado', 'alimentos', '#f6b93b', '#3d2c00', 'BRA'], ['Brasa Grill', 'Brasa', 'alimentos', '#c0392b', '#2b0f0b', 'ARG'],
+  ['Conecta Móvel', 'Conecta', 'telecom', '#8e44ad', '#f5eefa', 'BRA'], ['Sakura Telecom', 'Sakura', 'telecom', '#ff4d6d', '#ffffff', 'JPN'],
+  ['Albatroz Linhas Aéreas', 'Albatroz', 'aviacao', '#0652dd', '#ffffff', 'BRA'], ['Maple Air', 'Maple', 'aviacao', '#d62828', '#ffffff', 'EUA'],
+  ['Cargueiro Global', 'Cargueiro', 'logistica', '#ff6b00', '#1b1b1b', 'NED'], ['Rota Express', 'Rota', 'logistica', '#27ae60', '#0b2a17', 'BRA'],
+  ['Valmont Relógios', 'Valmont', 'luxo', '#1b1b1b', '#c8a951', 'FRA'], ['Maison Lisière', 'Lisière', 'luxo', '#2c2c54', '#d1ccc0', 'FRA'],
+  ['Garoa Wear', 'Garoa', 'moda', '#9aa5b1', '#1c232b', 'BRA'], ['Falco Sportswear', 'Falco', 'moda', '#e17055', '#1e272e', 'ITA'],
+  ['Ipê Cosméticos', 'Ipê', 'cosmeticos', '#e84393', '#2d0a1e', 'BRA'], ['Âncora Seguros', 'Âncora', 'seguros', '#273c75', '#f5f6fa', 'BRA'], ['Bastião Seguros', 'Bastião', 'seguros', '#40739e', '#ffffff', 'ESP'],
+  ['Kanguru Mining', 'Kanguru', 'mineracao', '#f6b93b', '#2b1d00', 'AUS'], ['Faísca Delivery', 'Faísca', 'apps', '#ff3b30', '#fff4f2', 'BRA'], ['Rolê Apps', 'Rolê', 'apps', '#6c5ce7', '#ffffff', 'BRA'],
+  ['Orla Turismo', 'Orla', 'turismo', '#48dbfb', '#06343d', 'BRA'],
+].map(([nome, curto, setor, cor, cor2, pais]) => ({ nome, curto, setor, cor, cor2, pais }));
+const setorDe = s => SETORES[s.setor] || {};
+const perkAtivo = k => MK().patro.filter(s => setorDe(s).perk === k).length;
 const MONTADORAS = ['Tupã Motors', 'Kestrel Automotive', 'Hanami Cars', 'Vértice Autos'];
 // pilotos reais de outras categorias (só dados esportivos; as notas são estimativas do jogo)
 const OUTRAS_SERIES = [
@@ -3403,10 +3439,10 @@ const OUTRAS_SERIES = [
   ['Taylor', 'Barnard', 'GBR', 2004, 'Fórmula E', 'jovem vencedor de corrida', 81, 78, 76, 78, 66],
   ['Enzo', 'Fittipaldi', 'BRA', 2001, 'Fórmula E', 'vice da Indy NXT em 2026', 79, 78, 76, 78, 64],
   ['Álex', 'Palou', 'ESP', 1997, 'IndyCar', 'pentacampeão da IndyCar (2026)', 88, 90, 84, 88, 58],
-  ['Kyle', 'Kirkwood', 'USA', 1998, 'IndyCar', 'vice-campeão da IndyCar em 2026', 84, 82, 78, 82, 64],
+  ['Kyle', 'Kirkwood', 'EUA', 1998, 'IndyCar', 'vice-campeão da IndyCar em 2026', 84, 82, 78, 82, 64],
   ['Pato', "O'Ward", 'MEX', 1999, 'IndyCar', '4º na IndyCar em 2026', 84, 80, 78, 81, 70],
   ['Christian', 'Lundgaard', 'DEN', 2001, 'IndyCar', '3º na IndyCar em 2026', 83, 82, 78, 82, 60],
-  ['David', 'Malukas', 'USA', 2001, 'IndyCar', 'vice nas 500 Milhas de 2026', 82, 80, 76, 80, 62],
+  ['David', 'Malukas', 'EUA', 2001, 'IndyCar', 'vice nas 500 Milhas de 2026', 82, 80, 76, 80, 62],
   ['Felix', 'Rosenqvist', 'SWE', 1991, 'IndyCar', 'vencedor das 500 Milhas de Indianápolis 2026', 82, 82, 80, 81, 58],
   ['Scott', 'McLaughlin', 'NZL', 1993, 'IndyCar', 'vencedor da última etapa de 2026', 83, 82, 78, 82, 60],
   ['Nyck', 'de Vries', 'NED', 1995, 'WEC', 'vencedor das 24 Horas de Le Mans 2026', 81, 82, 80, 82, 56],
@@ -3440,16 +3476,16 @@ const MK = () => G.marca;
 const eqMarca = cat => MK().eqs[cat] ? equipe(MK().eqs[cat]) : null;
 const catsMarca = () => ORDEM_CATS.filter(c => MK().eqs[c]);
 const masterAtual = () => MK().patro.find(s => s.tipo === 'master');
-function nomeMarca() { const m = MK(), s = masterAtual(); return s && s.naming ? `${s.nome} ${m.nome}` : m.nome; }
+function nomeMarca() { const m = MK(), s = masterAtual(); return s && s.naming ? `${s.curto || s.nome} ${m.nome}` : m.nome; }
 function coresMarca() { const m = MK(), s = masterAtual(); return s && s.naming && s.pintura ? [s.cor, s.cor2] : [m.cor, m.cor2]; }
 function aplicaIdentidade() {
   const [c1, c2] = coresMarca(), nome = nomeMarca();
   for (const c of catsMarca()) { const e = eqMarca(c); e.nome = nome; e.cor = c1; e.cor2 = c2; e.chefe = MK().dono; }
 }
 function perfMarca(cat) {
-  const m = MK(), est = m.est[cat], c = CATS[cat];
-  if (cat === 'mundial') return clamp(m.perfF1 + est.eng * 0.3 + est.sim * 0.25 + est.box * 0.15 + (m.teste ? 0.3 : 0), c.perf[0] - 2, c.perf[1] + 2);
-  return Math.min(c.perf[1] + 1, c.perf[0] + 1.5 + est.eng * EST.eng.perf + est.box * EST.box.perf + est.sim * EST.sim.perf + (m.teste ? 0.4 : 0));
+  const m = MK(), est = m.est[cat], c = CATS[cat], tec = Math.min(2, perkAtivo('tecnico')) * 0.3;
+  if (cat === 'mundial') return clamp(m.perfF1 + est.eng * 0.3 + est.sim * 0.25 + est.box * 0.15 + (m.teste ? 0.3 : 0) + tec, c.perf[0] - 2, c.perf[1] + 2);
+  return Math.min(c.perf[1] + 1, c.perf[0] + 1.5 + est.eng * EST.eng.perf + est.box * EST.box.perf + est.sim * EST.sim.perf + (m.teste ? 0.4 : 0) + tec);
 }
 function exposicao(m = MK()) { return (m.eqs.base ? 1 : 0) + (m.eqs.acesso ? 2.4 : 0) + (m.eqs.mundial ? 45 : 0); }
 function valorMarca(m = MK()) {
@@ -3461,6 +3497,8 @@ function valorMarca(m = MK()) {
   if (m.projetoF1 && m.projetoF1.aprovado && !m.eqs.mundial) v *= 3;    // a expectativa da F1 multiplica o valor
   return Math.round(v / 100) * 100;
 }
+// nome completo de uma marca salva (com o patrocinador que dá nome), para a tela inicial
+function nomeSalvo(gs) { const m = gs.marca, s = m.patro.find(x => x.tipo === 'master'); return s && s.naming ? `${s.curto || s.nome} ${m.nome}` : m.nome; }
 function abreMarca(d) { G = d.G; _id = d._id; _nomes.clear(); for (const p of Object.values(G.P)) _nomes.add(p.nome + ' ' + p.sob); }
 function salvaMarca() { try { localStorage.setItem(CHAVE_MARCA, JSON.stringify({ G, _id })); } catch (e) { } }
 function carregaMarca() {
@@ -3550,9 +3588,16 @@ function libera(cat, pid) {
 }
 
 /* ---------- patrocinadores ---------- */
+// as empresas procuram a marca; cada setor só aparece uma vez (exclusividade de categoria, como nos contratos de verdade)
+function empresasLivres() {
+  const m = MK(), usados = new Set(m.patro.map(s => s.nome)), setores = new Set(m.patro.map(s => s.setor)), temF2 = !!(m.eqs.acesso || m.eqs.mundial);
+  return CATALOGO.filter(x => !usados.has(x.nome) && !setores.has(x.setor) && (!SETORES[x.setor].minCat || temF2)).sort(() => R() - 0.5);
+}
+function propostaDe(x, tipo, valor, extra = {}) {
+  return { id: nid('s'), nome: x.nome, curto: x.curto, setor: x.setor, cor: x.cor, cor2: x.cor2, pais: x.pais, tipo, valor: Math.round(valor * (SETORES[x.setor].mult || 1) / 10) * 10, ...extra };
+}
 function geraOfertasPatro() {
-  const m = MK(), exp = exposicao(m), usados = new Set(m.patro.map(s => s.nome)), L = [];
-  const livres = PATROS.filter(x => !usados.has(x[0])).sort(() => R() - 0.5);
+  const m = MK(), exp = exposicao(m), L = [];
   const base = exp * 700 * (0.6 + m.rep / 90);
   const melhorCat = catsMarca().slice(-1)[0], nEq = equipesCat(melhorCat).length;
   // a meta acompanha o tamanho da equipe: quem terminou lá atrás recebe uma meta de subir algumas posições
@@ -3564,15 +3609,28 @@ function geraOfertasPatro() {
     if (master) ops.push({ tipo: 'nenhuma', txt: 'Sem meta de resultado' });
     return pick(ops);
   };
-  if (!masterAtual()) for (const x of livres.slice(0, 3)) {
-    const v = Math.round(base * rnd(0.85, 1.15) / 10) * 10;
-    L.push({ id: nid('s'), nome: x[0], cor: x[1], cor2: x[2], pais: x[3], tipo: 'master', valor: v, naming: R() < 0.7, pintura: R() < 0.5, anos: rint(1, 3), exig: exig(true) });
+  const livres = empresasLivres(), usados = new Set();
+  const toma = () => { const x = livres.find(y => !usados.has(y.setor)); if (x) usados.add(x.setor); return x; };
+  if (!masterAtual()) for (let i = 0; i < 3; i++) {
+    const x = toma(); if (!x) break;
+    L.push(propostaDe(x, 'master', base * rnd(0.85, 1.15), { naming: R() < 0.7, pintura: R() < 0.5, anos: rint(1, 3), exig: exig(true) }));
   }
   const nSec = m.patro.filter(s => s.tipo === 'sec').length;
-  for (const x of livres.slice(3, 3 + Math.max(0, 4 - nSec))) {
-    const v = Math.round(base * rnd(0.12, 0.3) / 10) * 10;
-    const ex = R() < 0.35 ? { tipo: 'nac', pais: x[3], txt: `Um piloto do país do patrocinador (${x[3]}) em algum carro` } : exig(false);
-    L.push({ id: nid('s'), nome: x[0], cor: x[1], cor2: x[2], pais: x[3], tipo: 'sec', valor: v, anos: rint(1, 2), exig: ex });
+  for (let i = 0; i < Math.max(0, 4 - nSec); i++) {
+    const x = toma(); if (!x) break;
+    const ex = R() < 0.35 && PAIS_PESO[x.pais] ? { tipo: 'nac', pais: x.pais, txt: `Um piloto do país do patrocinador (${x.pais}) em algum carro` } : exig(false);
+    L.push(propostaDe(x, 'sec', base * rnd(0.12, 0.3), { anos: rint(1, 2), exig: ex }));
+  }
+  return L;
+}
+// quem quer ser o patrocinador fundador: três empresas de setores diferentes
+function propostasFundador() {
+  const L = [], setores = new Set();
+  for (const x of CATALOGO.filter(x => !SETORES[x.setor].minCat).sort(() => R() - 0.5)) {
+    if (setores.has(x.setor)) continue; setores.add(x.setor);
+    const naming = L.length < 2 || R() < 0.5;
+    L.push(propostaDe(x, 'master', naming ? rnd(400, 520) : rnd(560, 680), { naming, pintura: false, anos: 2, exig: { tipo: 'nenhuma', txt: 'Patrocinador fundador: sem meta' }, fundador: 1 }));
+    if (L.length === 3) break;
   }
   return L;
 }
@@ -3599,7 +3657,7 @@ function novaMarca(cfg) {
   G.marca = { v: 1, nome: cfg.nome, dono: cfg.dono, cor: cfg.cor, cor2: cfg.cor2, caixa: 7000, rep: 15, part: 100, eqs: { base: null, acesso: null, mundial: null },
     est: { base: zero(), acesso: zero(), mundial: zero() }, acad: 0, patro: [], ofertas: null, reserva: null, teste: null, hist: [], titulos: [], fase: 'pre', bloco: 0,
     efeitos: [], log: [], perfF1: 62, orcF1: 160000, anosF2: 0, inicio: ano, socios: [] };
-  if (cfg.patro) G.marca.patro.push({ id: nid('s'), nome: cfg.patro, cor: cfg.cor, cor2: cfg.cor2, pais: 'BRA', tipo: 'master', valor: 450, naming: true, pintura: false, anos: 2, exig: { tipo: 'nenhuma', txt: 'Patrocinador fundador: sem meta' }, fundador: 1 });
+  if (cfg.fundador) G.marca.patro.push({ ...cfg.fundador, id: nid('s') });
   return G;
 }
 // comprar a vaga (inscrição) de uma equipe: ela passa a ser da sua marca e os pilotos antigos ficam livres
@@ -3630,7 +3688,8 @@ function custosAno() {
   if (m.reserva) cus += f1 ? 1200 : 200;
   if (m.teste) cus += f1 ? 900 : 150;
   if (m.acad) cus += m.acad * (f1 ? 1500 : 120);
-  if (m.loja) rec += Math.round(exposicao(m) * 60);
+  if (m.loja) rec += Math.round(exposicao(m) * 60 * (perkAtivo('loja') ? 1.5 : 1));
+  if (perkAtivo('logistica')) cus = Math.round(cus * 0.95);
   const patro = m.patro.reduce((a, s) => a + s.valor, 0);
   const premioEst = f1 ? premioF1(m.ultPosF1 || equipesCat('mundial').length, equipesCat('mundial').length) : 0;
   const parcela = m.divida ? m.divida.parcela : 0;
@@ -3748,7 +3807,7 @@ const PERGUNTAS = [
   { id: 'ousadia', txt: c => `Na ${NOME_CAT[c.cat]}, os engenheiros sugerem estratégias mais ousadas nas próximas corridas.`,
     ops: [{ t: () => 'Ousadas', f: c => { const g = Math.round(rnd(-1.5, 2) * 10) / 10; MK().efeitos.push({ cat: c.cat, perf: g, blocos: 1 }); return g >= 0 ? 'A ousadia funcionou.' : 'A ousadia custou caro.'; } },
       { t: () => 'Conservadoras', f: c => { MK().efeitos.push({ cat: c.cat, perf: 0.4, blocos: 1 }); return 'Pontos garantidos, sem sustos.'; } }] },
-  { id: 'gp_casa', txt: () => { const x = pick(PATROS); return `A ${x[0]} quer patrocinar só o GP de casa dela, com adesivo no carro.`; },
+  { id: 'gp_casa', txt: () => { const x = pick(CATALOGO); return `A ${x.nome} (${SETORES[x.setor].nome.toLowerCase()}) quer patrocinar só o GP de casa dela, com adesivo no carro.`; },
     ops: [{ t: c => `Aceitar (+${fmtUS(dinCat(c.cat, 60))})`, f: c => { MK().caixa += dinCat(c.cat, 60); return 'Dinheiro extra no caixa.'; } },
       { t: () => 'Recusar', f: () => 'O espaço fica para os patrocinadores fixos.' }] },
 ];
@@ -3799,6 +3858,7 @@ function fimTemporadaMarca() {
     if (tp[0] && e.pil.includes(tp[0].p.id)) { m.titulos.push(`${NOME_CAT[c]} ${ano} (pilotos, ${nomeP(tp[0].p)})`); res.titulos.push(`${nomeP(tp[0].p)} campeão de pilotos da ${NOME_CAT[c]}`); d += { base: 3, acesso: 5, mundial: 10 }[c]; }
     somaRep(c, d);
   }
+  if (perkAtivo('mkt')) somaRep(catAlvo(), Math.min(2, perkAtivo('mkt')));   // patrocinadores que fazem ações com os fãs
   m.rep = clamp(Math.round((m.rep - 1) * 10) / 10);           // a reputação precisa ser renovada todo ano
   // dívida: uma parcela por ano
   if (m.divida) {
@@ -3999,13 +4059,13 @@ function telaMarcaNova() {
   G.provisorio = 1;
   tela(`<section class="painel largo"><span class="k">Modo Marca</span><h2>Crie sua marca de corrida</h2>
     <p class="lead">Como fez o Lando Norris com a LN4 Fusion: você compra a vaga de uma equipe da Fórmula 3, monta o time, fecha patrocínios e sobe até a Fórmula 1.</p>
-    ${s ? `<p class="aviso">Você já tem uma marca salva (${esc(s.G.marca.nome)}, ${s.G.ano}). Criar outra apaga a atual. <button class="bt mini" id="mkCont" type="button">Continuar a ${esc(s.G.marca.nome)}</button></p>` : ''}
+    ${s ? `<p class="aviso">Você já tem uma marca salva (${esc(nomeSalvo(s.G))}, ${s.G.ano}). Criar outra apaga a atual. <button class="bt mini" id="mkCont" type="button">Continuar a ${esc(nomeSalvo(s.G))}</button></p>` : ''}
     <form class="mk-form" id="mkForm">
       <div class="dupla"><label>Seu nome<input id="mkDono" maxlength="24" placeholder="Ex.: Romulo Freitas" autocomplete="off"></label>
       <label>Nome da marca<input id="mkNome" maxlength="22" placeholder="Ex.: Motorsport" autocomplete="off"></label></div>
-      <label>Patrocinador fundador (opcional)<input id="mkPatro" maxlength="18" placeholder="Ex.: Vaca → a equipe vira Vaca Motorsport" autocomplete="off"></label>
       <div class="mk-cores"><span>Cores do carro</span><input type="color" id="mkCor" value="#ff6b00" aria-label="Cor principal"><input type="color" id="mkCor2" value="#101820" aria-label="Cor secundária">
         ${[['#ff6b00', '#101820'], ['#1e90ff', '#ffffff'], ['#2ecc71', '#0b3d20'], ['#e84393', '#1b0b14'], ['#ffd21f', '#14110a'], ['#c0392b', '#f5f5f5']].map(([a, b]) => `<button type="button" class="bt mini cl" data-c1="${a}" data-c2="${b}" aria-label="Combinação de cores"><i style="display:inline-block;width:14px;height:14px;background:${a};border-radius:3px"></i><i style="display:inline-block;width:14px;height:14px;background:${b};border-radius:3px"></i></button>`).join('')}</div>
+      <span class="k">Quem quer patrocinar a sua marca</span><p class="nota">Três empresas procuraram você para ser o patrocinador fundador, por 2 anos e sem meta de resultado. As que dão nome entram no nome da equipe.</p><div id="mkFund" class="mk-grid"></div>
       <div id="mkPrev"></div>
       <span class="k">Qual vaga comprar na Fórmula 3</span><div id="mkVagas" class="mk-grid"></div>
       <p class="nota">Você começa com ${fmtUS(7000)} de investidores-anjo. A vaga comprada vem sem pilotos: você contrata os três na pré-temporada.</p>
@@ -4013,8 +4073,13 @@ function telaMarcaNova() {
     </form></section><p class="rodape"><button class="link" id="mkVolta" type="button">Voltar ao início</button></p>`);
   const opcoes = equipesCat('base').sort((a, b) => a.perf - b.perf).slice(0, 3);
   let escolha = opcoes[0].nome;
+  const fundadores = propostasFundador();
+  let fund = fundadores[0];
+  $('#mkFund').innerHTML = fundadores.map((f, i) => `<button type="button" class="mk-opcao" role="radio" aria-checked="${i === 0}" data-fund="${i}" style="border-left:6px solid ${f.cor}"><span><b>${esc(f.nome)}</b><small class="nota">${esc(SETORES[f.setor].nome)} · ${esc(f.pais)}${SETORES[f.setor].txt ? ' · ' + esc(SETORES[f.setor].txt) : ''}</small><small>${f.naming ? `dá nome à equipe: <b>${esc(f.curto)} …</b>` : 'não dá nome, mas paga mais'}</small></span><b>${fmtUS(f.valor)}/ano</b></button>`).join('')
+    + `<button type="button" class="mk-opcao" role="radio" aria-checked="false" data-fund="-1"><span><b>Começar sem patrocinador</b><small class="nota">O nome fica só o da marca. Você pode fechar patrocínios na pré-temporada.</small></span><b>US$ 0</b></button>`;
+  document.querySelectorAll('[data-fund]').forEach(b => b.onclick = () => { fund = fundadores[+b.dataset.fund] || null; document.querySelectorAll('[data-fund]').forEach(x => x.setAttribute('aria-checked', x === b)); prev(); });
   const prev = () => {
-    const nome = ($('#mkNome').value.trim() || 'Motorsport'), pt = $('#mkPatro').value.trim(), c1 = $('#mkCor').value, c2 = $('#mkCor2').value;
+    const nome = ($('#mkNome').value.trim() || 'Motorsport'), pt = fund && fund.naming ? fund.curto : '', c1 = $('#mkCor').value, c2 = $('#mkCor2').value;
     $('#mkPrev').innerHTML = `<div class="mk-card" style="--c:${c1}"><span class="k">Como vai aparecer no grid</span><h3 style="color:${c1}">${esc(pt ? pt + ' ' + nome : nome)}</h3>${carroSVG(c1, c2, nome)}</div>`;
     const op = opcoes.find(e => e.nome === escolha);
     $('#mkSub').textContent = `Vaga da ${op.nome} · ${fmtUS(precoVaga(op))}`;
@@ -4022,14 +4087,14 @@ function telaMarcaNova() {
   $('#mkVagas').innerHTML = opcoes.map((e, i) => `<button type="button" class="mk-opcao" role="radio" aria-checked="${i === 0}" data-eq="${esc(e.nome)}"><span><b>${esc(e.nome)}</b><small class="nota">estrutura ${estrelas(estEquipe(e))}</small></span><b>${fmtUS(precoVaga(e))}</b></button>`).join('');
   document.querySelectorAll('#mkVagas .mk-opcao').forEach(b => b.onclick = () => { escolha = b.dataset.eq; document.querySelectorAll('#mkVagas .mk-opcao').forEach(x => x.setAttribute('aria-checked', x === b)); prev(); });
   document.querySelectorAll('[data-c1]').forEach(b => b.onclick = () => { $('#mkCor').value = b.dataset.c1; $('#mkCor2').value = b.dataset.c2; prev(); });
-  ['#mkNome', '#mkPatro', '#mkCor', '#mkCor2'].forEach(s => $(s).oninput = prev);
+  ['#mkNome', '#mkCor', '#mkCor2'].forEach(s => $(s).oninput = prev);
   prev();
   if (s) $('#mkCont').onclick = () => { abreMarca(s); telaMarca(); };
   $('#mkVolta').onclick = () => telaInicio();
   $('#mkForm').onsubmit = ev => {
     ev.preventDefault();
     if (carregaMarca() && !confirm('Criar outra marca apaga a marca salva. Continuar?')) return;
-    const cfg = { dono: $('#mkDono').value.trim() || 'Dono', nome: $('#mkNome').value.trim() || 'Motorsport', patro: $('#mkPatro').value.trim(), cor: $('#mkCor').value, cor2: $('#mkCor2').value };
+    const cfg = { dono: $('#mkDono').value.trim() || 'Dono', nome: $('#mkNome').value.trim() || 'Motorsport', fundador: fund, cor: $('#mkCor').value, cor2: $('#mkCor2').value };
     novaMarca(cfg);
     const e = equipesCat('base').find(x => x.nome === escolha) || equipesCat('base').sort((a, b) => a.perf - b.perf)[0];
     compraVaga(e, precoVaga(e));
@@ -4083,9 +4148,9 @@ function desenhaAbaPre() {
   if (abaPre === 'patro') {
     const ms = masterAtual(), secs = m.patro.filter(s => s.tipo === 'sec');
     const card = (s, ativo) => `<article class="oferta" style="--c:${s.cor}"><header><b>${esc(s.nome)}</b><span class="chip">${s.tipo === 'master' ? 'Master' : 'Secundário'}</span></header>
-      <dl><dt>Valor</dt><dd>${fmtUS(s.valor)}/ano${s.naming ? ' · <b>dá nome à equipe</b>' : ''}</dd><dt>Duração</dt><dd>${s.anos} ano(s)</dd><dt>Meta</dt><dd>${esc(s.exig?.txt || 'nenhuma')}</dd>${s.naming && s.pintura ? `<dt>Pintura</dt><dd>exige o carro nas cores dele <i style="display:inline-block;width:12px;height:12px;background:${s.cor}"></i></dd>` : ''}</dl>
+      <dl>${s.setor ? `<dt>Setor</dt><dd>${esc(setorDe(s).nome)} · ${esc(s.pais)}</dd>` : ''}${setorDe(s).txt ? `<dt>Extra</dt><dd>${esc(setorDe(s).txt)}</dd>` : ''}<dt>Valor</dt><dd>${fmtUS(s.valor)}/ano${s.naming ? ` · <b>a equipe vira ${esc((s.curto || s.nome) + ' ' + m.nome)}</b>` : ''}</dd><dt>Duração</dt><dd>${s.anos} ano(s)</dd><dt>Meta</dt><dd>${esc(s.exig?.txt || 'nenhuma')}</dd>${s.naming && s.pintura ? `<dt>Pintura</dt><dd>exige o carro nas cores dele <i style="display:inline-block;width:12px;height:12px;background:${s.cor}"></i></dd>` : ''}</dl>
       ${ativo ? '<p class="nota">Contrato ativo.</p>' : `<button class="bt mini am" data-patro="${s.id}" type="button">Assinar</button>`}</article>`;
-    a.innerHTML = `<p class="nota">O master pode dar nome à equipe (ex.: <b>${esc((m.ofertas.find(s => s.tipo === 'master') || { nome: 'Vaca' }).nome)} ${esc(m.nome)}</b>) e mudar as cores do carro. Meta cumprida rende bônus de 25%; duas metas perdidas encerram o contrato.</p>
+    a.innerHTML = `<p class="nota">As empresas procuram a sua marca de acordo com a categoria e a reputação. O master pode dar nome à equipe e mudar as cores do carro. Cada setor só entra uma vez: com um banco no carro, outro banco não pode patrocinar. Meta cumprida rende bônus de 25%; duas metas perdidas encerram o contrato.</p>
       <h3>Seus contratos</h3><div class="ofertas">${m.patro.length ? m.patro.map(s => card(s, true)).join('') : '<p class="nota">Nenhum patrocinador ainda.</p>'}</div>
       <h3>Propostas</h3><div class="ofertas">${m.ofertas.filter(s => (s.tipo === 'master' && !ms) || (s.tipo === 'sec' && secs.length < 4)).map(s => card(s, false)).join('') || '<p class="nota">Sem propostas no momento. Resultados e reputação trazem patrocinadores maiores.</p>'}</div>`;
     a.querySelectorAll('[data-patro]').forEach(b => b.onclick = () => {
@@ -4216,7 +4281,7 @@ function telaMarcaFim() {
     if (!abre) return;
     abre.insertAdjacentHTML('afterend', `<section class="mk-cta"><div><span class="k">Novo · Modo Marca</span><h2>Monte sua própria equipe, da F3 à F1</h2>
       <p>Compre a vaga de uma equipe da Fórmula 3, feche patrocínios (o patrocinador pode dar nome e cor ao carro), contrate pilotos, inclusive da Fórmula E, da IndyCar e do WEC, e chegue à Fórmula 1 entrando como nova equipe ou comprando uma. A temporada roda em blocos, com decisões entre eles.</p></div>
-      <div class="acoes col">${s ? `<button class="bt am grande" id="mkContIni" type="button">Continuar a marca<small>${esc(s.G.marca.nome)} · ${s.G.ano}</small></button>` : ''}<button class="bt ${s ? 'cl' : 'am'} grande" id="mkNova" type="button">Criar minha marca</button></div></section>`);
+      <div class="acoes col">${s ? `<button class="bt am grande" id="mkContIni" type="button">Continuar a marca<small>${esc(nomeSalvo(s.G))} · ${s.G.ano}</small></button>` : ''}<button class="bt ${s ? 'cl' : 'am'} grande" id="mkNova" type="button">Criar minha marca</button></div></section>`);
     $('#mkNova').onclick = () => telaMarcaNova();
     if (s) $('#mkContIni').onclick = () => { abreMarca(s); telaMarca(); };
   };

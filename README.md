@@ -46,10 +46,15 @@ Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de 
 
 Em vez de engenheiro, você é dono de uma marca de corrida, como a LN4 Fusion do Lando Norris.
 
-- **Criação:** você escolhe o nome, as cores do carro e, se quiser, um patrocinador fundador que entra no nome da equipe (Vaca + Motorsport = Vaca Motorsport). Depois compra a vaga de uma das três equipes mais fracas da Fórmula 3.
+- **Criação:** você escolhe o nome e as cores do carro. Três empresas fictícias procuram a marca para ser o patrocinador fundador; se a escolhida dá nome, ela entra no nome da equipe (Laticínios Vaca Brava + Motorsport = Vaca Brava Motorsport). Depois você compra a vaga de uma das três equipes mais fracas da Fórmula 3.
 - **Pré-temporada:** contrata os pilotos, fecha patrocínios, melhora a estrutura e escolhe o piloto reserva e o piloto de testes.
   - **Pilotos:** na F3 e na F2, os pilotos pagam pela vaga; os mais fortes pagam menos. Na F1, as estrelas cobram salário. Também dá para contratar pilotos reais da Fórmula E, da IndyCar e do WEC, como Wehrlein, Drugovich, Palou e Rosenqvist.
-  - **Patrocínio:** um master pode dar nome à equipe e trocar as cores do carro, e há até quatro secundários. Cada contrato tem uma meta: cumprida, rende bônus; duas perdidas encerram o contrato.
+  - **Patrocínio:** quase 40 empresas fictícias de 18 setores (bancos, pagamentos, tecnologia, combustível, bebidas, aviação, logística, luxo, moda, seguros e outros) procuram a marca conforme a categoria e a reputação. Cada setor só entra uma vez, como nas cláusulas de exclusividade. O setor muda o contrato:
+    - bancos, mineração e luxo pagam mais, e o luxo só patrocina a partir da F2;
+    - tecnologia, combustível e peças são parceiros técnicos e melhoram o carro;
+    - bebidas, alimentos e aplicativos fazem ações com os fãs e dão reputação;
+    - aviação e logística baixam os custos, e a moda esportiva faz a loja render mais.
+  - **Contratos:** um master pode dar nome à equipe e trocar as cores do carro, e há até quatro secundários. Cada contrato tem uma meta: cumprida, rende bônus; duas perdidas encerram o contrato.
   - **Estrutura:** engenharia, box, simulador e, na F1, fábrica e orçamento até o teto de gastos. Há também uma academia de pilotos. O reserva assume quando um titular se machuca; o piloto de testes melhora o acerto e o desenvolvimento.
 - **Temporada:** roda em quatro blocos sobre o calendário da F1, com as três categorias juntas e duas decisões antes de cada bloco. O dinheiro entra e sai em quatro parcelas.
 - **Fim de ano:** prêmios, metas dos patrocinadores, reputação, mercado e evolução dos pilotos. Quem você formou e chega à F1 por outra equipe rende um bônus.
