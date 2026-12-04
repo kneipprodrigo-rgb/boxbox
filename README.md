@@ -42,6 +42,24 @@ Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de 
   - Subida de pilotos: os melhores da F3 recebem proposta da F2, de preferência da mesma equipe; a F2 alimenta a F1. Como na regra real, o campeão da F2 não pode continuar na categoria: sobe ou vira reserva. Quem perde a vaga na F1 espera até dois anos como reserva.
   - Se o seu piloto sobe e a amizade é forte, ele pede à nova equipe para levar você junto.
 
+## Modo Marca
+
+Em vez de engenheiro, você é dono de uma marca de corrida, como a LN4 Fusion do Lando Norris.
+
+- **Criação:** você escolhe o nome, as cores do carro e, se quiser, um patrocinador fundador que entra no nome da equipe (Vaca + Motorsport = Vaca Motorsport). Depois compra a vaga de uma das três equipes mais fracas da Fórmula 3.
+- **Pré-temporada:** contrata os pilotos, fecha patrocínios, melhora a estrutura e escolhe o piloto reserva e o piloto de testes.
+  - **Pilotos:** na F3 e na F2, os pilotos pagam pela vaga; os mais fortes pagam menos. Na F1, as estrelas cobram salário. Também dá para contratar pilotos reais da Fórmula E, da IndyCar e do WEC, como Wehrlein, Drugovich, Palou e Rosenqvist.
+  - **Patrocínio:** um master pode dar nome à equipe e trocar as cores do carro, e há até quatro secundários. Cada contrato tem uma meta: cumprida, rende bônus; duas perdidas encerram o contrato.
+  - **Estrutura:** engenharia, box, simulador e, na F1, fábrica e orçamento até o teto de gastos. Há também uma academia de pilotos. O reserva assume quando um titular se machuca; o piloto de testes melhora o acerto e o desenvolvimento.
+- **Temporada:** roda em quatro blocos sobre o calendário da F1, com as três categorias juntas e duas decisões antes de cada bloco. O dinheiro entra e sai em quatro parcelas.
+- **Fim de ano:** prêmios, metas dos patrocinadores, reputação, mercado e evolução dos pilotos. Quem você formou e chega à F1 por outra equipe rende um bônus.
+- **Subida:** com reputação 25, as equipes mais fracas da F2 aceitam vender a inscrição. Para a F1 é preciso completar duas temporadas na F2 e ter reputação 55.
+  - **Nova equipe:** US$ 450 milhões de taxa antidiluição (o valor pago pela Cadillac) mais US$ 150 milhões de montagem.
+  - **Comprar uma equipe pronta:** mais caro, e os sócios pedem mais participação, mas vem com carro, fábrica, pilotos e patrocínios.
+  - **Financiamento:** montadora, fundo de investimento, adiantamento de patrocínio e banco. Você precisa manter pelo menos 51% da marca.
+- **Números de referência:** temporada de F3 por piloto cerca de £ 1,15 milhão; F2 € 2 a 3 milhões; teto de gastos da F1 US$ 215 milhões em 2026; equipes de F1 valendo de US$ 2,7 a 8,2 bilhões em 2026 (Sportico). Os valores de compra de equipes de F1 são comprimidos pelo jogo.
+- A marca fica salva no navegador, separada da carreira de engenheiro.
+
 ### Sobre o rádio por voz
 
 - **No site do jogo** (fora do claude.ai): o microfone usa o reconhecimento de voz do próprio navegador. No Chrome e no Edge, o áudio é processado pelo serviço do navegador (Google ou Microsoft). As vozes usam as do sistema.
@@ -63,6 +81,7 @@ O jogo é um único arquivo HTML, montado a partir das partes abaixo pelo `build
 | `aovivo.js` | Tela da corrida ao vivo |
 | `quali.js` | Classificação ao vivo |
 | `telas.js` | Demais telas: início, central, fim de semana, resultados |
+| `marca.js` | Modo Marca: criação, pré-temporada, blocos com decisões, patrocínio, finanças e entrada na F1 |
 | `tools/` | Scripts usados para gerar os traçados a partir dos dados geográficos |
 
 Para gerar o `index.html` depois de editar alguma parte:
@@ -76,5 +95,5 @@ python3 build.py
 - Os traçados foram gerados a partir do projeto [f1-circuits](https://github.com/bacinger/f1-circuits), de Tomislav Bacinger, sob licença MIT. A licença está em [`LICENCA-f1-circuits.md`](LICENCA-f1-circuits.md).
 - Nomes de equipes, pilotos, categorias e circuitos são usados apenas para identificação. Este é um jogo independente, sem ligação com a FIA, a Formula One, a Fórmula 2, a Fórmula 3 ou as equipes.
 - Os números de desempenho dos pilotos e carros são estimativas do jogo, não dados oficiais.
-- Falas de rádio, chefes de equipe e jornalistas são fictícios.
+- Falas de rádio, chefes de equipe e jornalistas são fictícios. No Modo Marca, patrocinadores, montadoras e fundos são fictícios.
 - No site do GitHub Pages, o jogo pode contar visitas e marcos (carreira iniciada, corrida ao vivo, temporada concluída) com o GoatCounter, que não usa cookies nem guarda dados pessoais. Os números ficam em [boxbox.goatcounter.com](https://boxbox.goatcounter.com/) (o endereço está na constante `GOATCOUNTER`, em `guia.js`).

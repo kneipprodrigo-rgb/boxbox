@@ -319,7 +319,7 @@ function mercado(out) {
   for (const p of Object.values(P)) if (p.eq || p.reserva) p.idade++;
   out.evolucao = evoluiPilotos(out);
   for (const p of Object.values(P)) {
-    if (!p.eq) continue;
+    if (!p.eq || G.E[p.eq]?.marca) continue;     // modo Marca: quem cuida dos seus pilotos é você
     const aposenta = !emAlta.has(p.id) && ((p.cat === 'mundial' && p.idade >= 34 && R() < (p.idade - 32) * 0.16) || (p.cat === 'acesso' && p.idade >= 26 && R() < 0.5) || (p.cat === 'base' && p.idade >= 21 && R() < 0.55));
     if (aposenta) {
       const e = equipe(p.eq); e.pil = e.pil.filter(x => x !== p.id); vagas[p.cat].push(e.id); p.eq = null; p.fora = ano;
@@ -337,14 +337,14 @@ function mercado(out) {
   // regra da F2: o campeão não pode correr de novo na categoria; sobe para a F1 ou sai
   const campF2 = tab('acesso')[0]?.p;
   if (campF2 && campF2.cat === 'acesso' && (campF2.eq || campF2.livre === 'acesso')) {
-    if (campF2.eq) { const e = equipe(campF2.eq); e.pil = e.pil.filter(x => x !== campF2.id); vagas.acesso.push(e.id); campF2.eqAnt = e.id; campF2.eq = null; }
+    if (campF2.eq) { const e = equipe(campF2.eq); e.pil = e.pil.filter(x => x !== campF2.id); if (e.marca) (out.marcaSaidas ??= []).push({ id: campF2.id, de: e.id, motivo: 'campeao' }); else vagas.acesso.push(e.id); campF2.eqAnt = e.id; campF2.eq = null; }
     campF2.livre = 'mundial'; campF2.campF2 = ano;
     nov.push(`${nomeP(campF2)}, campeão da F2, não pode defender o título: pela regra, sobe para a F1 ou deixa a categoria.`);
   }
   // transferências já anunciadas na vida real (só na primeira virada de ano)
   if (ano === ANO_INICIAL) for (const t of TRANSF_2027) {
     const p = Object.values(P).find(x => x.real && x.sob === t.sob && (x.eq || x.livre)), e = equipesCat('mundial').find(x => x.nome === t.para);
-    if (!p || !e || p.cat === 'mundial') continue;
+    if (!p || !e || p.cat === 'mundial' || e.marca || G.E[p.eq]?.marca) continue;
     const sai = e.pil.map(piloto).find(x => x.sob === t.sai);
     if (sai) { e.pil = e.pil.filter(x => x !== sai.id); sai.eq = null; sai.fora = ano; nov.push(`${nomeP(sai)} deixa a ${e.nome}.`); }
     else if (e.pil.length >= CATS.mundial.porEq) continue;
@@ -356,12 +356,12 @@ function mercado(out) {
   // preenche as vagas de uma categoria com os livres dela e os melhores da categoria de baixo
   const livres = cat => Object.values(P).filter(p => !p.eq && p.livre === cat);
   const preenche = (cat, de) => {
-    const eqs = [...new Set(vagas[cat])].map(equipe).sort((a, b) => b.perf - a.perf);
+    const eqs = [...new Set(vagas[cat])].map(equipe).filter(e => !e.marca).sort((a, b) => b.perf - a.perf);
     for (const e of eqs) {
       while (e.pil.length < CATS[cat].porEq) {
         // livres: campeão da F2 tem prioridade; quem já correu na F1 leva vantagem de experiência sobre o novato
         let cand = livres(cat).map(p => ({ p, v: valorPiloto(p) + (p.campF2 === ano ? 12 : cat === 'mundial' && p.cat === 'mundial' ? 4 : 0) + (p.reserva ? 3 : 0) + rnd(-4, 4) }));
-        if (de) cand = cand.concat(tab(de).filter(x => x.p.eq && x.p.cat === de).map((x, i) => ({ p: x.p, v: valorPiloto(x.p) + Math.max(0, 9 - i * 2) - (i > 7 ? 6 : 0) + (x.p.pot - x.p.ritmo) * 0.4 + rnd(-4, 4), sobe: 1, pos: tab(de).indexOf(x) + 1 })));
+        if (de) cand = cand.concat(tab(de).filter(x => x.p.eq && x.p.cat === de && !G.E[x.p.eq]?.marca).map((x, i) => ({ p: x.p, v: valorPiloto(x.p) + Math.max(0, 9 - i * 2) - (i > 7 ? 6 : 0) + (x.p.pot - x.p.ritmo) * 0.4 + rnd(-4, 4), sobe: 1, pos: tab(de).indexOf(x) + 1 })));
         if (!de) cand = cand.concat(Array.from({ length: 3 }, () => { const p = gerarPiloto('base', rint(16, 18)); p.eq = null; p.novato = 1; P[p.id] = p; return { p, v: valorPiloto(p) + rnd(-4, 4), novo: 1 }; }));
         cand.sort((a, b) => b.v - a.v);
         const ch = cand[0]; if (!ch) break;
@@ -393,7 +393,7 @@ function mercado(out) {
   let nSobe = 0;
   tab('base').forEach((x, i) => {
     const p = x.p;
-    if (!p.eq || p.cat !== 'base' || nSobe >= 7 || R() >= (chance[i] ?? 0) + (p.idade >= 20 ? 0.1 : 0)) return;
+    if (!p.eq || p.cat !== 'base' || G.E[p.eq]?.marca || nSobe >= 7 || R() >= (chance[i] ?? 0) + (p.idade >= 20 ? 0.1 : 0)) return;
     const ea = equipe(p.eq), mesma = equipesCat('acesso').find(e => e.nome === ea.nome), v = valorPiloto(p) + 6;  // a F2 aposta em quem vem de cima
     const vaga = e => {
       if (e.pil.length < CATS.acesso.porEq) return { e };
@@ -401,7 +401,7 @@ function mercado(out) {
       return fraco && valorPiloto(fraco) < v ? { e, sai: fraco } : null;
     };
     let alvo = null;
-    for (const e of [mesma, ...equipesCat('acesso').filter(e => e !== mesma).sort(() => R() - 0.5)]) if (e && (alvo = vaga(e))) break;
+    for (const e of [mesma, ...equipesCat('acesso').filter(e => e !== mesma).sort(() => R() - 0.5)]) if (e && !e.marca && (alvo = vaga(e))) break;
     if (!alvo) return;
     const { e, sai } = alvo;
     if (sai) { e.pil = e.pil.filter(id => id !== sai.id); sai.eq = null; sai.livre = 'acesso'; sai.eqAnt = e.id; nov.push(`${nomeP(sai)} perde a vaga na ${e.nome} da F2.`); }
@@ -419,8 +419,8 @@ function mercado(out) {
   // dança das cadeiras na F1: piloto em alta vai para equipe melhor
   const tm = out.tabelas.mundial.pilotos;
   for (const x of tm.slice(0, 8)) {
-    const p = x.p; if (!p.eq || p.cat !== 'mundial' || R() > 0.22) continue;
-    const ea = equipe(p.eq), melhor = equipesCat('mundial').filter(e => e.perf > ea.perf + 4).sort(() => R() - 0.5)[0];
+    const p = x.p; if (!p.eq || p.cat !== 'mundial' || G.E[p.eq]?.marca || R() > 0.22) continue;
+    const ea = equipe(p.eq), melhor = equipesCat('mundial').filter(e => !e.marca && e.perf > ea.perf + 4).sort(() => R() - 0.5)[0];
     if (!melhor) continue;
     const sai = melhor.pil.map(piloto).sort((a, b) => valorPiloto(a) - valorPiloto(b))[0];
     if (!sai || valorPiloto(sai) > valorPiloto(p)) continue;
@@ -460,6 +460,7 @@ function evoluiPilotos(out) {
     let g = i <= 21 ? rnd(1.5, 4) : i <= 24 ? rnd(0.5, 3) : i <= 29 ? rnd(-0.5, 1.5) : i <= 32 ? rnd(-1.5, 0.5) : rnd(-3, -0.5);
     g += desemp * (i <= 25 ? 2.2 : 1.2);
     if (p.id === G.pilotoId) g += (afin(p.id) >= 70 ? 0.6 : 0) + G.eng.st.radio * 0.15;   // engenheiro que ele confia ajuda
+    if (G.E[p.eq]?.marca && i <= 25) g += (G.marca?.acad || 0) * 0.3;                     // modo Marca: academia própria
     if (i <= 29) p.pot = clamp(p.pot + (desemp > 0.4 ? rint(0, i <= 25 ? 3 : 1) : desemp < -0.4 && i <= 25 ? -rint(0, 2) : 0), p.ritmo, 99);
     const antes = p.ritmo, larg0 = largDe(p);
     p.ritmo = g >= 0 ? Math.min(Math.max(p.pot, p.ritmo), p.ritmo + Math.round(g)) : clamp(p.ritmo + Math.round(g), 40, 99);
