@@ -36,7 +36,27 @@ function corridaAoVivo(S, aoFim) {
   cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
   const pi = pista(circ), BOXD = pi.box * (pi.larg / 2 + 5), CL = Math.max(9, Math.min(13, pi.larg * 0.9)), CW = CL * 0.52;
   // largada: as cinco luzes acendem uma a uma e apagam; a arrancada roda em câmera lenta
-  let luzes = window.__VEL === 0 ? null : { t0: null, hold: rnd(0.5, 1.5), n: 0 }, apagou = 0, pausaGuia = false;
+  let luzes = window.__VEL === 0 || S.voltaLider > 0 ? null : { t0: null, hold: rnd(0.5, 1.5), n: 0 }, apagou = 0, pausaGuia = false;
+  const posTorre = new Map(), mudouTorre = new Map();
+  // grafismo no estilo da transmissão: ultrapassagens do seu piloto, safety car, volta mais rápida e chuva
+  let grafAte = 0;
+  function grafismo(m) {
+    if (!OPJ.grafismos || window.__VEL === 0) return;
+    const meu = c0.p.sob, t = m.txt;
+    let tag = '', cor = '#ffb000', sub = '';
+    if (m.tipo === 'sc') { tag = 'SC'; cor = '#ffd21f'; }
+    else if (/volta mais rápida/i.test(t)) { tag = 'VMR'; cor = '#a35bf0'; }
+    else if (m.tipo === 'chuva') { tag = 'CHUVA'; cor = '#3d9df5'; }
+    else if (t.startsWith(meu + ' passa')) { tag = 'ULTRAPASSAGEM'; cor = '#29c46f'; }
+    else if (t.includes(' passa ' + meu)) { tag = 'PERDEU POSIÇÃO'; cor = '#e5322a'; }
+    else return;
+    const tela = document.querySelector('.c-tela'); if (!tela) return;
+    tela.querySelector('.grafismo')?.remove();
+    const g = document.createElement('div'); g.className = 'grafismo'; g.style.setProperty('--gc', cor); g.style.setProperty('--gc2', cor);
+    g.innerHTML = `<span class="g-tag">${tag}</span><span class="g-txt">${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
+    tela.appendChild(g); grafAte = performance.now() + 2800;
+    setTimeout(() => { if (performance.now() >= grafAte - 50) { g.classList.add('sai'); setTimeout(() => g.remove(), 420); } }, 2800);
+  }
   let vel = 1, vivo = true, pausa = null, pausaRadio = false, escolheAtual = null, tPrev = performance.now(), ultDom = 0, nMsg = 0, chuvaGotas = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H]);
   document.querySelectorAll('.c-vel [data-v]').forEach(b => b.onclick = () => { vel = +b.dataset.v; document.querySelectorAll('.c-vel [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   $('#cPula').onclick = () => { if (pausa) return; luzes = null; vivo = false; simulaInteira(S); termina(); };
@@ -218,21 +238,21 @@ function corridaAoVivo(S, aoFim) {
     chip.classList.toggle('oculto', !pitando.length); chip.textContent = pitando.length ? `No box: ${pitando.slice(0, 6).map(x => x.p.cod).join(' · ')}${pitando.length > 6 ? ` +${pitando.length - 6}` : ''}` : '';
     alertaBox(ord); vigiaMomentos();
     if (!pausa && !pausaGuia && !c.dnf && desgaste(S, c) >= 60 && guiaPendente('pneu')) { pausaGuia = true; guiaBloqueia('pneu', () => { pausaGuia = false; tPrev = performance.now(); }); }
-    $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''} ${!c.dnf && c.pitAte > S.t ? 'pit' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pnw" title="${c.pits} parada(s)"><span class="pn ${c.pneu}">${letraPneu(c.pneu)}</span>${c.pits ? `<sup>${c.pits}</sup>` : ''}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : !c.dnf && c.pitAte > S.t ? '<u class="sai">SAIU</u>' : `<em>${c.idade}</em>`}</li>`).join('');
+    const agora = performance.now(); ord.forEach((x, i) => { const a = posTorre.get(x.id); if (a != null && a !== i && !x.dnf) mudouTorre.set(x.id, [i < a ? 'sobe' : 'desce', agora]); posTorre.set(x.id, i); });
+    $('#cTorre').innerHTML = ord.map((c, i) => `<li class="${(mudouTorre.get(c.id) || [])[1] > agora - 2200 ? mudouTorre.get(c.id)[0] + ' ' : ''}${c.meu ? 'meu' : ''} ${c.id === S.comp ? 'comp' : ''} ${c.dnf ? 'dnf' : ''} ${!c.dnf && c.pitAte > S.t ? 'pit' : ''}"><b>${c.dnf ? '–' : i + 1}</b><i style="background:${c.e.cor}"></i><span class="cod">${esc(c.p.cod)}</span><span class="gap">${gapTxt(S, c, lider)}</span><span class="pnw" title="${c.pits} parada(s)"><span class="pn ${c.pneu}">${letraPneu(c.pneu)}</span>${c.pits ? `<sup>${c.pits}</sup>` : ''}</span>${c.parado > 0 && c.noBox ? '<u>BOX</u>' : !c.dnf && c.pitAte > S.t ? '<u class="sai">SAIU</u>' : `<em>${c.idade}</em>`}</li>`).join('');
     const novas = S.msgs.slice(nMsg); nMsg = S.msgs.length;
-    for (const m of novas) $('#cFeed').insertAdjacentHTML('afterbegin', `<li class="${m.tipo} ${m.meu ? 'meu' : ''}"><b>V${m.volta}</b><span>${esc(m.txt)}</span></li>`);
+    for (const m of novas) { $('#cFeed').insertAdjacentHTML('afterbegin', `<li class="${m.tipo} ${m.meu ? 'meu' : ''}"><b>V${m.volta}</b><span>${esc(m.txt)}</span></li>`); grafismo(m); }
     const f = $('#cFeed'); while (f.children.length > 60) f.lastChild.remove();
     painelMeu();
   }
   function desenha() {
-    ctx.fillStyle = '#0e151d'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#141517'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(255,255,255,.03)'; ctx.lineWidth = 1;
     for (let x = 0; x < W; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
     // pista
     const caminho = () => { ctx.beginPath(); pi.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); };
     ctx.lineJoin = 'round';
-    caminho(); ctx.strokeStyle = '#4a5869'; ctx.lineWidth = pi.larg + 5; ctx.stroke();
-    caminho(); ctx.strokeStyle = S.w > 0.05 ? `rgb(${40 - S.w * 10},${48 - S.w * 8},${60})` : '#262f3b'; ctx.lineWidth = pi.larg; ctx.stroke();
+    desenhaPistaTV(ctx, pi, { w: S.w });
     // box (faixa ao lado da reta, perto da largada)
     ctx.beginPath();
     for (let f = -0.05; f <= 0.04; f += 0.004) { const q = pontoPista(pi, f), x = q.x - q.ty * BOXD, y = q.y + q.tx * BOXD; f === -0.05 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
@@ -246,20 +266,15 @@ function corridaAoVivo(S, aoFim) {
     for (const c of lista) {
       const q = pontoPista(pi, c.fim ? 0.003 : c.dist), box = c.parado > 0 && c.noBox;
       const x = box ? q.x - q.ty * BOXD : q.x, y = box ? q.y + q.tx * BOXD : q.y;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(q.ty, q.tx));
-      if (c.meu) { ctx.fillStyle = 'rgba(255,176,0,.35)'; ctx.beginPath(); ctx.arc(0, 0, CL * 0.85, 0, 7); ctx.fill(); }
-      ctx.fillStyle = c.e.cor; ctx.strokeStyle = c.meu ? '#ffb000' : c.id === S.comp ? '#fff' : 'rgba(0,0,0,.6)'; ctx.lineWidth = c.meu ? 2.2 : 1.2;
-      rr(ctx, -CL / 2, -CW / 2, CL, CW, 2.2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = c.e.cor2; ctx.fillRect(-1, -CW / 2, 2, CW);
-      ctx.restore();
+      desenhaCarroTV(ctx, x, y, Math.atan2(q.ty, q.tx), c.e.cor, c.e.cor2, CL * 1.15, c.meu ? '#ffb000' : c.id === S.comp ? '#ffffff' : null);
       const pitou = c.pitAte > S.t && !c.fim;
       if (pitou) { ctx.strokeStyle = '#3aa0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, CL * 0.95, 0, 7); ctx.stroke(); } // anel azul: está parando ou acabou de parar
       if (c.meu || c.id === S.comp || c === ord[0]) {
         const t = (c === ord[0] && !c.meu ? `P1 ${c.p.cod}` : c.p.cod) + (pitou ? ' · BOX' : '');
-        ctx.font = '700 11px "Barlow Condensed", "Arial Narrow", sans-serif';
+        ctx.font = '700 11px Archivo, "Arial Narrow", sans-serif';
         const w = ctx.measureText(t).width + 8;
         ctx.fillStyle = c.meu ? '#ffb000' : pitou ? '#1d5f9e' : 'rgba(10,14,20,.85)'; rr(ctx, x - w / 2, y - 22, w, 14, 4); ctx.fill();
-        ctx.fillStyle = c.meu ? '#111' : '#e8eef5'; ctx.fillText(t, x - w / 2 + 4, y - 11);
+        ctx.fillStyle = c.meu ? '#111' : '#efede7'; ctx.fillText(t, x - w / 2 + 4, y - 11);
       }
     }
     if (S.sc) { const l = ord[0], q = pontoPista(pi, l.dist + 0.012); ctx.fillStyle = '#ffd21f'; ctx.beginPath(); ctx.arc(q.x, q.y, 6, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.font = '700 7px sans-serif'; ctx.fillText('SC', q.x - 5, q.y + 2.5); }
@@ -276,7 +291,7 @@ function corridaAoVivo(S, aoFim) {
         for (const dy of [12, 34]) { ctx.beginPath(); ctx.arc(x, y0 + dy, 9, 0, 7); ctx.fillStyle = on ? '#ff2a2a' : '#2b1013'; if (on) { ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 12; } ctx.fill(); ctx.shadowBlur = 0; }
       }
     } else if (apagou && performance.now() - apagou < 1400) {
-      ctx.font = '800 30px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.textAlign = 'center';
+      ctx.font = '800 30px Archivo, "Arial Narrow", sans-serif'; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(8,10,14,.85)'; rr(ctx, W / 2 - 150, 16, 300, 44, 8); ctx.fill();
       ctx.fillStyle = '#7df0a8'; ctx.fillText('LUZES APAGADAS!', W / 2, 49); ctx.textAlign = 'start';
     }
@@ -304,8 +319,8 @@ function corridaAoVivo(S, aoFim) {
     if (luzes) {
       luzes.t0 ??= t;
       const e = (t - luzes.t0) / 1000;
-      luzes.n = clamp(Math.floor((e - 0.6) / 0.8) + 1, 0, 5);
-      if (e > 0.6 + 4 * 0.8 + 0.8 + luzes.hold) { luzes = null; apagou = t; tPrev = t; if (RADIO.on) radioClique(); }
+      const nAnt = luzes.n; luzes.n = clamp(Math.floor((e - 0.6) / 0.8) + 1, 0, 5); if (luzes.n > nAnt) SOM.toca('luz');
+      if (e > 0.6 + 4 * 0.8 + 0.8 + luzes.hold) { luzes = null; apagou = t; tPrev = t; SOM.toca('largada'); if (RADIO.on) radioClique(); }
       desenha(); requestAnimationFrame(quadro); return;
     }
     if (!pausa && !pausaRadio && !pausaGuia) {

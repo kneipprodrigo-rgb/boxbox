@@ -584,7 +584,7 @@ const limiteEmergencia = () => Math.max(0, Math.round((valorMarca() * 0.2 - (MK(
 (function estilos() {
   const st = document.createElement('style');
   st.textContent = `
-.mk-cta{margin:24px auto 0;max-width:1100px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:center;background:linear-gradient(120deg,#1a1430,#121923 60%);border:1px solid #3b2f6b;border-radius:18px;padding:22px}
+.mk-cta{margin:24px auto 0;max-width:1100px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:center;background:linear-gradient(120deg,#1a1430,#18191c 60%);border:1px solid #3b2f6b;border-radius:18px;padding:22px}
 .mk-cta h2{margin-top:0}.mk-cta .acoes{justify-content:flex-end}
 .mk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 .mk-card{background:var(--painel);border:1px solid var(--linha);border-radius:16px;padding:16px;border-top:5px solid var(--c,var(--linha))}
@@ -614,7 +614,7 @@ function carroSVG(c1, c2, nome) {
   return `<svg class="mk-carro" viewBox="0 0 340 120" role="img" aria-label="Carro da ${esc(nome)}"><rect x="12" y="30" width="34" height="60" rx="6" fill="#111"/><rect x="290" y="34" width="38" height="52" rx="6" fill="#111"/>
   <rect x="60" y="8" width="44" height="22" rx="5" fill="#111"/><rect x="60" y="90" width="44" height="22" rx="5" fill="#111"/><rect x="230" y="6" width="48" height="24" rx="5" fill="#111"/><rect x="230" y="90" width="48" height="24" rx="5" fill="#111"/>
   <path d="M30 50 L120 44 L200 38 L300 52 L318 60 L300 68 L200 82 L120 76 L30 70 Z" fill="${c1}" stroke="#000" stroke-width="2"/>
-  <path d="M120 52 L210 50 L250 56 L250 64 L210 70 L120 68 Z" fill="${c2}"/><ellipse cx="185" cy="60" rx="20" ry="9" fill="#0b0f14"/>
+  <path d="M120 52 L210 50 L250 56 L250 64 L210 70 L120 68 Z" fill="${c2}"/><ellipse cx="185" cy="60" rx="20" ry="9" fill="#111214"/>
   <rect x="300" y="40" width="10" height="40" rx="2" fill="${c2}"/><rect x="8" y="34" width="12" height="52" rx="2" fill="${c2}"/></svg>`;
 }
 function cabMarca(sub) {
@@ -630,7 +630,7 @@ const linhaPiloto = (p, extra = '') => `<span><b>${esc(nomeP(p))}</b> ${estrelas
 function telaMarcaNova() {
   const s = carregaMarca();
   // um mundo provisório só para listar as vagas da F3 à venda
-  novaMarca({ nome: 'Marca', dono: '', cor: '#ff6b00', cor2: '#101820' });
+  novaMarca({ nome: 'Marca', dono: '', cor: '#ff6b00', cor2: '#141517' });
   G.provisorio = 1;
   tela(`<section class="painel largo"><span class="k">Modo Marca</span><h2>Crie sua marca de corrida</h2>
     <p class="lead">Como fez o Lando Norris com a LN4 Fusion: você compra a vaga de uma equipe da Fórmula 3, monta o time, fecha patrocínios e sobe até a Fórmula 1.</p>
@@ -639,8 +639,8 @@ function telaMarcaNova() {
       <div class="dupla"><label>Seu nome<input id="mkDono" maxlength="24" placeholder="Ex.: Romulo Freitas" autocomplete="off"></label>
       <label>Nome da marca<input id="mkNome" maxlength="22" placeholder="Ex.: Motorsport" autocomplete="off"></label></div>
       <label>Patrocinador fundador (opcional)<input id="mkPatro" maxlength="18" placeholder="Ex.: Vaca → a equipe vira Vaca Motorsport" autocomplete="off"></label>
-      <div class="mk-cores"><span>Cores do carro</span><input type="color" id="mkCor" value="#ff6b00" aria-label="Cor principal"><input type="color" id="mkCor2" value="#101820" aria-label="Cor secundária">
-        ${[['#ff6b00', '#101820'], ['#1e90ff', '#ffffff'], ['#2ecc71', '#0b3d20'], ['#e84393', '#1b0b14'], ['#ffd21f', '#14110a'], ['#c0392b', '#f5f5f5']].map(([a, b]) => `<button type="button" class="bt mini cl" data-c1="${a}" data-c2="${b}" aria-label="Combinação de cores"><i style="display:inline-block;width:14px;height:14px;background:${a};border-radius:3px"></i><i style="display:inline-block;width:14px;height:14px;background:${b};border-radius:3px"></i></button>`).join('')}</div>
+      <div class="mk-cores"><span>Cores do carro</span><input type="color" id="mkCor" value="#ff6b00" aria-label="Cor principal"><input type="color" id="mkCor2" value="#141517" aria-label="Cor secundária">
+        ${[['#ff6b00', '#141517'], ['#1e90ff', '#ffffff'], ['#2ecc71', '#0b3d20'], ['#e84393', '#1b0b14'], ['#ffd21f', '#14110a'], ['#c0392b', '#f5f5f5']].map(([a, b]) => `<button type="button" class="bt mini cl" data-c1="${a}" data-c2="${b}" aria-label="Combinação de cores"><i style="display:inline-block;width:14px;height:14px;background:${a};border-radius:3px"></i><i style="display:inline-block;width:14px;height:14px;background:${b};border-radius:3px"></i></button>`).join('')}</div>
       <div id="mkPrev"></div>
       <span class="k">Qual vaga comprar na Fórmula 3</span><div id="mkVagas" class="mk-grid"></div>
       <p class="nota">Você começa com ${fmtUS(7000)} de investidores-anjo. A vaga comprada vem sem pilotos: você contrata os três na pré-temporada.</p>
