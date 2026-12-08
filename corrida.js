@@ -265,7 +265,7 @@ function cruzaLinha(S, c) {
   if (R() < 0.0022 * kL * (c.p.agres / 60) * (1 + 3 * w) * md.risco) { c.dnf = 'batida'; msg(S, `${c.p.sob} bate e abandona!`, 'ruim', c.meu); chamaSC(S, 0.55 + S.circ.sc * 0.3); return; }
   if (R() < 0.0011 * kL * (c.estoura || 1)) { c.dnf = 'quebra'; msg(S, `${c.p.sob} para com o carro quebrado.`, 'ruim', c.meu); chamaSC(S, 0.25); return; }
   // estratégia dos carros da IA
-  if (!c.meu) decideIA(S, c);
+  if (!c.meu || S.espectador) decideIA(S, c);
   if (c.boxPara) {
     let pn = c.boxPara; const de = c.pneu; c.boxPara = null;
     if (c.meu && S.jogos && !molhado(pn)) { const j = melhorJogo(S.jogos, pn, c.jogo) || compostos(S.cat, S.circ).map(x => melhorJogo(S.jogos, x, c.jogo)).find(Boolean); if (j) { guardaJogo(S, c); pn = j.pn; c.jogo = j.id; c.usoNovo = j.uso; } }
@@ -273,7 +273,7 @@ function cruzaLinha(S, c) {
     c.parado += perda; c.noBox = 1; c.pneu = pn; c.idade = 0; c.uso = c.usoNovo || 0; c.usoNovo = 0; c.usados.add(pn); c.pits++;
     c.pitAte = S.t + perda + S.T * 0.6; // janela em que a tela sinaliza a parada
     if (!c.meu) msg(S, `${c.p.sob} para no box: ${PNEUS[de].nome.toLowerCase()} → ${PNEUS[pn].nome.toLowerCase()}${c.pits > 1 ? ` (${c.pits}ª parada)` : ''}.`, 'box');
-    if (!c.meu) c.alvoPit = (S.cat === 'base' || S.sprint) && !molhado(pn) ? 1e9 : vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
+    if (!c.meu || S.espectador) c.alvoPit = (S.cat === 'base' || S.sprint) && !molhado(pn) ? 1e9 : vidaPneu(S.cat, S.circ, pn) * rnd(0.8, 1.02);
     if (c.meu) { msg(S, `Box! Pneus ${PNEUS[pn].pl.replace(/^pneus /, '')}, parada de ${perda.toFixed(1).replace('.', ',')}s.`, '', true); S.rel.paradas.push({ volta: c.volta, de, para: pn, perda, sc: !!S.sc, posAntes: posicaoDe(S, c), usoSaida: S.rel.ultUso }); }
   }
   c.ruido = rnd(-1, 1) * (1 - c.p.cons / 100) * 0.8;
