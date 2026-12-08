@@ -160,6 +160,8 @@ const CONQ = [
   ['marca', 'escudo', 1, 'Dono do time', 'Crie sua marca de corrida.'],
   ['marca-f2', 'escudo', 2, 'Subindo de nível', 'Leve sua marca à Fórmula 2.'],
   ['marca-f1', 'escudo', 3, 'Bem-vindo ao grid', 'Leve sua marca à Fórmula 1.'],
+  ['chefe', 'escudo', 1, 'Diretoria montada', 'Contrate seu primeiro chefe de equipe no Modo Marca.'],
+  ['indicacao', 'estrela', 2, 'Olho clínico', 'Um piloto indicado pelo seu chefe vence uma corrida pela marca.'],
   ['rapida', 'bandeira', 1, 'Só mais uma', 'Termine uma corrida rápida.'],
   ['rapida-vit', 'trofeu', 2, 'Vitória de fim de tarde', 'Vença uma corrida rápida de pelo menos 15 voltas.'],
   ['desafio', 'estrela', 1, 'Primeira estrela', 'Ganhe uma estrela num desafio.'],
@@ -394,7 +396,7 @@ function menuPrincipal() {
   const itens = [
     s && ['continuar', 'play', 'Continuar carreira', `${esc(s.G.eng.nome)} · ${s.G.ano} · ${CATS[s.G.cat].nome} · ${esc((s.G.E[s.G.eqId] || {}).nome || '')}`, ''],
     ['nova', 'mais', 'Nova carreira', 'Engenheiro de corrida, da Fórmula 3 à Fórmula 1', ''],
-    ['marca', 'escudo', 'Modo Marca', m ? `${esc(m.G.marca.nome)} · ${m.G.ano}` : 'Sua própria equipe, da F3 ao grid da F1', m ? 'salva' : ''],
+    ['marca', 'escudo', 'Modo Marca', m ? `${esc(m.G.marca.nome)} · ${m.G.ano}` : 'Dono de equipe, da F3 à F1: patrocínio, sócios e os chefes que você contrata', m ? 'salva' : ''],
     'sep',
     ['rapida', 'bandeira', 'Corrida rápida', 'Escolha pista, equipe e clima e largue', ''],
     ['desafios', 'estrela', 'Desafios', `${DESAFIOS.length} situações de corrida`, `★ ${est} / ${DESAFIOS.length * 3}`],
