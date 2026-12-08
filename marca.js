@@ -1,6 +1,8 @@
 /* ===================== MODO MARCA: sua equipe da F3 à F1 =====================
    Você é o dono de uma marca de corrida. Começa comprando a vaga de uma equipe da F3, sobe para a F2
    comprando outra vaga e chega à F1 entrando como nova equipe ou comprando uma que já existe.
+   Cada equipe tem um chefe contratado por você (chefes.js): ele indica os pilotos e pede investimentos;
+   você aprova, cuida do dinheiro, do patrocínio e dos sócios.
    A temporada não é corrida a corrida: são 4 blocos, cada um com perguntas, e o jogo simula as etapas do bloco
    com as três categorias juntas (o mesmo motor de corrida rápida do modo engenheiro).
    Dinheiro em milhares de dólares (como o resto do jogo). Valores de referência:
@@ -79,12 +81,12 @@ function nomeMarca() { const m = MK(), s = masterAtual(); return s && s.naming ?
 function coresMarca() { const m = MK(), s = masterAtual(); return s && s.naming && s.pintura ? [s.cor, s.cor2] : [m.cor, m.cor2]; }
 function aplicaIdentidade() {
   const [c1, c2] = coresMarca(), nome = nomeMarca();
-  for (const c of catsMarca()) { const e = eqMarca(c); e.nome = nome; e.cor = c1; e.cor2 = c2; e.chefe = MK().dono; }
+  for (const c of catsMarca()) { const e = eqMarca(c), ch = MK().chefes && MK().chefes[c]; e.nome = nome; e.cor = c1; e.cor2 = c2; e.chefe = ch ? nomeCh(ch) : MK().dono; }
 }
 function perfMarca(cat) {
   const m = MK(), est = m.est[cat], c = CATS[cat];
-  if (cat === 'mundial') return clamp(m.perfF1 + est.eng * 0.3 + est.sim * 0.25 + est.box * 0.15 + (m.teste ? 0.3 : 0), c.perf[0] - 2, c.perf[1] + 2);
-  return Math.min(c.perf[1] + 1, c.perf[0] + 1.5 + est.eng * EST.eng.perf + est.box * EST.box.perf + est.sim * EST.sim.perf + (m.teste ? 0.4 : 0));
+  if (cat === 'mundial') return clamp(m.perfF1 + est.eng * 0.3 + est.sim * 0.25 + est.box * 0.15 + (m.teste ? 0.3 : 0) + bonusChefe(cat), c.perf[0] - 2, c.perf[1] + 2);
+  return Math.min(c.perf[1] + 1.8, Math.min(c.perf[1] + 1, c.perf[0] + 1.5 + est.eng * EST.eng.perf + est.box * EST.box.perf + est.sim * EST.sim.perf + (m.teste ? 0.4 : 0)) + bonusChefe(cat));
 }
 function exposicao(m = MK()) { return (m.eqs.base ? 1 : 0) + (m.eqs.acesso ? 2.4 : 0) + (m.eqs.mundial ? 45 : 0); }
 function valorMarca(m = MK()) {
@@ -104,7 +106,12 @@ function carregaMarca() {
 
 /* ---------- pilotos: aporte (quanto o piloto traz ou custa por temporada) ---------- */
 const sorteFixa = (p, k = '') => (hashStr(String(p.id) + k + G.ano) % 1000) / 1000;
+// o chefe da equipe negocia: pilotos pagantes trazem mais e as estrelas cobram menos
 function aporteDe(p, cat) {
+  const a = aporteBase(p, cat), ng = ((MK().chefes && MK().chefes[cat] && MK().chefes[cat].negoc) || 3) - 3;
+  return Math.round(a * (1 + Math.sign(a) * ng * 0.05) / 10) * 10;
+}
+function aporteBase(p, cat) {
   const v = valorPiloto(p), r = sorteFixa(p);
   if (cat === 'base') return clamp(Math.round((2000 - (v - 60) * 40 + (r - 0.5) * 400) / 10) * 10, 600, 2200);      // F3: cerca de £ 1,15 milhão por temporada
   if (cat === 'acesso') return clamp(Math.round((3300 - (v - 66) * 55 + (r - 0.5) * 600) / 10) * 10, 1200, 3600);   // F2: € 2 a 3 milhões
@@ -233,7 +240,9 @@ function novaMarca(cfg) {
   const zero = () => ({ eng: 0, box: 0, sim: 0, fab: 0 });
   G.marca = { v: 1, nome: cfg.nome, dono: cfg.dono, cor: cfg.cor, cor2: cfg.cor2, caixa: 7000, rep: 15, part: 100, eqs: { base: null, acesso: null, mundial: null },
     est: { base: zero(), acesso: zero(), mundial: zero() }, acad: 0, patro: [], ofertas: null, reserva: null, teste: null, hist: [], titulos: [], fase: 'pre', bloco: 0,
-    efeitos: [], log: [], perfF1: 62, orcF1: 160000, anosF2: 0, inicio: ano, socios: [] };
+    efeitos: [], log: [], perfF1: 62, orcF1: 160000, anosF2: 0, inicio: ano, socios: [],
+    chefes: { base: null, acesso: null, mundial: null }, dir: { base: 'equilibrio', acesso: 'equilibrio', mundial: 'resultado' }, caixaEnt: [] };
+  G.marca.v = 2;
   if (cfg.patro) G.marca.patro.push({ id: nid('s'), nome: cfg.patro, cor: cfg.cor, cor2: cfg.cor2, pais: 'BRA', tipo: 'master', valor: 450, naming: true, pintura: false, anos: 2, exig: { tipo: 'nenhuma', txt: 'Patrocinador fundador: sem meta' }, fundador: 1 });
   return G;
 }
@@ -243,9 +252,9 @@ function compraVaga(e, preco) {
   m.caixa -= preco;
   m.log.push(`Sua marca comprou a vaga da ${e.nome} na ${NOME_CAT[e.cat]} por ${fmtUS(preco)}.`);
   for (const id of e.pil) { const p = piloto(id); p.eq = null; p.livre = e.cat; p.eqAnt = e.id; }
-  e.pil = []; e.marca = true; e.antes = e.nome;
+  e.pil = []; e.marca = true; e.antes = e.nome; e.chefeAntes = e.chefe;
   m.eqs[e.cat] = e.id;
-  e.perf = perfMarca(e.cat);
+  poePerf(e.cat);
   aplicaIdentidade();
 }
 
@@ -261,6 +270,7 @@ function custosAno() {
     if (c === 'mundial') cus += m.orcF1; else cus += CUSTO_CARRO[c] * CATS[c].porEq;
     for (const k of ['eng', 'box', 'sim', 'fab']) cus += Math.round(m.est[c][k] * (EST[k].custo[c] || 0) * 0.15);
   }
+  for (const c of catsMarca()) { const ch = m.chefes && m.chefes[c]; if (ch) cus += ch.sal; }
   const f1 = !!m.eqs.mundial;
   if (m.reserva) cus += f1 ? 1200 : 200;
   if (m.teste) cus += f1 ? 900 : 150;
@@ -273,7 +283,10 @@ function custosAno() {
 }
 function podeComecar() {
   const m = MK(), falta = [];
+  for (const c of catsMarca()) if (m.chefes && !m.chefes[c]) falta.push(`contratar o chefe da equipe de ${NOME_CAT[c]}`);
   for (const c of catsMarca()) { const e = eqMarca(c); if (e.pil.length < CATS[c].porEq) falta.push(`${CATS[c].porEq - e.pil.length} piloto(s) na ${NOME_CAT[c]}`); }
+  const ren = pendentes(null).filter(n => n.tipo === 'renova' || n.tipo === 'renchefe');
+  if (ren.length) falta.push(`responder ${ren.length === 1 ? 'o pedido de renovação' : `os ${ren.length} pedidos de renovação`} na aba Notificações`);
   if (m.eqs.mundial && !m.reserva) falta.push('um piloto reserva (obrigatório na F1)');
   if (m.caixa < 0) falta.push(`sair do vermelho: o caixa está em ${fmtUS(m.caixa)}`);
   else { const c = custosAno(); if (m.caixa + c.proj < 0) falta.push(`dinheiro: a projeção do ano fecha em ${fmtUS(m.caixa + c.proj)}`); }
@@ -285,8 +298,12 @@ function comecaTemporada() {
   m.temps = {}; for (const k of ORDEM_CATS) m.temps[k] = novaTempOutra(k);
   for (const e of Object.values(G.E)) e.perf0 = e.perf;
   for (const p of Object.values(G.P)) p.evoTemp = 0;
-  for (const k of catsMarca()) eqMarca(k).perf = perfMarca(k);
+  for (const k of catsMarca()) poePerf(k);
   if (m.eqs.mundial) m.espF1 = equipesCat('mundial').sort((a, b) => b.perf - a.perf).findIndex(e => e.id === m.eqs.mundial) + 1;
+  // posição esperada de cada equipe (pelo carro no começo do ano): é com ela que o chefe é avaliado
+  m.espPos = {}; for (const k of catsMarca()) m.espPos[k] = equipesCat(k).sort((a, b) => b.perf - a.perf).findIndex(e => e.id === m.eqs[k]) + 1;
+  // pedidos que ficaram sem resposta são arquivados
+  for (const n of m.caixaEnt || []) if (n.st === 'pend') n.st = 'arq';
   for (const p of Object.values(G.P)) if (p.cand && !p.eq && p.cand < G.ano && p.funcao !== 'reserva' && p.funcao !== 'teste') delete G.P[p.id];
   m.fase = 'temp'; m.bloco = 0; m.efeitos = []; m.usados = []; m.blocos = [];
   m.perg = sorteiaPerguntas(); m.log = [];
@@ -315,6 +332,7 @@ function simulaBloco() {
     const corridas = novos.filter(r => r.tipo !== 'sprint');
     const meus = e.pil;
     const pos = id => r => { const i = r.ordem.indexOf(id); return i >= 0 ? i + 1 : null; };
+    for (const r of corridas) { const w = piloto(r.ordem[0]); if (w && meus.includes(w.id) && w.indicado && typeof ganha === 'function') ganha('indicacao'); }
     const pil = meus.map(id => {
       const ps = corridas.map(pos(id)).filter(x => x), tp = tabelaPilotos(t), i = tp.findIndex(x => x.p.id === id);
       return { id, melhor: ps.length ? Math.min(...ps) : null, vit: ps.filter(x => x === 1).length, pod: ps.filter(x => x <= 3).length, pts: t.pts[id] || 0, posCamp: i + 1 };
@@ -383,26 +401,34 @@ const PERGUNTAS = [
   { id: 'ousadia', txt: c => `Na ${NOME_CAT[c.cat]}, os engenheiros sugerem estratégias mais ousadas nas próximas corridas.`,
     ops: [{ t: () => 'Ousadas', f: c => { const g = Math.round(rnd(-1.5, 2) * 10) / 10; MK().efeitos.push({ cat: c.cat, perf: g, blocos: 1 }); return g >= 0 ? 'A ousadia funcionou.' : 'A ousadia custou caro.'; } },
       { t: () => 'Conservadoras', f: c => { MK().efeitos.push({ cat: c.cat, perf: 0.4, blocos: 1 }); return 'Pontos garantidos, sem sustos.'; } }] },
+  { id: 'chefe_proposta', cond: c => { const ch = MK().chefes && MK().chefes[c.cat]; return !!ch && ch.humor >= 40 && ch.tec + ch.lider >= 7; },
+    txt: c => { const ch = MK().chefes[c.cat]; return `A ${pick(equipesCat(c.cat).filter(e => !e.marca)).nome} quer contratar ${nomeCh(ch)}, ${gen(ch.fem, 'seu', 'sua')} chefe na ${NOME_CAT[c.cat]}.`; },
+    ops: [{ t: c => `Aumentar o salário ${gen(MK().chefes[c.cat].fem, 'dele', 'dela')} (+${fmtUS(Math.round(MK().chefes[c.cat].sal * 0.3))}/ano)`, f: c => { const ch = MK().chefes[c.cat]; MK().caixa -= Math.round(ch.sal * 0.15); ch.sal = Math.round(ch.sal * 1.3 / 10) * 10; ch.humor = clamp(ch.humor + 15); ch.ate = Math.max(ch.ate, G.ano + 1); return `${ch.nome} fica e renova até ${ch.ate}. Equipe tranquila.`; } },
+      { t: () => 'Deixar ir', f: c => { const ch = MK().chefes[c.cat]; saiChefe(c.cat); MK().log.push(`${nomeCh(ch)} trocou a sua equipe de ${NOME_CAT[c.cat]} por uma rival.`); return `${ch.nome} vai embora. Um interino assume até você contratar outro chefe.`; } }] },
   { id: 'gp_casa', txt: () => { const x = pick(PATROS); return `A ${x[0]} quer patrocinar só o GP de casa dela, com adesivo no carro.`; },
     ops: [{ t: c => `Aceitar (+${fmtUS(dinCat(c.cat, 60))})`, f: c => { MK().caixa += dinCat(c.cat, 60); return 'Dinheiro extra no caixa.'; } },
       { t: () => 'Recusar', f: () => 'O espaço fica para os patrocinadores fixos.' }] },
 ];
+// antes de cada bloco: até duas decisões para você (negócio ou gasto que o chefe pede) e uma ou duas que o chefe toma sozinho
 function sorteiaPerguntas() {
-  const m = MK(), out = [];
+  const m = MK(), out = [], autos = [], maxAuto = catsMarca().length > 1 ? 2 : 1;
   const pool = PERGUNTAS.filter(q => !m.usados?.includes(q.id)).sort(() => R() - 0.5);
   for (const q of pool) {
     const cat = q.cat ? q.cat() : (catsMarca().length > 1 && R() < 0.5 ? pick(catsMarca()) : catAlvo());
     const c = { cat, p: algumPiloto(cat) };
     if (!c.p || (q.cond && !q.cond(c))) continue;
-    out.push({ id: q.id, cat, pid: c.p.id, txt: q.txt(c) });
+    if (m.chefes && QUEM_DECIDE[q.id] === 'chefe') { if (autos.length >= maxAuto) continue; autos.push(decideChefe(q, c)); }
+    else { if (out.length >= 2) continue; out.push(anotaPergunta({ id: q.id, cat, pid: c.p.id, txt: q.txt(c) })); }
     (m.usados ??= []).push(q.id);
-    if (out.length >= 2) break;
+    if (out.length >= 2 && autos.length >= maxAuto) break;
   }
+  m.decChefe = autos;
   return out;
 }
 function respondePergunta(i) {
   const m = MK(), pg = m.perg.shift(), q = PERGUNTAS.find(x => x.id === pg.id), c = { cat: pg.cat, p: piloto(pg.pid) };
   const op = q.ops[i];
+  if (pg.quem === 'aprova' && pg.rec !== undefined && i !== pg.rec) mexeHumor(pg.cat, -2);
   const msg = op.f(c);
   m.log.push(msg); salvaMarca();
   return msg;
@@ -435,6 +461,21 @@ function fimTemporadaMarca() {
     somaRep(c, d);
   }
   m.rep = clamp(Math.round((m.rep - 1) * 10) / 10);           // a reputação precisa ser renovada todo ano
+  // chefes: a satisfação sobe ou desce com o resultado da equipe em relação à expectativa
+  res.chefes = [];
+  for (const c of catsMarca()) {
+    const ch = m.chefes && m.chefes[c]; if (!ch) continue;
+    const esp = (m.espPos && m.espPos[c]) || res.posEq[c], d = esp - res.posEq[c];
+    mexeHumor(c, clamp(d * 3, -12, 15) + (res.posEq[c] === 1 ? 8 : 0) + 3);
+    if (!m.chefes[c]) { res.chefes.push(m.saida); m.saida = null; continue; }
+    ch.idade++; ch.recusas = 0;
+    let evo = '';
+    if (d >= 2 && R() < 0.5) { const k = pick(ATRIB_CHEFE.filter(([k]) => ch[k] < 5)); if (k) { ch[k[0]]++; evo = ` Evoluiu em ${k[1].toLowerCase()}.`; } }
+    else if (d <= -3) evo = ` ${gen(ch.fem, 'Ele', 'Ela')} sabe que precisa melhorar.`;
+    res.chefes.push(`${nomeCh(ch)} (${CATS[c].curto}): equipe em ${res.posEq[c]}º, a expectativa era ${esp}º. ${humorTxt(ch.humor, ch.fem)}.${evo}`);
+  }
+  m.recusados = {}; m.pedidos = {};
+  m.caixaEnt = (m.caixaEnt || []).filter(n => n.st === 'pend');
   // dívida: uma parcela por ano
   if (m.divida) {
     m.caixa -= m.divida.parcela; m.divida.saldo -= m.divida.parcela; m.divida.anos--;
@@ -469,9 +510,8 @@ function fimTemporadaMarca() {
     if (dev > 0) dev *= clamp((CATS.mundial.perf[1] - m.perfF1) / 30, 0.2, 1);   // perto do topo, cada décimo custa mais
     m.perfF1 = clamp(Math.round((m.perfF1 + dev) * 10) / 10, CATS.mundial.perf[0] - 2, CATS.mundial.perf[1] + 2);
     res.devF1 = Math.round(dev * 10) / 10;
-    e.perf = perfMarca('mundial');
   }
-  for (const c of catsMarca()) eqMarca(c).perf = perfMarca(c);
+  for (const c of catsMarca()) poePerf(c);
   // contratos dos seus pilotos
   for (const c of catsMarca()) for (const id of eqMarca(c).pil) { const p = piloto(id); if (p.contrato <= ano) p.fimContrato = 1; }
   // oportunidades
@@ -538,7 +578,7 @@ function entraNaF1(tipo, eqId) {
     e = { id: nid('e'), nome: nomeMarca(), cor: m.cor, cor2: m.cor2, cat: 'mundial', perf: CATS.mundial.perf[0], pil: [], chefe: m.dono, marca: true };
     G.E[e.id] = e; m.perfF1 = e.perf;
   } else {
-    e = equipe(eqId); m.perfF1 = e.perf; e.antes = e.nome; e.marca = true;
+    e = equipe(eqId); m.perfF1 = e.perf; e.antes = e.nome; e.marca = true; e.chefeAntes = e.chefe;
     for (const id of e.pil) { const p = piloto(id); p.aporte = aporteDe(p, 'mundial'); }
   }
   m.caixa -= f.caixa;
@@ -552,7 +592,8 @@ function entraNaF1(tipo, eqId) {
   // com a F1, os patrocinadores atuais renegociam os contratos (exposição muito maior)
   for (const s of m.patro) if (!s.adiantado) { s.valor = Math.round(s.valor * 6 / 100) * 100; s.anos = Math.max(s.anos, 1); }
   if (m.patro.some(s => !s.adiantado)) m.log.push('Os patrocinadores atuais renegociaram os contratos para a F1: os valores foram multiplicados por 6.');
-  e.perf = perfMarca('mundial');
+  if (m.chefes) m.chefes.mundial = null;
+  poePerf('mundial');
   aplicaIdentidade();
   m.log.push(tipo === 'nova' ? `Sua marca entra na F1 como nova equipe: ${fmtUS(CUSTO_NOVA_F1.taxa)} de taxa antidiluição e ${fmtUS(CUSTO_NOVA_F1.montagem)} para montar fábrica e pessoal.` : `Sua marca comprou a ${e.antes} por ${fmtUS(custo)}. A equipe passa a se chamar ${nomeMarca()}.`);
   m.projetoF1 = null;
@@ -633,7 +674,7 @@ function telaMarcaNova() {
   novaMarca({ nome: 'Marca', dono: '', cor: '#ff6b00', cor2: '#141517' });
   G.provisorio = 1;
   tela(`<section class="painel largo"><span class="k">Modo Marca</span><h2>Crie sua marca de corrida</h2>
-    <p class="lead">Como fez o Lando Norris com a LN4 Fusion: você compra a vaga de uma equipe da Fórmula 3, monta o time, fecha patrocínios e sobe até a Fórmula 1.</p>
+    <p class="lead">Como fez o Lando Norris com a LN4 Fusion: você compra a vaga de uma equipe da Fórmula 3 e sobe até a Fórmula 1. Você é o dono, não o chefe: contrata um chefe para cada equipe, aprova as indicações de pilotos dele e cuida do dinheiro, dos patrocinadores e dos sócios.</p>
     ${s ? `<p class="aviso">Você já tem uma marca salva (${esc(s.G.marca.nome)}, ${s.G.ano}). Criar outra apaga a atual. <button class="bt mini" id="mkCont" type="button">Continuar a ${esc(s.G.marca.nome)}</button></p>` : ''}
     <form class="mk-form" id="mkForm">
       <div class="dupla"><label>Seu nome<input id="mkDono" maxlength="24" placeholder="Ex.: Romulo Freitas" autocomplete="off"></label>
@@ -643,7 +684,7 @@ function telaMarcaNova() {
         ${[['#ff6b00', '#141517'], ['#1e90ff', '#ffffff'], ['#2ecc71', '#0b3d20'], ['#e84393', '#1b0b14'], ['#ffd21f', '#14110a'], ['#c0392b', '#f5f5f5']].map(([a, b]) => `<button type="button" class="bt mini cl" data-c1="${a}" data-c2="${b}" aria-label="Combinação de cores"><i style="display:inline-block;width:14px;height:14px;background:${a};border-radius:3px"></i><i style="display:inline-block;width:14px;height:14px;background:${b};border-radius:3px"></i></button>`).join('')}</div>
       <div id="mkPrev"></div>
       <span class="k">Qual vaga comprar na Fórmula 3</span><div id="mkVagas" class="mk-grid"></div>
-      <p class="nota">Você começa com ${fmtUS(7000)} de investidores-anjo. A vaga comprada vem sem pilotos: você contrata os três na pré-temporada.</p>
+      <p class="nota">Você começa com ${fmtUS(7000)} de investidores-anjo. A vaga comprada vem sem pilotos e sem chefe: primeiro você contrata o chefe, e ele indica os três pilotos.</p>
       <button class="bt am grande" type="submit">Fundar a marca<small id="mkSub"></small></button>
     </form></section><p class="rodape"><button class="link" id="mkVolta" type="button">Voltar ao início</button></p>`);
   const opcoes = equipesCat('base').sort((a, b) => a.perf - b.perf).slice(0, 3);
@@ -674,6 +715,7 @@ function telaMarcaNova() {
 }
 // roteia para a tela certa da fase em que a marca está
 function telaMarca(aviso) {
+  migraMarca();
   const m = MK();
   if (m.fase === 'temp') return telaMarcaTemp(aviso);
   if (m.fase === 'fim') return telaMarcaFim();
@@ -681,17 +723,19 @@ function telaMarca(aviso) {
 }
 
 /* ---------- pré-temporada ---------- */
-let abaPre = 'pilotos';
+let abaPre = 'caixa';
 function telaMarcaPre(aviso) {
   const m = MK();
   m.ofertas ??= geraOfertasPatro();
-  const c = custosAno(), falta = podeComecar();
+  chefesTrabalham();
+  const c = custosAno(), falta = podeComecar(), nPend = pendentes().length + catsMarca().filter(k => !m.chefes[k]).length;
+  if (m.saida) { aviso = [aviso, m.saida].filter(Boolean).join(' '); m.saida = null; }
   tela(`${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}${m.log.length ? `<div class="novid" role="status">${m.log.slice(-5).map(t => `<p>${esc(t)}</p>`).join('')}</div>` : ''}
     <section class="painel largo"><span class="k">Pré-temporada ${G.ano}</span><h2>${esc(nomeMarca())}</h2>${cabMarca()}
-    <div class="tabs" role="tablist">${[['pilotos', 'Pilotos'], ['patro', 'Patrocínio'], ['est', 'Estrutura'], ['equipe', 'Reserva e testes'], ['neg', 'Negócios e F1']].map(([k, n]) => `<button role="tab" type="button" aria-selected="${abaPre === k}" data-aba="${k}">${n}</button>`).join('')}</div>
+    <div class="tabs" role="tablist">${[['caixa', `Notificações${nPend ? ` (${nPend})` : ''}`], ['equipes', 'Equipes e chefes'], ['patro', 'Patrocínio'], ['neg', 'Negócios e F1']].map(([k, n]) => `<button role="tab" type="button" aria-selected="${abaPre === k}" data-aba="${k}">${n}</button>`).join('')}</div>
     <div id="mkAba"></div>
     <div class="mk-card" style="margin-top:14px"><span class="k">Orçamento do ano</span>
-      <p>Entra: <b class="mk-ok">${fmtUS(c.rec + c.patro)}</b> (patrocínio ${fmtUS(c.patro)}, pilotos pagantes${m.loja ? ' e loja' : ''} ${fmtUS(c.rec)}) · Sai: <b class="mk-ruim">${fmtUS(c.cus)}</b> (operação dos carros, salários e estrutura)${c.parcela ? ` · Parcela do banco: <b class="mk-ruim">${fmtUS(c.parcela)}</b>` : ''}${c.premioEst ? ` · Prêmio previsto da F1: <b class="mk-ok">${fmtUS(c.premioEst)}</b>` : ''}</p>
+      <p>Entra: <b class="mk-ok">${fmtUS(c.rec + c.patro)}</b> (patrocínio ${fmtUS(c.patro)}, pilotos pagantes${m.loja ? ' e loja' : ''} ${fmtUS(c.rec)}) · Sai: <b class="mk-ruim">${fmtUS(c.cus)}</b> (operação dos carros, salários de pilotos e chefes, e estrutura)${c.parcela ? ` · Parcela do banco: <b class="mk-ruim">${fmtUS(c.parcela)}</b>` : ''}${c.premioEst ? ` · Prêmio previsto da F1: <b class="mk-ok">${fmtUS(c.premioEst)}</b>` : ''}</p>
       <p>Projeção do ano: <b class="${c.proj >= 0 ? 'mk-ok' : 'mk-ruim'}">${fmtUS(c.proj)}</b> <span class="nota">(o dinheiro entra e sai em 4 parcelas, uma por bloco; prêmios e bônus de patrocínio vêm no fim do ano)</span></p>
       ${falta.length ? `<p class="mk-ruim">Para começar falta: ${falta.map(esc).join('; ')}.</p>` : ''}
       <div class="acoes"><button class="bt am grande" id="mkComeca" type="button" ${falta.length ? 'disabled' : ''}>Começar a temporada ${G.ano}<small>4 blocos de etapas, com decisões entre eles</small></button></div></div>
@@ -703,18 +747,9 @@ function telaMarcaPre(aviso) {
 }
 function desenhaAbaPre() {
   const m = MK(), a = $('#mkAba');
-  if (abaPre === 'pilotos') {
-    a.innerHTML = catsMarca().map(c => {
-      const e = eqMarca(c), vagas = CATS[c].porEq - e.pil.length;
-      return `<div class="mk-card" style="--c:${CATS[c].cor};margin-top:12px"><span class="k">${NOME_CAT[c]} · ${e.pil.length}/${CATS[c].porEq} pilotos</span>
-        ${e.pil.map(id => { const p = piloto(id); return `<div class="mk-seat">${linhaPiloto(p, ` · ${txtAporte(p.aporte || 0)}${p.fimContrato ? ' · <b class="mk-ruim">contrato terminou</b>' : ''}`)}<span class="chips">${p.fimContrato ? `<button class="bt mini am" data-renova="${id}" type="button">Renovar</button>` : ''}<button class="bt mini cl" data-libera="${c}:${id}" type="button">Liberar</button></span></div>`; }).join('')}
-        ${vagas > 0 ? `<p class="nota">${vagas} vaga(s) aberta(s). Pilotos fortes trazem menos dinheiro (ou cobram salário); pilotos pagantes ajudam o caixa mas rendem menos.</p><div class="mk-lista">${mercadoMarca(c).map(p => `<div class="mk-cand">${linhaPiloto(p, ` · <b>${txtAporte(aporteDe(p, c))}</b>${p.eq ? (G.E[p.eq].marca ? ` · hoje na sua equipe da ${CATS[p.cat].curto}` : ` · hoje na ${esc(equipe(p.eq).nome)} (multa de ${fmtUS(c === 'mundial' ? 1500 : 150)})`) : ''}${p.academia ? ' · <span class="tag">ACADEMIA</span>' : ''}`)}<button class="bt mini am" data-contrata="${c}:${p.id}" type="button">Contratar</button></div>`).join('')}</div>` : ''}
-      </div>`;
-    }).join('');
-    a.querySelectorAll('[data-contrata]').forEach(b => b.onclick = () => { const [c, id] = b.dataset.contrata.split(':'); contrata(c, id); salvaMarca(); telaMarcaPre(); });
-    a.querySelectorAll('[data-libera]').forEach(b => b.onclick = () => { const [c, id] = b.dataset.libera.split(':'); libera(c, id); salvaMarca(); telaMarcaPre(); });
-    a.querySelectorAll('[data-renova]').forEach(b => b.onclick = () => { const p = piloto(b.dataset.renova); p.contrato = G.ano + 1; p.fimContrato = 0; p.aporte = aporteDe(p, p.cat); salvaMarca(); telaMarcaPre(`${nomeP(p)} renovou: ${txtAporte(p.aporte)} por temporada.`); });
-  }
+  if (!['caixa', 'equipes', 'patro', 'neg'].includes(abaPre)) abaPre = 'caixa';
+  if (abaPre === 'caixa') desenhaCaixa(a, msg => telaMarcaPre(msg));
+  if (abaPre === 'equipes') desenhaEquipes(a, msg => telaMarcaPre(msg));
   if (abaPre === 'patro') {
     const ms = masterAtual(), secs = m.patro.filter(s => s.tipo === 'sec');
     const card = (s, ativo) => `<article class="oferta" style="--c:${s.cor}"><header><b>${esc(s.nome)}</b><span class="chip">${s.tipo === 'master' ? 'Master' : 'Secundário'}</span></header>
@@ -727,29 +762,6 @@ function desenhaAbaPre() {
       const s = m.ofertas.find(x => x.id === b.dataset.patro); m.ofertas = m.ofertas.filter(x => x !== s); m.patro.push(s);
       aplicaIdentidade(); salvaMarca(); telaMarcaPre(`Patrocínio fechado com a ${s.nome}: ${fmtUS(s.valor)} por ano.${s.naming ? ` A equipe agora se chama ${nomeMarca()}.` : ''}`);
     });
-  }
-  if (abaPre === 'est') {
-    a.innerHTML = catsMarca().map(c => `<div class="mk-card" style="--c:${CATS[c].cor};margin-top:12px"><span class="k">${NOME_CAT[c]} · desempenho da equipe ${estrelas(estEquipe({ perf: perfMarca(c) }))}</span>
-      ${['eng', 'box', 'sim', ...(c === 'mundial' ? ['fab'] : [])].map(k => { const n = m.est[c][k], custo = EST[k].custo[c] * (n + 1); return `<div class="mk-seat"><span><b>${EST[k].nome}</b> · nível ${n}/5<small>${EST[k].txt}</small></span>${n < 5 ? `<button class="bt mini am" data-est="${c}:${k}" type="button" ${m.caixa < custo ? 'disabled' : ''}>Melhorar · ${fmtUS(custo)}</button>` : '<span class="chip">máximo</span>'}</div>`; }).join('')}
-      ${c === 'mundial' ? `<div class="mk-seat"><span><b>Orçamento da F1</b> · ${fmtUS(m.orcF1)}<small>teto de gastos de US$ 215 milhões; quanto mais perto, mais o carro evolui de um ano para o outro</small></span><span class="chips">${[100000, 140000, 175000, 215000].map(v => `<button class="bt mini ${m.orcF1 === v ? 'am' : 'cl'}" aria-pressed="${m.orcF1 === v}" data-orc="${v}" type="button">${fmtUS(v)}</button>`).join('')}</span></div>` : ''}
-    </div>`).join('') + `<div class="mk-card" style="margin-top:12px"><span class="k">Academia de pilotos · nível ${m.acad}/5</span><p class="nota">Acelera a evolução dos seus pilotos de até 25 anos. Custo anual de ${fmtUS(m.eqs.mundial ? 1500 : 120)} por nível.</p>${m.acad < 5 ? `<button class="bt mini am" id="mkAcad" type="button">Abrir mais um nível · ${fmtUS((m.acad + 1) * (m.eqs.mundial ? 4000 : 300))}</button>` : ''}</div>`;
-    a.querySelectorAll('[data-est]').forEach(b => b.onclick = () => { const [c, k] = b.dataset.est.split(':'), custo = EST[k].custo[c] * (m.est[c][k] + 1); m.caixa -= custo; m.est[c][k]++; eqMarca(c).perf = perfMarca(c); salvaMarca(); telaMarcaPre(); });
-    a.querySelectorAll('[data-orc]').forEach(b => b.onclick = () => { m.orcF1 = +b.dataset.orc; salvaMarca(); telaMarcaPre(); });
-    if ($('#mkAcad')) $('#mkAcad').onclick = () => { m.caixa -= (m.acad + 1) * (m.eqs.mundial ? 4000 : 300); m.acad++; salvaMarca(); telaMarcaPre(); };
-  }
-  if (abaPre === 'equipe') {
-    const f1 = !!m.eqs.mundial;
-    m.cands ??= {};
-    if (!m.cands.ano || m.cands.ano !== G.ano) {
-      const ids = []; for (let i = 0; i < 4; i++) { const p = gerarPiloto('acesso', rint(23, 30)); p.eq = null; p.funcao = 'cand'; p.cand = G.ano; G.P[p.id] = p; ids.push(p.id); }
-      m.cands = { ano: G.ano, ids };
-    }
-    const atual = (k, txt) => m[k] ? `<div class="mk-seat">${linhaPiloto(piloto(m[k]))}<button class="bt mini cl" data-tira="${k}" type="button">Dispensar</button></div>` : `<p class="nota">${txt}</p>`;
-    a.innerHTML = `<div class="mk-grid" style="margin-top:12px"><div class="mk-card"><span class="k">Piloto reserva · ${fmtUS(f1 ? 1200 : 200)}/ano</span>${atual('reserva', 'Assume o carro quando um titular se machuca. Obrigatório quando a marca estiver na F1.')}</div>
-      <div class="mk-card"><span class="k">Piloto de testes e simulador · ${fmtUS(f1 ? 900 : 150)}/ano</span>${atual('teste', 'Roda no simulador e nos testes de pneus: melhora o acerto de todas as equipes da marca e o desenvolvimento do carro de F1.')}</div></div>
-      <h3>Disponíveis</h3><div class="mk-lista">${m.cands.ids.map(piloto).filter(p => p && m.reserva !== p.id && m.teste !== p.id).map(p => `<div class="mk-cand">${linhaPiloto(p)}<span class="chips"><button class="bt mini am" data-fun="reserva:${p.id}" type="button">Reserva</button><button class="bt mini am" data-fun="teste:${p.id}" type="button">Testes</button></span></div>`).join('')}</div>`;
-    a.querySelectorAll('[data-fun]').forEach(b => b.onclick = () => { const [k, id] = b.dataset.fun.split(':'); m[k] = id; piloto(id).funcao = k; for (const c of catsMarca()) eqMarca(c).perf = perfMarca(c); salvaMarca(); telaMarcaPre(); });
-    a.querySelectorAll('[data-tira]').forEach(b => b.onclick = () => { const k = b.dataset.tira; piloto(m[k]).funcao = 'cand'; m[k] = null; for (const c of catsMarca()) eqMarca(c).perf = perfMarca(c); salvaMarca(); telaMarcaPre(); });
   }
   if (abaPre === 'neg') desenhaNegocios(a, () => telaMarcaPre());
 }
@@ -787,29 +799,37 @@ function desenhaNegocios(a, volta) {
   if (m.hist.length) html += `<h3>Histórico da marca</h3><table class="mk-tab"><tr><td><b>Ano</b></td><td><b>Equipes</b></td><td><b>Vitórias</b></td><td><b>Títulos</b></td></tr>${m.hist.map(h => `<tr><td>${h.ano}</td><td>${Object.entries(h.cats).map(([c, pos]) => `${CATS[c].curto} ${pos}º`).join(' · ')}</td><td>${h.vit}</td><td>${h.titulos.map(esc).join('; ') || '–'}</td></tr>`).join('')}</table>`;
   a.innerHTML = html;
   a.querySelectorAll('[data-vende]').forEach(b => b.onclick = () => { const v = vendeParticipacao(+b.dataset.vende); if (v) volta(); });
-  a.querySelectorAll('[data-f2]').forEach(b => b.onclick = () => { const v = vagasF2().find(x => x.id === b.dataset.f2); if (!v || m.caixa < v.preco) return; compraVaga(equipe(v.id), v.preco); salvaMarca(); abaPre = 'pilotos'; telaMarca(`A ${nomeMarca()} está na Fórmula 2! Contrate os dois pilotos.`); });
+  a.querySelectorAll('[data-f2]').forEach(b => b.onclick = () => { const v = vagasF2().find(x => x.id === b.dataset.f2); if (!v || m.caixa < v.preco) return; compraVaga(equipe(v.id), v.preco); salvaMarca(); abaPre = 'caixa'; telaMarca(`A ${nomeMarca()} está na Fórmula 2! Contrate o chefe da equipe: ele indica os dois pilotos.`); });
   a.querySelectorAll('[data-recompra]').forEach(b => b.onclick = () => { if (recompra(+b.dataset.recompra)) volta(); });
   if ($('#mkEmp')) $('#mkEmp').onclick = () => { tomaEmprestimo(lim, 3, 0.15); m.log.push(`Empréstimo de emergência de ${fmtUS(lim)}.`); salvaMarca(); volta(); };
   if ($('#mkProj')) $('#mkProj').onclick = () => { apresentaProjetoF1(); volta(); };
-  a.querySelectorAll('[data-f1]').forEach(b => b.onclick = () => { if (entraNaF1(b.dataset.f1 === 'nova' ? 'nova' : 'compra', b.dataset.f1)) { abaPre = 'pilotos'; telaMarca('Sua marca está na Fórmula 1! Contrate os pilotos, um reserva e defina o orçamento.'); } });
+  a.querySelectorAll('[data-f1]').forEach(b => b.onclick = () => { if (entraNaF1(b.dataset.f1 === 'nova' ? 'nova' : 'compra', b.dataset.f1)) { abaPre = 'caixa'; telaMarca('Sua marca está na Fórmula 1! Contrate o chefe da equipe: ele indica os pilotos e o reserva. O orçamento da F1 é com você, na aba Equipes e chefes.'); } });
 }
 
 /* ---------- temporada ---------- */
 function telaMarcaTemp(aviso) {
   const m = MK();
   if (m.bloco >= BLOCOS_F1.length) { fimTemporadaMarca(); return telaMarcaFim(); }
+  if (m.saida) { aviso = [aviso, m.saida].filter(Boolean).join(' '); m.saida = null; }
   const pg = m.perg && m.perg[0];
   if (pg) {
     const q = PERGUNTAS.find(x => x.id === pg.id), c = { cat: pg.cat, p: piloto(pg.pid) };
+    if (pg.quem === undefined && m.chefes) anotaPergunta(pg);
+    const ch = m.chefes && m.chefes[pg.cat], deChefe = pg.quem === 'aprova' && ch;
+    const cab = deChefe ? `<div class="ch-pede" style="--c:${CATS[pg.cat].cor}"><div class="ch-av" aria-hidden="true">${esc(iniciais(ch))}</div><div><b>Pedido de ${esc(nomeCh(ch))}</b><small>chefe na ${CATS[pg.cat].curto} · precisa da sua aprovação porque custa dinheiro</small></div></div>` : '';
+    const fala = ch && pg.fala ? `<p class="ch-fala"><b>${esc(nomeCh(ch))}</b> <span>chefe na ${CATS[pg.cat].curto}</span> "${esc(pg.fala)}"</p>` : '';
     tela(`${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}<section class="mk-ev"><span class="k">Temporada ${G.ano} · bloco ${m.bloco + 1} de 4 · ${NOME_CAT[pg.cat]}</span>
-      <p class="q">${esc(pg.txt)}</p><div class="acoes col">${q.ops.map((o, i) => `<button class="bt ${i ? 'cl' : 'am'} grande" data-op="${i}" type="button" ${o.off && o.off() ? 'disabled' : ''}>${esc(o.t(c))}</button>`).join('')}</div></section>`);
+      ${cab}<p class="q">${esc(pg.txt)}</p>${fala}<div class="acoes col">${q.ops.map((o, i) => `<button class="bt ${i ? 'cl' : 'am'} grande" data-op="${i}" type="button" ${o.off && o.off() ? 'disabled' : ''}>${esc(o.t(c))}${ch && pg.rec === i ? `<small class="rec">recomendação ${gen(ch.fem, 'do', 'da')} chefe</small>` : ''}</button>`).join('')}</div></section>`);
     document.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { const msg = respondePergunta(+b.dataset.op); telaMarcaTemp(msg); });
     return;
   }
   const prox = m.bloco;
   tela(`${aviso ? `<p class="aviso" role="status">${esc(aviso)}</p>` : ''}<section class="painel largo"><span class="k">Temporada ${G.ano}</span><h2>Bloco ${prox + 1} de 4</h2>${cabMarca()}
     <p>Decisões tomadas. ${catsMarca().map(c => { const t = m.temps[c], fal = t.cal.filter((cid, i) => i >= t.rodada && idxF1(cid) <= BLOCOS_F1[prox]); return fal.length ? `${NOME_CAT[c]}: ${fal.map(cid => CIRC[cid].cidade).join(', ')}` : `${NOME_CAT[c]}: sem etapas neste bloco`; }).map(esc).join(' · ')}.</p>
+    ${(m.decChefe || []).length ? `<h3>O que os chefes decidiram</h3><div class="mk-dec">${m.decChefe.map(d => `<p style="--c:${CATS[d.cat].cor}"><b>${esc(d.quem)}</b> <span class="nota">(${CATS[d.cat].curto})</span>: ${esc(d.txt)} <b>${esc(d.escolha)}.</b> ${esc(d.res)}</p>`).join('')}</div>` : ''}
+    ${m.chefes ? painelSemChefe() : ''}
     <div class="acoes"><button class="bt am grande" id="mkSim" type="button">Correr o bloco ${prox + 1}</button></div></section>`);
+  ligaContrata($('#tela'), () => telaMarcaTemp());
   $('#mkSim').onclick = () => telaMarcaBloco(simulaBloco());
 }
 function telaMarcaBloco(r) {
@@ -818,7 +838,7 @@ function telaMarcaBloco(r) {
     <div class="mk-grid">${Object.entries(r.cats).map(([c, x]) => `<div class="mk-card" style="--c:${CATS[c].cor}"><span class="k">${NOME_CAT[c]}</span>
       ${x.etapas.length ? `<p class="nota">${x.etapas.map(esc).join(', ')}</p>` : `<p class="nota">${x.acabou ? 'Temporada encerrada.' : 'Sem etapas neste bloco.'}</p>`}
       <p>Equipe em <b>${x.posEq}º</b> de ${x.nEq}${x.ptsBloco ? ` · +${x.ptsBloco} pontos no bloco` : ''}${x.posEq !== 1 ? ` · líder: ${esc(x.lider)}` : ''}</p>
-      ${x.pil.map(y => { const p = piloto(y.id); return `<div class="mk-seat"><span><b>${esc(nomeP(p))}</b><small>${y.posCamp}º no campeonato · ${y.pts} pts</small></span><span>${y.vit ? `<b class="mk-ok">${y.vit} vitória${y.vit > 1 ? 's' : ''}</b> ` : ''}${y.pod ? `${y.pod} pódio${y.pod > 1 ? 's' : ''} ` : ''}${y.melhor ? `melhor: ${y.melhor}º` : ''}</span></div>`; }).join('')}</div>`).join('')}</div>
+      ${x.pil.map(y => { const p = piloto(y.id); return `<div class="mk-seat"><span><b>${esc(nomeP(p))}</b><small>${y.posCamp}º no campeonato · ${y.pts} pts</small></span><span>${y.vit ? `<b class="mk-ok">${y.vit} vitória${y.vit > 1 ? 's' : ''}</b> ` : ''}${y.pod ? `${y.pod} pódio${y.pod > 1 ? 's' : ''} ` : ''}${y.melhor ? `melhor: ${y.melhor}º` : ''}</span></div>`; }).join('')}${m.chefes ? comentaBloco(c, x) : ''}</div>`).join('')}</div>
     <p>Caixa no bloco: <b class="${r.caixa >= 0 ? 'mk-ok' : 'mk-ruim'}">${r.caixa >= 0 ? '+' : ''}${fmtUS(r.caixa)}</b></p>
     <div class="acoes"><button class="bt am grande" id="mkSeg" type="button">${ultimo ? 'Ver o fim da temporada' : `Ir para o bloco ${r.bloco + 2}`}</button></div></section>`);
   $('#mkSeg').onclick = () => { if (ultimo) { fimTemporadaMarca(); telaMarcaFim(); } else telaMarcaTemp(); };
@@ -834,10 +854,11 @@ function telaMarcaFim() {
     <div class="mk-grid">${catsMarca().filter(c => m.temps[c]).map(c => `<div class="mk-card" style="--c:${CATS[c].cor}"><span class="k">${NOME_CAT[c]} · sua equipe em ${r.posEq[c] || '–'}º</span><table class="mk-tab">${tabEq(c)}</table></div>`).join('')}</div>
     <div class="mk-card" style="margin-top:12px"><span class="k">Dinheiro</span><p>Prêmios: <b>${r.premio ? fmtUS(r.premio) : 'nenhum (na F3 e na F2 só as três primeiras equipes recebem)'}</b> · ${r.vit} vitória(s) e ${r.pod} pódio(s) no ano.${r.devF1 !== undefined ? ` Desenvolvimento do carro de F1 para o ano que vem: ${r.devF1 >= 0 ? '+' : ''}${String(r.devF1).replace('.', ',')}.` : ''}</p>
       ${r.patro.length ? `<ul class="nota">${r.patro.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${r.formados.length ? `<ul class="nota">${r.formados.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>
+    ${(r.chefes || []).length ? `<div class="mk-card" style="margin-top:12px"><span class="k">Avaliação dos chefes</span><ul class="nota">${r.chefes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
     ${r.vagaF2.length ? `<div class="mk-card" style="--c:${CATS.acesso.cor};margin-top:12px"><span class="k">Vaga à venda na Fórmula 2</span><div class="mk-grid">${r.vagaF2.map(v => { const e = equipe(v.id); return `<div class="mk-seat"><span><b>${esc(e.nome)}</b><small>a inscrição vem sem pilotos</small></span><button class="bt mini am" data-f2="${v.id}" type="button" ${m.caixa < v.preco ? 'disabled' : ''}>Comprar · ${fmtUS(v.preco)}</button></div>`; }).join('')}</div>${m.caixa < Math.min(...r.vagaF2.map(v => v.preco)) ? '<p class="nota">Caixa insuficiente: venda participação na aba Negócios da pré-temporada.</p>' : ''}</div>` : ''}
     <div class="acoes"><button class="bt am grande" id="mkPre" type="button">Ir para a pré-temporada ${G.ano}</button></div></section>`);
   document.querySelectorAll('[data-f2]').forEach(b => b.onclick = () => { const v = r.vagaF2.find(x => x.id === b.dataset.f2); compraVaga(equipe(v.id), v.preco); r.vagaF2 = []; salvaMarca(); telaMarcaFim(); });
-  $('#mkPre').onclick = () => { m.fase = 'pre'; abaPre = 'pilotos'; salvaMarca(); telaMarcaPre(); };
+  $('#mkPre').onclick = () => { m.fase = 'pre'; abaPre = 'caixa'; salvaMarca(); telaMarcaPre(); };
 }
 
 /* ---------- ligação com a tela inicial e o topo ---------- */
