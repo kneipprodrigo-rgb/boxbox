@@ -62,11 +62,14 @@ Na carreira, o resultado de cada corrida mostra a posição em destaque e o pód
 Em vez de engenheiro, você é dono de uma marca de corrida, como a LN4 Fusion do Lando Norris. Dono não é chefe de equipe: você contrata um chefe para cada equipe da marca e fica com o dinheiro, os patrocinadores e os sócios.
 
 - **Criação:** você escolhe o nome, as cores do carro e, se quiser, um patrocinador fundador que entra no nome da equipe (Vaca + Motorsport = Vaca Motorsport). Depois compra a vaga de uma das três equipes mais fracas da Fórmula 3.
-- **Chefes de equipe:** cada equipe (F3, F2 e F1) tem um chefe contratado por você, escolhido entre quatro candidatos fictícios. Cada chefe tem um estilo (aposta em jovens, confia na experiência, olho no caixa ou equilibrado), quatro atributos de 1 a 5 estrelas, salário e contrato.
+- **Chefes de equipe:** cada equipe (F3, F2 e F1) tem um chefe contratado por você. Cada chefe tem um estilo (aposta em jovens, confia na experiência, olho no caixa ou equilibrado), quatro atributos de 1 a 5 estrelas, salário e contrato.
   - **Olho para talento:** acerta mais nas indicações.
   - **Negociação:** pilotos pagantes trazem mais e as estrelas cobram menos.
   - **Gestão técnica:** carro mais rápido e pedidos de investimento mais certeiros.
   - **Liderança:** equipe mais unida e chefe mais paciente.
+  - **F2 e F1:** os candidatos incluem os chefes reais de dezembro de 2026, das equipes e de fora delas (Horner, Wheatley, Steiner, Seidl, Brawn, Rosin e outros). Dá para tirar um chefe de uma equipe da IA pagando a liberação, e o chefe da equipe que você comprar aparece na lista.
+  - **Dança das cadeiras:** com os anos, os chefes envelhecem e se aposentam, as equipes da IA que vão mal trocam de comando, e chefes fictícios novos aparecem.
+  - **F3:** os chefes são todos fictícios.
 - **Notificações:** o chefe manda pedidos e você aprova ou recusa.
   - **Indicação de piloto** para cada vaga aberta, com o argumento dele e a carta do piloto. Recusar pede outro nome.
   - **Renovação:** recomendação de renovar ou não cada contrato que termina.
@@ -132,5 +135,5 @@ python3 build.py
 - Os traçados foram gerados a partir do projeto [f1-circuits](https://github.com/bacinger/f1-circuits), de Tomislav Bacinger, sob licença MIT. A licença está em [`LICENCA-f1-circuits.md`](LICENCA-f1-circuits.md).
 - Nomes de equipes, pilotos, categorias e circuitos são usados apenas para identificação. Este é um jogo independente, sem ligação com a FIA, a Formula One, a Fórmula 2, a Fórmula 3 ou as equipes.
 - Os números de desempenho dos pilotos e carros são estimativas do jogo, não dados oficiais.
-- Falas de rádio, chefes de equipe e jornalistas são fictícios. No Modo Marca, chefes de equipe, patrocinadores, montadoras e fundos são fictícios.
+- Falas de rádio, chefes de equipe e jornalistas são fictícios. No Modo Marca, os chefes reais da F1 e da F2 aparecem com cargos de dezembro de 2026; os atributos e o estilo deles são estimativas do jogo. Chefes da F3, patrocinadores, montadoras e fundos são fictícios.
 - No site do GitHub Pages, o jogo pode contar visitas e marcos (carreira iniciada, corrida ao vivo, temporada concluída) com o GoatCounter, que não usa cookies nem guarda dados pessoais. Os números ficam em [boxbox.goatcounter.com](https://boxbox.goatcounter.com/) (o endereço está na constante `GOATCOUNTER`, em `guia.js`).

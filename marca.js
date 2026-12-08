@@ -243,6 +243,7 @@ function novaMarca(cfg) {
     efeitos: [], log: [], perfF1: 62, orcF1: 160000, anosF2: 0, inicio: ano, socios: [],
     chefes: { base: null, acesso: null, mundial: null }, dir: { base: 'equilibrio', acesso: 'equilibrio', mundial: 'resultado' }, caixaEnt: [] };
   G.marca.v = 2;
+  iniciaChefesMundo();
   if (cfg.patro) G.marca.patro.push({ id: nid('s'), nome: cfg.patro, cor: cfg.cor, cor2: cfg.cor2, pais: 'BRA', tipo: 'master', valor: 450, naming: true, pintura: false, anos: 2, exig: { tipo: 'nenhuma', txt: 'Patrocinador fundador: sem meta' }, fundador: 1 });
   return G;
 }
@@ -253,6 +254,7 @@ function compraVaga(e, preco) {
   m.log.push(`Sua marca comprou a vaga da ${e.nome} na ${NOME_CAT[e.cat]} por ${fmtUS(preco)}.`);
   for (const id of e.pil) { const p = piloto(id); p.eq = null; p.livre = e.cat; p.eqAnt = e.id; }
   e.pil = []; e.marca = true; e.antes = e.nome; e.chefeAntes = e.chefe;
+  if (e.chefeId && getCh(e.chefeId)) { e.chefeAntesId = e.chefeId; getCh(e.chefeId).eq = null; delete e.chefeId; }
   m.eqs[e.cat] = e.id;
   poePerf(e.cat);
   aplicaIdentidade();
@@ -402,9 +404,12 @@ const PERGUNTAS = [
     ops: [{ t: () => 'Ousadas', f: c => { const g = Math.round(rnd(-1.5, 2) * 10) / 10; MK().efeitos.push({ cat: c.cat, perf: g, blocos: 1 }); return g >= 0 ? 'A ousadia funcionou.' : 'A ousadia custou caro.'; } },
       { t: () => 'Conservadoras', f: c => { MK().efeitos.push({ cat: c.cat, perf: 0.4, blocos: 1 }); return 'Pontos garantidos, sem sustos.'; } }] },
   { id: 'chefe_proposta', cond: c => { const ch = MK().chefes && MK().chefes[c.cat]; return !!ch && ch.humor >= 40 && ch.tec + ch.lider >= 7; },
-    txt: c => { const ch = MK().chefes[c.cat]; return `A ${pick(equipesCat(c.cat).filter(e => !e.marca)).nome} quer contratar ${nomeCh(ch)}, ${gen(ch.fem, 'seu', 'sua')} chefe na ${NOME_CAT[c.cat]}.`; },
+    txt: c => { const ch = MK().chefes[c.cat], r = pick(equipesCat(c.cat).filter(e => !e.marca)); (MK().rival ??= {})[c.cat] = r.id; return `A ${r.nome} quer contratar ${nomeCh(ch)}, ${gen(ch.fem, 'seu', 'sua')} chefe na ${NOME_CAT[c.cat]}.`; },
     ops: [{ t: c => `Aumentar o salário ${gen(MK().chefes[c.cat].fem, 'dele', 'dela')} (+${fmtUS(Math.round(MK().chefes[c.cat].sal * 0.3))}/ano)`, f: c => { const ch = MK().chefes[c.cat]; MK().caixa -= Math.round(ch.sal * 0.15); ch.sal = Math.round(ch.sal * 1.3 / 10) * 10; ch.humor = clamp(ch.humor + 15); ch.ate = Math.max(ch.ate, G.ano + 1); return `${ch.nome} fica e renova até ${ch.ate}. Equipe tranquila.`; } },
-      { t: () => 'Deixar ir', f: c => { const ch = MK().chefes[c.cat]; saiChefe(c.cat); MK().log.push(`${nomeCh(ch)} trocou a sua equipe de ${NOME_CAT[c.cat]} por uma rival.`); return `${ch.nome} vai embora. Um interino assume até você contratar outro chefe.`; } }] },
+      { t: () => 'Deixar ir', f: c => {
+        const ch = MK().chefes[c.cat], r = G.E[(MK().rival || {})[c.cat]]; saiChefe(c.cat);
+        if (r && !r.marca) { const velho = r.chefeId && getCh(r.chefeId); if (velho) velho.eq = null; ch.eq = r.id; r.chefe = nomeCh(ch); r.chefeId = ch.id; }
+        MK().log.push(`${nomeCh(ch)} trocou a sua equipe de ${NOME_CAT[c.cat]} pela ${r ? r.nome : 'rival'}.`); return `${ch.nome} vai embora. Um interino assume até você contratar outro chefe.`; } }] },
   { id: 'gp_casa', txt: () => { const x = pick(PATROS); return `A ${x[0]} quer patrocinar só o GP de casa dela, com adesivo no carro.`; },
     ops: [{ t: c => `Aceitar (+${fmtUS(dinCat(c.cat, 60))})`, f: c => { MK().caixa += dinCat(c.cat, 60); return 'Dinheiro extra no caixa.'; } },
       { t: () => 'Recusar', f: () => 'O espaço fica para os patrocinadores fixos.' }] },
@@ -468,7 +473,8 @@ function fimTemporadaMarca() {
     const esp = (m.espPos && m.espPos[c]) || res.posEq[c], d = esp - res.posEq[c];
     mexeHumor(c, clamp(d * 3, -12, 15) + (res.posEq[c] === 1 ? 8 : 0) + 3);
     if (!m.chefes[c]) { res.chefes.push(m.saida); m.saida = null; continue; }
-    ch.idade++; ch.recusas = 0;
+    if (ch.idade) ch.idade++; ch.recusas = 0;
+    if (ch.idade >= 66 && R() < 0.25) { saiChefe(c, true); res.chefes.push(`${nomeCh(ch)} (${CATS[c].curto}) anunciou a aposentadoria. Contrate outro chefe na pré-temporada.`); continue; }
     let evo = '';
     if (d >= 2 && R() < 0.5) { const k = pick(ATRIB_CHEFE.filter(([k]) => ch[k] < 5)); if (k) { ch[k[0]]++; evo = ` Evoluiu em ${k[1].toLowerCase()}.`; } }
     else if (d <= -3) evo = ` ${gen(ch.fem, 'Ele', 'Ela')} sabe que precisa melhorar.`;
@@ -496,6 +502,7 @@ function fimTemporadaMarca() {
   m.patro = m.patro.filter(s => !saem.includes(s));
   // mercado do mundo (as outras equipes) e evolução dos pilotos
   out.mercado = mercado(out);
+  res.mundoChefes = G.chefesMundo ? mundoChefesAno(out) : [];
   for (const p of Object.values(G.P)) if (!p.eq && !p.reserva && (p.funcao === 'reserva' || p.funcao === 'teste' || p.serie)) p.idade++;
   // seus pilotos que saíram (campeão da F2 precisa deixar a categoria) e quem você formou e chegou à F1
   for (const s of out.marcaSaidas || []) res.patro.push(`${nomeP(piloto(s.id))}, campeão da F2, precisa deixar a categoria: a vaga dele está aberta.`);
@@ -579,6 +586,7 @@ function entraNaF1(tipo, eqId) {
     G.E[e.id] = e; m.perfF1 = e.perf;
   } else {
     e = equipe(eqId); m.perfF1 = e.perf; e.antes = e.nome; e.marca = true; e.chefeAntes = e.chefe;
+    if (e.chefeId && getCh(e.chefeId)) { e.chefeAntesId = e.chefeId; getCh(e.chefeId).eq = null; delete e.chefeId; }
     for (const id of e.pil) { const p = piloto(id); p.aporte = aporteDe(p, 'mundial'); }
   }
   m.caixa -= f.caixa;
@@ -855,6 +863,7 @@ function telaMarcaFim() {
     <div class="mk-card" style="margin-top:12px"><span class="k">Dinheiro</span><p>Prêmios: <b>${r.premio ? fmtUS(r.premio) : 'nenhum (na F3 e na F2 só as três primeiras equipes recebem)'}</b> · ${r.vit} vitória(s) e ${r.pod} pódio(s) no ano.${r.devF1 !== undefined ? ` Desenvolvimento do carro de F1 para o ano que vem: ${r.devF1 >= 0 ? '+' : ''}${String(r.devF1).replace('.', ',')}.` : ''}</p>
       ${r.patro.length ? `<ul class="nota">${r.patro.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${r.formados.length ? `<ul class="nota">${r.formados.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>
     ${(r.chefes || []).length ? `<div class="mk-card" style="margin-top:12px"><span class="k">Avaliação dos chefes</span><ul class="nota">${r.chefes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+    ${(r.mundoChefes || []).length ? `<div class="mk-card" style="margin-top:12px"><span class="k">Dança das cadeiras</span><ul class="nota">${r.mundoChefes.slice(0, 6).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
     ${r.vagaF2.length ? `<div class="mk-card" style="--c:${CATS.acesso.cor};margin-top:12px"><span class="k">Vaga à venda na Fórmula 2</span><div class="mk-grid">${r.vagaF2.map(v => { const e = equipe(v.id); return `<div class="mk-seat"><span><b>${esc(e.nome)}</b><small>a inscrição vem sem pilotos</small></span><button class="bt mini am" data-f2="${v.id}" type="button" ${m.caixa < v.preco ? 'disabled' : ''}>Comprar · ${fmtUS(v.preco)}</button></div>`; }).join('')}</div>${m.caixa < Math.min(...r.vagaF2.map(v => v.preco)) ? '<p class="nota">Caixa insuficiente: venda participação na aba Negócios da pré-temporada.</p>' : ''}</div>` : ''}
     <div class="acoes"><button class="bt am grande" id="mkPre" type="button">Ir para a pré-temporada ${G.ano}</button></div></section>`);
   document.querySelectorAll('[data-f2]').forEach(b => b.onclick = () => { const v = r.vagaF2.find(x => x.id === b.dataset.f2); compraVaga(equipe(v.id), v.preco); r.vagaF2 = []; salvaMarca(); telaMarcaFim(); });

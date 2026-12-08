@@ -30,6 +30,44 @@ const PITCH_EST = {
 const QUEM_DECIDE = { sim: 'aprova', chuva: 'aprova', mecanico: 'aprova', motor: 'aprova', pacote: 'aprova', jovens: 'chefe', batida: 'chefe', briga: 'chefe', ousadia: 'chefe' };
 const CUSTO_PERG = { sim: 60, chuva: 50, mecanico: 70, motor: 90 };
 
+// Chefes reais da F1 e da F2 em dezembro de 2026 (fontes: formula1.com, The Race, Motorsport, sites das equipes) e nomes
+// conhecidos que estão fora das equipes. Os atributos e o estilo são estimativas do jogo; a F3 só tem chefes fictícios.
+// [nome, sobrenome, país, ano de nascimento (null se não confirmado), nível, equipe (null = livre), histórico, olho, negociação, técnica, liderança, estilo, extras]
+const CHEFES_REAIS = [
+  ['Toto', 'Wolff', 'AUT', 1972, 'mundial', 'Mercedes', 'chefe e sócio da Mercedes desde 2013', 5, 5, 4, 5, 'jovens', { fixo: 1, fama: 2 }],
+  ['Frédéric', 'Vasseur', 'FRA', 1968, 'mundial', 'Ferrari', 'chefe da Ferrari; fundou a ART Grand Prix', 5, 4, 4, 4, 'experientes', { fama: 1 }],
+  ['Andrea', 'Stella', 'ITA', 1971, 'mundial', 'McLaren', 'chefe da McLaren desde 2023', 4, 3, 5, 5, 'equilibrio', { fama: 1 }],
+  ['Laurent', 'Mekies', 'FRA', 1977, 'mundial', 'Red Bull Racing', 'chefe da Red Bull desde julho de 2025', 4, 3, 5, 4, 'jovens', {}],
+  ['Alan', 'Permane', 'GBR', null, 'mundial', 'Racing Bulls', 'chefe da Racing Bulls; no paddock desde 1989, quando entrou na Benetton', 4, 3, 4, 4, 'jovens', {}],
+  ['Flavio', 'Briatore', 'ITA', 1950, 'mundial', 'Alpine', 'comanda a Alpine como conselheiro executivo; campeão com Benetton e Renault', 5, 5, 2, 4, 'caixa', { fama: 2 }],
+  ['Ayao', 'Komatsu', 'JPN', 1976, 'mundial', 'Haas', 'chefe da Haas desde 2024', 3, 3, 4, 4, 'equilibrio', {}],
+  ['Mattia', 'Binotto', 'ITA', 1969, 'mundial', 'Audi', 'chefe do projeto Audi e, desde março de 2026, chefe da equipe; ex-chefe da Ferrari', 3, 3, 5, 3, 'experientes', { fama: 1 }],
+  ['James', 'Vowles', 'GBR', 1979, 'mundial', 'Williams', 'chefe da Williams desde 2023; ex-estrategista da Mercedes', 4, 3, 4, 4, 'jovens', {}],
+  ['Adrian', 'Newey', 'GBR', 1958, 'mundial', 'Aston Martin', 'projetista campeão por Williams, McLaren e Red Bull; chefe e sócio técnico da Aston Martin', 3, 2, 5, 3, 'experientes', { fama: 2 }],
+  ['Marcin', 'Budkowski', 'POL', null, 'mundial', 'Cadillac', 'chefe da Cadillac desde agosto de 2026; ex-diretor executivo da Alpine', 3, 3, 4, 3, 'experientes', {}],
+  ['Christian', 'Horner', 'GBR', 1973, 'mundial', null, 'chefe da Red Bull de 2005 a 2025, com oito títulos de pilotos', 5, 5, 3, 5, 'equilibrio', { fama: 2 }],
+  ['Jonathan', 'Wheatley', 'GBR', null, 'mundial', null, 'deixou a Audi em março de 2026; antes, quase 19 anos na Red Bull', 3, 3, 4, 4, 'equilibrio', {}],
+  ['Graeme', 'Lowdon', 'GBR', null, 'mundial', null, 'primeiro chefe da Cadillac, até agosto de 2026; antes, Marussia', 3, 4, 3, 3, 'caixa', {}],
+  ['Guenther', 'Steiner', 'ITA', 1965, 'mundial', null, 'chefe da Haas de 2016 a 2023', 3, 4, 3, 3, 'caixa', { fama: 1 }],
+  ['Andreas', 'Seidl', 'GER', 1976, 'mundial', null, 'ex-chefe da McLaren e ex-CEO da Sauber', 4, 3, 4, 4, 'equilibrio', {}],
+  ['Cyril', 'Abiteboul', 'FRA', 1977, 'mundial', null, 'ex-chefe da Renault na F1', 3, 3, 4, 3, 'equilibrio', {}],
+  ['Otmar', 'Szafnauer', 'USA', 1964, 'mundial', null, 'ex-chefe da Racing Point e da Alpine', 3, 4, 3, 3, 'equilibrio', {}],
+  ['Claire', 'Williams', 'GBR', 1976, 'mundial', null, 'ex-vice-chefe da Williams, a equipe da família', 3, 4, 2, 3, 'caixa', { fem: 1 }],
+  ['Monisha', 'Kaltenborn', 'AUT', 1971, 'mundial', null, 'ex-chefe da Sauber, a primeira mulher a comandar uma equipe de F1', 3, 4, 3, 3, 'caixa', { fem: 1 }],
+  ['Ross', 'Brawn', 'GBR', 1954, 'mundial', null, 'campeão em 2009 como dono da Brawn GP; ex-diretor técnico da Ferrari', 4, 4, 5, 5, 'experientes', { fama: 2 }],
+  ['Adrián', 'Campos Jr.', 'ESP', null, 'acesso', 'Campos Racing', 'chefe da Campos Racing, equipe fundada pelo pai', 4, 4, 3, 4, 'jovens', {}],
+  ['James', 'Robinson', 'GBR', null, 'acesso', 'Invicta Racing', 'CEO e chefe da Invicta, campeã de equipes em 2024 e 2025', 4, 4, 3, 3, 'equilibrio', {}],
+  ['Sander', 'Dorsman', 'NED', null, 'acesso', 'MP Motorsport', 'chefe da MP Motorsport, onde trabalha há mais de 20 anos', 4, 3, 3, 4, 'jovens', {}],
+  ['Benn', 'Huntingford', 'GBR', null, 'acesso', 'Rodin Motorsport', 'diretor esportivo da Rodin Motorsport', 3, 3, 3, 3, 'equilibrio', {}],
+  ['Sébastien', 'Philippe', 'FRA', 1975, 'acesso', 'ART Grand Prix', 'comanda a ART Grand Prix desde 2014', 4, 3, 4, 3, 'experientes', {}],
+  ['Charles', 'Pic', 'FRA', 1990, 'acesso', 'DAMS Lucas Oil', 'ex-piloto de F1, dono e chefe da DAMS', 3, 4, 3, 3, 'caixa', {}],
+  ['Giacomo', 'Ricci', 'ITA', null, 'acesso', 'Trident', 'gerente da Trident desde 2014; ex-piloto da GP2', 3, 3, 3, 3, 'equilibrio', {}],
+  ['Oliver', 'Oakes', 'GBR', 1988, 'acesso', 'Hitech', 'fundador da Hitech; foi chefe da Alpine na F1 até 2025', 4, 4, 3, 3, 'jovens', {}],
+  ['Stephen', 'Mitas', '', null, 'acesso', 'Prema Racing', 'engenheiro, CEO e chefe da Prema desde 2026', 3, 3, 4, 3, 'equilibrio', {}],
+  ['Morne', 'Reinecke', '', null, 'acesso', 'AIX Racing', 'CEO e chefe da AIX Racing', 2, 4, 2, 3, 'caixa', {}],
+  ['Brad', 'Joyce', 'GBR', 1970, 'acesso', 'Van Amersfoort Racing', 'chefe da Van Amersfoort desde 2024; ex-engenheiro de corrida na F1', 3, 3, 4, 3, 'equilibrio', {}],
+  ['René', 'Rosin', '', null, 'acesso', null, 'ex-chefe da Prema, que levou Leclerc, Piastri e Antonelli à F1', 5, 4, 4, 4, 'jovens', { fama: 1 }],
+];
 const nomeCh = ch => `${ch.nome} ${ch.sob}`;
 const iniciais = ch => (ch.nome[0] + ch.sob[0]).toUpperCase();
 const somaChefe = ch => ch.olho + ch.negoc + ch.tec + ch.lider;
@@ -39,6 +77,63 @@ const pilFem = p => !!(p && NOMES[p.nac] && NOMES[p.nac][2] && NOMES[p.nac][2].i
 const gen = (fem, m, f) => fem ? f : m;
 function humorTxt(h, fem) { return (h >= 75 ? 'Motivad' : h >= 55 ? 'Satisfeit' : h >= 35 ? 'Desconfiad' : 'Insatisfeit') + (fem ? 'a' : 'o'); }
 function humorCor(h) { return h >= 55 ? '#29c46f' : h >= 35 ? '#ffb000' : '#ff5a4f'; }
+
+/* ---------- o mundo dos chefes: quem não trabalha para você (empregados nas equipes da IA ou livres) ---------- */
+const poolChefes = () => (G.chefesMundo ??= []);
+const getCh = id => poolChefes().find(c => c.id === id);
+// liga os chefes reais às equipes da F1 e da F2 do mundo da marca
+function iniciaChefesMundo() {
+  const pool = poolChefes();
+  for (const [nome, sob, nac, nasc, nivel, eqNome, bio, olho, negoc, tec, lider, estilo, x] of CHEFES_REAIS) {
+    const ch = { id: nid('c'), nome, sob, nac, idade: nasc ? G.ano - nasc : null, nivel, bio, olho, negoc, tec, lider, estilo, humor: 70, recusas: 0, anos: 2, real: 1, eq: null, ...x };
+    const e = eqNome && Object.values(G.E).find(t => t.cat === nivel && t.nome === eqNome && !t.marca);
+    if (e) { ch.eq = e.id; e.chefe = nomeCh(ch); e.chefeId = ch.id; }
+    pool.push(ch);
+  }
+}
+const salDe = (ch, cat) => { const q = cat === 'mundial' ? 100 : 10; return Math.round(salarioChefe(ch, cat) * (1 + 0.25 * (ch.fama || 0)) / q) * q; };
+// quanto a equipe da IA cobra para liberar o chefe dela
+const liberacao = ch => { const e = ch.eq && G.E[ch.eq]; return e ? Math.round(salDe(ch, e.cat) * (e.cat === 'mundial' ? 1 : 0.8) / 10) * 10 : 0; };
+// quem serve para cada categoria: chefes de F1 aceitam a F2 (menos os mais famosos); os melhores da F2 podem subir para a F1
+const nivelServe = (c, cat) => c.nivel === cat || (cat === 'acesso' && c.nivel === 'mundial' && !c.fama) || (cat === 'mundial' && c.nivel === 'acesso' && somaChefe(c) >= 14);
+// uma equipe da IA perdeu o chefe: entra alguém livre ou um nome novo, fictício
+function substituiChefeIA(e, sai) {
+  const pool = poolChefes();
+  const livres = pool.filter(c => !c.eq && !c.fim && c !== sai && nivelServe(c, e.cat) && c.nivel !== 'base').map(c => [c, somaChefe(c) + rnd(-2, 2)]).sort((a, b) => b[1] - a[1]);
+  let novo = livres.length && R() < 0.75 ? pick(livres.slice(0, 3))[0] : null;
+  if (!novo) { novo = geraChefe(e.cat); novo.idade = rint(38, 52); pool.push(novo); }
+  novo.eq = e.id; e.chefe = nomeCh(novo); e.chefeId = novo.id;
+  return novo;
+}
+// fim de ano: chefes envelhecem, alguns se aposentam e as equipes da IA que vão mal trocam de chefe
+function mundoChefesAno(out) {
+  const pool = poolChefes(), notas = [];
+  for (const c of pool) if (c.idade) c.idade++;
+  for (const c of pool) {
+    if (c.fim) continue;
+    const p = c.idade ? (c.idade >= 70 ? 0.45 : c.idade >= 65 ? (c.eq ? 0.12 : 0.3) : c.idade >= 60 ? 0.03 : 0.004) : (c.eq ? 0.006 : 0.04);
+    if (R() >= p) continue;
+    c.fim = G.ano;
+    if (c.eq && G.E[c.eq]) { const e = G.E[c.eq]; c.eq = null; const n = substituiChefeIA(e, c); if (c.real || n.real) notas.push(`${nomeCh(c)} se aposenta. ${nomeCh(n)} assume a ${e.nome}.`); }
+    else if (c.real) notas.push(`${nomeCh(c)} anuncia que não volta mais a comandar equipes.`);
+  }
+  for (const cat of ['mundial', 'acesso']) {
+    const te = out.tabelas[cat].equipes, n = te.length;
+    te.forEach((x, i) => {
+      const e = G.E[x.e.id]; if (!e || e.marca || !e.chefeId) return;
+      const ch = getCh(e.chefeId); if (!ch || ch.fixo || ch.fim) return;
+      if (R() >= (i >= n - 3 ? 0.25 : 0.05)) return;
+      ch.eq = null;
+      const novo = substituiChefeIA(e, ch);
+      if (ch.real || novo.real) notas.push(`A ${e.nome} troca de chefe: sai ${nomeCh(ch)}, entra ${nomeCh(novo)}.`);
+    });
+  }
+  // a lista não cresce para sempre: saem aposentados antigos e fictícios livres sobrando
+  const livresFic = pool.filter(c => !c.eq && !c.real && !c.fim).sort((a, b) => somaChefe(b) - somaChefe(a));
+  const sobra = new Set(livresFic.slice(24));
+  G.chefesMundo = pool.filter(c => !sobra.has(c) && !(c.fim && c.fim < G.ano - 1));
+  return notas;
+}
 
 /* ---------- geração e mercado ---------- */
 function nomeChefe() {
@@ -59,22 +154,30 @@ function geraChefe(cat, ext = {}) {
   const n = ext.nome ? { nome: ext.nome, sob: ext.sob, nac: ext.nac || '', fem: /a$/.test(ext.nome) } : nomeChefe();
   const media = { base: 2.3, acesso: 2.8, mundial: 3.3 }[cat];
   const at = () => clamp(Math.round(media + rnd(-1.6, 1.9)), 1, 5);
-  const ch = { id: nid('c'), ...n, idade: rint(33, 61), estilo: pick(Object.keys(ESTILOS_CHEFE)), olho: at(), negoc: at(), tec: at(), lider: at(), humor: 70, recusas: 0, bio: ext.bio || (b => b[n.fem && b[1] ? 1 : 0])(pick(BIO_CHEFE)), anos: rint(1, 3) };
+  const ch = { id: nid('c'), ...n, idade: rint(33, 61), nivel: cat, eq: null, estilo: pick(Object.keys(ESTILOS_CHEFE)), olho: at(), negoc: at(), tec: at(), lider: at(), humor: 70, recusas: 0, bio: ext.bio || (b => b[n.fem && b[1] ? 1 : 0])(pick(BIO_CHEFE)), anos: rint(1, 3) };
   ch.sal = salarioChefe(ch, cat);
   return ch;
 }
-// candidatos a chefe de uma equipe (guardados por ano); quando a marca compra uma equipe, o chefe antigo entra na lista
+// candidatos a chefe de uma equipe (guardados por ano). F1 e F2: chefes livres (muitos reais), um ou dois que dá para tirar de
+// equipes da IA pagando a liberação e nomes novos, fictícios. F3: só fictícios. O chefe da equipe comprada entra primeiro.
 function mercadoChefes(cat) {
-  const m = MK(); m.mercChefes ??= {};
+  const m = MK(), pool = poolChefes(); m.mercChefes ??= {};
   const mc = m.mercChefes[cat];
-  if (mc && mc.ano === G.ano && mc.lista.length >= 2) return mc.lista;
-  const L = [], e = eqMarca(cat);
-  if (e && e.chefeAntes && !(mc && mc.ano === G.ano)) {
+  const ok = c => c && !c.fim && (!c.eq || (G.E[c.eq] && !G.E[c.eq].marca));
+  if (mc && mc.ano === G.ano && mc.ids) { const L = mc.ids.map(getCh).filter(ok); if (L.length >= 2) return L; }
+  const L = [], usa = c => { if (ok(c) && !L.includes(c)) L.push(c); }, e = eqMarca(cat);
+  if (e && e.chefeAntesId) usa(getCh(e.chefeAntesId));
+  else if (e && e.chefeAntes && !(mc && mc.ano === G.ano)) {
     const [nome, ...resto] = e.chefeAntes.split(' ');
-    L.push(geraChefe(cat, { nome, sob: resto.join(' ') || nome, bio: `chefe da ${e.antes} antes da compra` }));
+    const ch = geraChefe(cat, { nome, sob: resto.join(' ') || nome, bio: `chefe da ${e.antes} antes da compra` }); pool.push(ch); usa(ch);
   }
-  while (L.length < 4) L.push(geraChefe(cat));
-  m.mercChefes[cat] = { ano: G.ano, lista: L };
+  const livres = pool.filter(c => !c.eq && !c.fim && (cat === 'base' ? c.nivel === 'base' : c.nivel !== 'base' && nivelServe(c, cat)))
+    .map(c => [c, somaChefe(c) + rnd(-3, 3) + (c.real ? 2 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, cat === 'base' ? 1 : 3);
+  livres.forEach(x => usa(x[0]));
+  if (cat !== 'base') pool.filter(c => c.eq && G.E[c.eq] && !G.E[c.eq].marca && !c.fixo && !c.fim && (G.E[c.eq].cat === cat || (cat === 'mundial' && G.E[c.eq].cat === 'acesso' && somaChefe(c) >= 14)))
+    .sort(() => R() - 0.5).slice(0, 2).forEach(usa);
+  while (L.length < (cat === 'base' ? 4 : 5)) { const ch = geraChefe(cat); pool.push(ch); usa(ch); }
+  m.mercChefes[cat] = { ano: G.ano, ids: L.map(c => c.id) };
   return L;
 }
 
@@ -91,8 +194,9 @@ function ajustaChefePerf(cat) { const e = eqMarca(cat); if (!e) return; const nb
 
 /* ---------- contratar, demitir, humor ---------- */
 function multaChefe(ch) { const anos = Math.max(0, ch.ate - G.ano + (MK().fase === 'temp' ? 0 : 1)); return Math.round(ch.sal * anos * 0.5 / 10) * 10; }
-function saiChefe(cat) {
-  const m = MK();
+function saiChefe(cat, aposenta) {
+  const m = MK(), ch = m.chefes[cat];
+  if (ch) { ch.eq = null; ch.humor = 70; ch.recusas = 0; delete ch.ate; if (aposenta) ch.fim = G.ano; if (G.chefesMundo || G.marca) poolChefes().push(ch); }
   m.chefes[cat] = null;
   m.caixaEnt = (m.caixaEnt || []).filter(n => !(n.cat === cat && n.st === 'pend'));
   ajustaChefePerf(cat); aplicaIdentidade();
@@ -105,9 +209,17 @@ function demiteChefe(cat) {
   m.log.push(`${nomeCh(ch)} foi ${gen(ch.fem, 'demitido', 'demitida')} do comando da equipe de ${NOME_CAT[cat]}${multa ? `; a multa do contrato foi de ${fmtUS(multa)}` : ''}.`);
 }
 function contrataChefe(cat, id) {
-  const m = MK(), L = mercadoChefes(cat), ch = L.find(x => x.id === id); if (!ch) return;
+  const m = MK(), ch = getCh(id); if (!ch || ch.fim) return false;
+  const lib = liberacao(ch);
+  if (lib && m.caixa < lib) return false;
   if (m.chefes[cat]) demiteChefe(cat);
-  m.mercChefes[cat].lista = L.filter(x => x !== ch);
+  if (ch.eq && G.E[ch.eq]) {
+    const e = G.E[ch.eq], n = substituiChefeIA(e, ch);
+    m.caixa -= lib;
+    m.log.push(`A ${e.nome} liberou ${nomeCh(ch)} por ${fmtUS(lib)}; ${nomeCh(n)} assume o lugar dele lá.`);
+  }
+  G.chefesMundo = poolChefes().filter(c => c !== ch);
+  ch.eq = null; ch.sal = salDe(ch, cat);
   ch.desde = G.ano; ch.ate = G.ano + ch.anos - (m.fase === 'temp' ? 0 : 1); ch.humor = 70; ch.recusas = 0;
   m.chefes[cat] = ch;
   m.caixaEnt = (m.caixaEnt || []).filter(n => !(n.cat === cat && n.st === 'pend'));
@@ -331,7 +443,9 @@ function comentaBloco(cat, x) {
 
 /* ---------- migração de marcas salvas antes dos chefes ---------- */
 function migraMarca() {
-  const m = MK(); if (!m || m.chefes) return;
+  const m = MK(); if (!m) return;
+  if (!G.chefesMundo) iniciaChefesMundo();
+  if (m.chefes) return;
   m.chefes = { base: null, acesso: null, mundial: null }; m.dir = { base: 'equilibrio', acesso: 'equilibrio', mundial: 'resultado' }; m.caixaEnt = []; m.v = 2;
   const nomes = [];
   for (const c of catsMarca()) {
@@ -346,17 +460,18 @@ function migraMarca() {
 
 /* =====================  TELAS  ===================== */
 function cardChefe(ch, cat, { botao = '', compacto = false } = {}) {
-  const est = ESTILOS_CHEFE[ch.estilo];
+  const est = ESTILOS_CHEFE[ch.estilo], sal = ch.ate ? ch.sal : salDe(ch, cat), emp = !ch.ate && ch.eq && G.E[ch.eq];
   return `<div class="ch-card" style="--c:${CATS[cat].cor}"><div class="ch-av" aria-hidden="true">${esc(iniciais(ch))}</div>
     <div class="ch-info"><div class="ch-nome"><b>${esc(nomeCh(ch))}</b><span class="chip" title="${esc(est[1])}">${est[0]}</span></div>
-      <small>${ch.nac ? esc(ch.nac) + ' · ' : ''}${ch.idade} anos · ${esc(ch.bio)} · ${fmtUS(ch.sal)} por ano${ch.ate ? ` · contrato até ${ch.ate}` : ` · contrato de ${ch.anos} ano${ch.anos > 1 ? 's' : ''}`}</small>
+      <small>${ch.nac ? esc(ch.nac) + ' · ' : ''}${ch.idade ? ch.idade + ' anos · ' : ''}${esc(ch.bio)} · ${fmtUS(sal)} por ano${ch.ate ? ` · contrato até ${ch.ate}` : ` · contrato de ${ch.anos} ano${ch.anos > 1 ? 's' : ''}`}</small>
+      ${emp ? `<small class="ch-emp">Hoje na ${esc(emp.nome)}: a equipe cobra ${fmtUS(liberacao(ch))} para liberar</small>` : ''}
       <dl class="ch-at">${ATRIB_CHEFE.map(([k, n, d]) => `<div title="${esc(d)}"><dt>${n}</dt><dd>${estrelas(ch[k])}</dd></div>`).join('')}</dl>
       ${ch.ate && !compacto ? `<div class="ch-humor"><span>Satisfação</span>${barra(ch.humor, humorCor(ch.humor), 'Satisfação do chefe')}<b style="color:${humorCor(ch.humor)}">${humorTxt(ch.humor, ch.fem)}</b></div>` : ''}</div>
     ${botao ? `<div class="ch-bt">${botao}</div>` : ''}</div>`;
 }
 function painelContrata(cat, rotulo) {
   const L = mercadoChefes(cat), atual = MK().chefes[cat];
-  return `<div class="ch-merc">${L.map(ch => cardChefe(ch, cat, { compacto: true, botao: `<button class="bt mini am" data-chefe="${cat}:${ch.id}" type="button">${atual ? 'Contratar no lugar' : 'Contratar'}</button>` })).join('')}</div>${rotulo ? `<p class="nota">${rotulo}</p>` : ''}`;
+  return `<div class="ch-merc">${L.map(ch => { const lib = liberacao(ch); return cardChefe(ch, cat, { compacto: true, botao: `<button class="bt mini am" data-chefe="${cat}:${ch.id}" type="button" ${lib && MK().caixa < lib ? 'disabled' : ''}>${atual ? 'Contratar no lugar' : 'Contratar'}${lib ? `<small>liberação ${fmtUS(lib)}</small>` : ''}</button>` }); }).join('')}</div>${rotulo ? `<p class="nota">${rotulo}</p>` : ''}`;
 }
 function ligaContrata(raiz, volta) {
   raiz.querySelectorAll('[data-chefe]').forEach(b => b.onclick = () => {
@@ -441,7 +556,7 @@ function painelSemChefe() {
 .ch-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:start;background:var(--painel2);border:1px solid var(--linha);border-left:4px solid var(--c);padding:14px;margin:10px 0;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
 .ch-av{width:52px;height:52px;display:grid;place-items:center;background:var(--c);color:#111214;font:900 20px/1 var(--corpo);font-stretch:118%;font-style:italic;clip-path:polygon(0 0,100% 0,100% 72%,72% 100%,0 100%)}
 .ch-nome{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.ch-nome b{font:800 19px/1.1 var(--corpo);font-stretch:108%}
-.ch-info small{display:block;color:var(--sub);margin-top:2px}
+.ch-info small{display:block;color:var(--sub);margin-top:2px}.ch-info small.ch-emp{color:var(--amb)}.ch-bt .bt small{display:block;font-size:11.5px;opacity:.85}
 .ch-at{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px 16px;margin:8px 0 0}
 .ch-at div{display:flex;justify-content:space-between;align-items:center;gap:8px}.ch-at dt{font:650 13px var(--cond);font-stretch:82%;color:var(--sub)}.ch-at dd{margin:0}
 .ch-humor{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:10px;align-items:center;margin-top:8px;font:650 13px var(--cond);font-stretch:82%;color:var(--sub)}
