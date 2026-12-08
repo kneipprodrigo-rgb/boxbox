@@ -6,7 +6,7 @@ Jogo de navegador em que você é o engenheiro de corrida. O piloto acelera; que
 
 ## Como jogar
 
-Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de servidor nem de instalação. O progresso fica salvo no próprio navegador.
+Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de servidor nem de instalação; para o modo Pilotar, a pasta `vendor/` precisa estar junto do `index.html`. O progresso fica salvo no próprio navegador.
 
 ## O que tem no jogo
 
@@ -42,6 +42,32 @@ Abra o `index.html` no navegador (Chrome ou Edge recomendados). Não precisa de 
   - As três categorias correm no mesmo ano, nos fins de semana da F1: a central mostra quem venceu nas outras e a classificação de F1, F2 e F3.
   - Subida de pilotos: os melhores da F3 recebem proposta da F2, de preferência da mesma equipe; a F2 alimenta a F1. Como na regra real, o campeão da F2 não pode continuar na categoria: sobe ou vira reserva. Quem perde a vaga na F1 espera até dois anos como reserva.
   - Se o seu piloto sobe e a amizade é forte, ele pede à nova equipe para levar você junto.
+
+## Menu e modos de jogo
+
+O jogo abre num menu principal (dá para navegar com as setas e o Enter; o Esc volta ao menu de qualquer tela fora da corrida):
+
+- **Carreira:** continuar a carreira salva ou começar outra.
+- **Modo Marca:** sua própria equipe, da F3 à F1 (detalhes abaixo).
+- **Pilotar (beta):** você ao volante, numa corrida noturna no Bahrein (veja abaixo).
+- **Corrida rápida:** escolha categoria, pista, equipe, piloto, clima, grid e duração e largue. Nada dela mexe na carreira ou na marca.
+- **Desafios:** 12 situações prontas, como chuva chegando em Interlagos, segurar a liderança em Mônaco com pneu gasto ou largar em último em Monza. Cada uma vale de 1 a 3 estrelas.
+- **Desafio do dia:** uma situação sorteada pela data, a mesma para todo mundo naquele dia.
+- **Conquistas:** 27 medalhas (bronze, prata e ouro) da carreira, da marca, dos desafios e do modo Pilotar. Aparecem na hora, num aviso no canto da tela.
+- **Sala de troféus** e **Opções** (efeitos sonoros, volume, transições, grafismos da corrida, guia e rádio por voz).
+
+Na carreira, o resultado de cada corrida mostra a posição em destaque e o pódio, e a central mostra a carta do seu piloto com a nota geral. Na corrida ao vivo, a torre de tempos marca quem ganhou e quem perdeu posição, e avisos no estilo da transmissão aparecem nas ultrapassagens do seu piloto, no safety car, na chuva e na volta mais rápida. Os sons de interface são sintetizados no próprio navegador e podem ser desligados no botão do topo.
+
+## Pilotar (beta)
+
+Você é o piloto, na visão do cockpit: halo, volante com display (marcha, velocidade, bateria e luzes de giro), bico e rodas à vista.
+
+- **Pista:** o Bahrein, à noite, com os refletores, as zebras, as placas de frenagem, o pórtico com as cinco luzes e o grid de 2026. O traçado vem dos dados reais da pista, em escala real.
+- **Comandos (só no computador, com teclado):** W ou seta para cima acelera; S ou seta para baixo freia (parado, engata a ré); A e D ou as setas laterais esterçam; Q e E ou 1, 2 e 3 trocam o modo da bateria; C troca a câmera (cockpit ou atrás do carro); R devolve o carro à pista; Esc pausa.
+- **Câmbio e modo ultrapassagem automáticos:** o câmbio tem 8 marchas; o modo ultrapassagem liga sozinho quando você está a menos de 1 segundo do carro da frente e dá mais energia por alguns segundos.
+- **Bateria manual:** *Recarga* (menos potência, enche a bateria), *Equilibrado* (dura algumas voltas) e *Ataque* (máxima potência, esvazia em menos de uma volta). Ela também recarrega nas frenagens e quando você tira o pé.
+- **Corrida:** 3, 5 ou 10 voltas, largando da pole, do meio, do fundo ou pela força do carro, com os rivais em três dificuldades. Os carros da IA seguem um perfil de velocidade calculado das curvas da pista, abrem para ultrapassar e se defendem.
+- O 3D usa o three.js (licença MIT), que fica em `vendor/three.min.js` e só é carregado quando este modo abre.
 
 ## Modo Marca
 
@@ -83,6 +109,11 @@ O jogo é um único arquivo HTML, montado a partir das partes abaixo pelo `build
 | `quali.js` | Classificação ao vivo |
 | `telas.js` | Demais telas: início, central, fim de semana, resultados |
 | `marca.js` | Modo Marca: criação, pré-temporada, blocos com decisões, patrocínio, finanças e entrada na F1 |
+| `jogo.js` | Menu principal, sons, transições, conquistas, cartas de piloto, corrida rápida e desafios |
+| `pilotar.js` | Modo Pilotar (beta): cena 3D, física do carro, IA, HUD e som do motor |
+| `tema.css` | Identidade visual (cores, tipografia, painéis, menu, HUD) |
+| `fontes/` | Fontes Archivo e JetBrains Mono (licença SIL OFL), embutidas no HTML pelo `build.py` |
+| `vendor/` | three.js r159 (licença MIT), usado só no modo Pilotar |
 | `tools/` | Scripts usados para gerar os traçados a partir dos dados geográficos |
 
 Para gerar o `index.html` depois de editar alguma parte:
@@ -93,6 +124,8 @@ python3 build.py
 
 ## Créditos e avisos
 
+- Fontes: [Archivo](https://github.com/Omnibus-Type/Archivo) e [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), ambas sob a SIL Open Font License (licenças em `fontes/`). Motor 3D: [three.js](https://threejs.org), licença MIT (em `vendor/`).
+- O modo Pilotar é inspirado no jeito de câmera dos jogos de corrida modernos, mas tem visual próprio: não usa interface, imagens ou marcas de outros jogos. As placas na beira da pista são de projetos do autor.
 - Os traçados foram gerados a partir do projeto [f1-circuits](https://github.com/bacinger/f1-circuits), de Tomislav Bacinger, sob licença MIT. A licença está em [`LICENCA-f1-circuits.md`](LICENCA-f1-circuits.md).
 - Nomes de equipes, pilotos, categorias e circuitos são usados apenas para identificação. Este é um jogo independente, sem ligação com a FIA, a Formula One, a Fórmula 2, a Fórmula 3 ou as equipes.
 - Os números de desempenho dos pilotos e carros são estimativas do jogo, não dados oficiais.

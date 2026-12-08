@@ -18,9 +18,9 @@ function telaInicio() {
   const s = carrega();
   const cats = [['base', 'btBase', 'Carreira completa', 'do zero, como todo mundo'], ['acesso', 'btAcesso', 'Prévia', 'direto na antessala da F1'], ['mundial', 'btMundial', 'Prévia', 'direto no grid da F1']];
   const ic = {
-    pneu: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#1b1f26" stroke="#ffb000" stroke-width="3"/><circle cx="24" cy="24" r="12" fill="none" stroke="#ffd21f" stroke-width="3" stroke-dasharray="6 4"/><circle cx="24" cy="24" r="5" fill="#8fa3b8"/></svg>',
-    radio: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 28v-4a14 14 0 0 1 28 0v4" fill="none" stroke="#ffb000" stroke-width="3.5" stroke-linecap="round"/><rect x="6" y="26" width="9" height="13" rx="3" fill="#e8eef5"/><rect x="33" y="26" width="9" height="13" rx="3" fill="#e8eef5"/><path d="M38 39c0 4-4 5-9 5" fill="none" stroke="#e8eef5" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="44" r="2.5" fill="#ffb000"/></svg>',
-    contrato: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="5" width="26" height="36" rx="3" fill="#e8eef5"/><path d="M15 14h14M15 20h14M15 26h9" stroke="#8fa3b8" stroke-width="2.5" stroke-linecap="round"/><circle cx="34" cy="34" r="9" fill="#ffb000"/><path d="M30 34l3 3 5-6" fill="none" stroke="#14110a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    pneu: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#1d1e21" stroke="#ffb000" stroke-width="3"/><circle cx="24" cy="24" r="12" fill="none" stroke="#ffd21f" stroke-width="3" stroke-dasharray="6 4"/><circle cx="24" cy="24" r="5" fill="#a19e97"/></svg>',
+    radio: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 28v-4a14 14 0 0 1 28 0v4" fill="none" stroke="#ffb000" stroke-width="3.5" stroke-linecap="round"/><rect x="6" y="26" width="9" height="13" rx="3" fill="#efede7"/><rect x="33" y="26" width="9" height="13" rx="3" fill="#efede7"/><path d="M38 39c0 4-4 5-9 5" fill="none" stroke="#efede7" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="44" r="2.5" fill="#ffb000"/></svg>',
+    contrato: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="5" width="26" height="36" rx="3" fill="#efede7"/><path d="M15 14h14M15 20h14M15 26h9" stroke="#a19e97" stroke-width="2.5" stroke-linecap="round"/><circle cx="34" cy="34" r="9" fill="#ffb000"/><path d="M30 34l3 3 5-6" fill="none" stroke="#14110a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
   tela(`<section class="abre">
     <div class="abre-esq">
@@ -57,7 +57,7 @@ function telaInicio() {
   </section>
   <div class="zebra" aria-hidden="true"></div>
   <section class="vit-pistas"><div class="vit-cab"><h2>As 24 pistas de 2026</h2><p class="nota">Traçados reais. A F2 corre em 16 delas e a F3 em 10.</p></div>
-    <ol class="pistas-grid">${CIRCUITOS.map((c, i) => `<li>${miniPista(c, 150, 94, '#e8eef5')}<b><i>${i + 1}</i>${esc(c.cidade)}</b><small>${esc(c.pista)}</small><span class="cs">${['mundial', 'acesso', 'base'].filter(k => CALENDARIO[k].includes(c.id)).map(k => `<u style="--c:${CATS[k].cor}">${CATS[k].curto}</u>`).join('')}</span></li>`).join('')}</ol></section>
+    <ol class="pistas-grid">${CIRCUITOS.map((c, i) => `<li>${miniPista(c, 150, 94, '#efede7')}<b><i>${i + 1}</i>${esc(c.cidade)}</b><small>${esc(c.pista)}</small><span class="cs">${['mundial', 'acesso', 'base'].filter(k => CALENDARIO[k].includes(c.id)).map(k => `<u style="--c:${CATS[k].cor}">${CATS[k].curto}</u>`).join('')}</span></li>`).join('')}</ol></section>
   <p class="nota rodape">Equipes, pistas, calendários e número de voltas reais de 2026; pilotos reais nas três categorias. As notas e o estilo de pilotagem dos pilotos reais são estimativas do jogo; chefes de equipe, jornalistas e falas de rádio são inventados. Traçados a partir de dados abertos (bacinger/f1-circuits). A carreira fica salva neste navegador.</p>`);
   let cat = 'base';
   const nome = () => ($('#inNome').value.trim() || 'Engenheiro');
@@ -94,14 +94,14 @@ function vitrine() {
     const c = giro[idx % giro.length], pi = pista(c);
     for (const k of carros) { k.d += dt * 0.11 * (k.v + 0.012 * Math.sin(t / 900 + k.f)); }
     if (carros[0].d > volta - 5) { /* nada */ }
-    ctx.fillStyle = '#0c1219'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#121315'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(255,255,255,.035)'; ctx.lineWidth = 1;
     for (let x = 0; x < W; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
     const fade = Math.min(1, (t - t0) / 500);
     ctx.globalAlpha = fade;
     const cam = () => { ctx.beginPath(); pi.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); };
     ctx.lineJoin = 'round';
-    cam(); ctx.strokeStyle = '#4a5869'; ctx.lineWidth = pi.larg + 5; ctx.stroke();
+    cam(); ctx.strokeStyle = '#55565b'; ctx.lineWidth = pi.larg + 5; ctx.stroke();
     cam(); ctx.strokeStyle = '#232c38'; ctx.lineWidth = pi.larg; ctx.stroke();
     const s0 = pontoPista(pi, 0);
     for (let k = -3; k < 3; k++) { ctx.fillStyle = k % 2 ? '#fff' : '#111'; ctx.fillRect(s0.x - s0.ty * k * 2.2 - 1.1, s0.y + s0.tx * k * 2.2 - 1.1, 2.2, 2.2); }
@@ -113,7 +113,7 @@ function vitrine() {
       ctx.fillStyle = k.cor2; ctx.fillRect(-1, -CW / 2, 2, CW); ctx.restore();
     }
     const lid = carros.reduce((a, b) => (b.d > a.d ? b : a)), q = pontoPista(pi, lid.d);
-    ctx.font = '700 12px "Barlow Condensed", "Arial Narrow", sans-serif';
+    ctx.font = '700 12px Archivo, "Arial Narrow", sans-serif';
     const tx = `P1 ${lid.cod}`, w = ctx.measureText(tx).width + 8;
     ctx.fillStyle = '#ffb000'; rr(ctx, q.x - w / 2, q.y - 24, w, 15, 4); ctx.fill(); ctx.fillStyle = '#111'; ctx.fillText(tx, q.x - w / 2 + 4, q.y - 12.5);
     ctx.globalAlpha = 1;

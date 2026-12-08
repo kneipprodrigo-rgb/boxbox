@@ -403,14 +403,14 @@ function telaQuali(cfg, aoFim) {
     ctx.clearRect(0, 0, 640, 400);
     const cam = () => { ctx.beginPath(); pi.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); };
     ctx.lineJoin = 'round';
-    cam(); ctx.strokeStyle = '#4a5869'; ctx.lineWidth = pi.larg + 5; ctx.stroke();
-    cam(); ctx.strokeStyle = '#262f3b'; ctx.lineWidth = pi.larg; ctx.stroke();
+    cam(); ctx.strokeStyle = '#55565b'; ctx.lineWidth = pi.larg + 5; ctx.stroke();
+    cam(); ctx.strokeStyle = '#2a2b2f'; ctx.lineWidth = pi.larg; ctx.stroke();
     if (Q.amarela) {
       ctx.beginPath();
       for (let k = 0; k <= 40; k++) { const q = pontoPista(pi, (Q.amarela.setor + k / 40) / 3); k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }
       ctx.strokeStyle = 'rgba(255,210,31,.5)'; ctx.lineWidth = pi.larg * 0.6; ctx.stroke();
     }
-    ctx.font = '700 11px "Barlow Condensed", "Arial Narrow", sans-serif';
+    ctx.font = '700 11px Archivo, "Arial Narrow", sans-serif';
     for (const k of [1, 2]) {
       const q = pontoPista(pi, k / 3), a = pi.larg * 0.9;
       ctx.strokeStyle = 'rgba(232,238,245,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(q.x - q.ty * a, q.y + q.tx * a); ctx.lineTo(q.x + q.ty * a, q.y - q.tx * a); ctx.stroke();
