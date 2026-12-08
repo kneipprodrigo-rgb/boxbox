@@ -166,9 +166,6 @@ const CONQ = [
   ['desafio3', 'estrela', 2, 'Perfeccionista', 'Feche um desafio com três estrelas.'],
   ['desafios', 'estrela', 3, 'Engenheiro-chefe', 'Feche todos os desafios com três estrelas.'],
   ['dia', 'cal', 2, 'Bom dia, box', 'Ganhe estrela no desafio do dia.'],
-  ['cockpit', 'capacete', 1, 'Do muro para o cockpit', 'Termine uma corrida pilotando.'],
-  ['cockpit-podio', 'taca', 2, 'Pódio no braço', 'Suba ao pódio pilotando.'],
-  ['cockpit-vitoria', 'trofeu', 3, 'Rei da noite de Sakhir', 'Vença uma corrida pilotando.'],
 ];
 const CONQ_ST = (() => { let o = {}; try { o = JSON.parse(localStorage.getItem('boxbox_conquistas') || '{}'); } catch (e) { } return o; })();
 const TIER = { 1: ['#b06a32', '#e0a370', 'Bronze'], 2: ['#8f97a3', '#e6eaef', 'Prata'], 3: ['#b88a12', '#ffd75e', 'Ouro'] };
@@ -399,7 +396,6 @@ function menuPrincipal() {
     ['nova', 'mais', 'Nova carreira', 'Engenheiro de corrida, da Fórmula 3 à Fórmula 1', ''],
     ['marca', 'escudo', 'Modo Marca', m ? `${esc(m.G.marca.nome)} · ${m.G.ano}` : 'Sua própria equipe, da F3 ao grid da F1', m ? 'salva' : ''],
     'sep',
-    ['pilotar', 'capacete', 'Pilotar · beta', 'Você ao volante, no cockpit, no Bahrein · teclado', 'novo'],
     ['rapida', 'bandeira', 'Corrida rápida', 'Escolha pista, equipe e clima e largue', ''],
     ['desafios', 'estrela', 'Desafios', `${DESAFIOS.length} situações de corrida`, `★ ${est} / ${DESAFIOS.length * 3}`],
     ['dia', 'cal', 'Desafio do dia', `${esc(dia.titulo)} · muda à meia-noite`, diaSt ? '★'.repeat(diaSt) : 'novo'],
@@ -441,7 +437,6 @@ function abreItem(id, s) {
   if (id === 'nova') return telaNovaCarreira();
   if (id === 'marca') return telaMarcaNova();
   if (id === 'rapida') return telaRapida();
-  if (id === 'pilotar') return telaPilotar();
   if (id === 'desafios') return telaDesafios();
   if (id === 'dia') return briefingDesafio(desafioDoDia());
   if (id === 'conquistas') return telaConquistas();
