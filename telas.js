@@ -8,7 +8,7 @@ function topo() {
   const e = equipe(G.eqId);
   t.innerHTML = `<span class="chip" style="--c:${CATS[G.cat].cor}">${CATS[G.cat].curto}</span><span class="chip eq" style="--c:${e.cor}">${esc(e.nome)}</span><span class="chip">${G.ano}</span>`;
 }
-function tela(html) { if (RV.ouvindo) abreMic(); RV.alvo = null; document.body.classList.remove('corrida-on'); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); $('#tela').innerHTML = html; ligaGuia(); window.scrollTo({ top: 0 }); topo(); }
+function tela(html) { if (RV.ouvindo) abreMic(); RV.alvo = null; document.body.classList.remove('corrida-on', 'espectador'); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); $('#tela').innerHTML = html; ligaGuia(); window.scrollTo({ top: 0 }); topo(); }
 function barra(v, cor = '#ffb000', rot = '') { return `<div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}" aria-label="${esc(rot)}"><i style="width:${clamp(v)}%;background:${cor}"></i></div>`; }
 const corAfin = a => a >= 70 ? '#2ecc71' : a >= 45 ? '#ffb000' : '#ff5a4f';
 const txtAfin = a => a >= 80 ? 'te adora' : a >= 65 ? 'confia em você' : a >= 45 ? 'neutro' : a >= 25 ? 'desconfiado' : 'em atrito';
@@ -660,7 +660,7 @@ function telaFimAno() {
     ${evoFimAno(out)}
     ${subidaMeu(out)}
     <h3>Mercado de pilotos</h3><ul class="news">${out.mercado.slice(0, 14).map(n => `<li>${esc(n)}</li>`).join('') || '<li>Mercado calmo.</li>'}</ul>
-    <div class="acoes"><button class="bt am grande" id="btProp" type="button">Ver propostas</button></div></section>`);
+    <div class="acoes"><button class="bt am grande" id="btProp" type="button">${out.ano >= ANO_FINAL ? 'Ver o legado' : 'Ver propostas'}</button></div></section>`);
   document.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { if (G.eng.pontosSkill > 0) { G.eng.st[b.dataset.sk] = Math.min(5, G.eng.st[b.dataset.sk] + 0.5); G.eng.pontosSkill--; salva(); telaFimAno(); } });
-  $('#btProp').onclick = () => telaPropostas(out.ofertas, false, out);
+  $('#btProp').onclick = () => { if (out.ano >= ANO_FINAL) { G.ano = out.ano + 1; G.encerrada = 1; salva(); return telaLegadoCarreira(); } telaPropostas(out.ofertas, false, out); };
 }

@@ -101,8 +101,26 @@ function irAoMenu() {
   if (document.body.classList.contains('corrida-on') && !confirm('Sair da corrida agora? O resultado não vai contar.')) return;
   if (G && G.efemero) saiEfemero();
   else if (G && G.modo === 'marca') salvaMarca();
+  else if (G && G.modo === 'academia') salvaAcad();
   else if (G && G.eqId) salva();
   SOM.toca('volta'); menuPrincipal();
+}
+/* ---------- fim do jogo: as temporadas vão até 2050, e cada modo fecha com uma tela de legado ---------- */
+const ANO_FINAL = 2050;
+function telaLegado({ modo, titulo, sub, numeros = [], listas = [] }) {
+  tela(`<section class="painel largo legado"><span class="k">${esc(modo)} · fim de jogo em ${ANO_FINAL}</span><h2>${esc(titulo)}</h2>${sub ? `<p class="lead">${sub}</p>` : ''}
+    <div class="trofeus">${numeros.map(([n, r]) => `<div class="tro${n ? ' ouro' : ''}"><b>${n}</b><span>${esc(r)}</span></div>`).join('')}</div>
+    ${listas.filter(([, L]) => L && L.length).map(([t, L]) => `<h3>${esc(t)}</h3><ul class="news">${L.slice(0, 30).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')}
+    <p class="nota">A temporada ${ANO_FINAL} foi a última. Este registro fica salvo para consulta; para jogar de novo, comece outra carreira pelo menu.</p>
+    <div class="acoes"><button class="bt am" type="button" data-menu>Menu principal</button></div></section>`);
+  document.querySelector('[data-menu]').onclick = () => irAoMenu();
+  SOM.toca && SOM.toca('podio');
+}
+function telaLegadoCarreira() {
+  const tt = contaTitulos(), tot = totalEstat();
+  telaLegado({ modo: 'Engenheiro de corrida', titulo: `${G.eng.nome}: ${G.ano - G.inicio} temporadas no muro`, sub: `Equipes: ${(G.eng.equipes || []).map(id => G.E[id] ? esc(G.E[id].nome) : '').filter(Boolean).join(', ')}`,
+    numeros: [[tt.pil, 'Títulos de pilotos'], [tt.eq, 'Títulos de equipes'], [tot.vit, 'Vitórias'], [tot.pod, 'Pódios']],
+    listas: [['Títulos', (G.eng.titulos || []).slice().reverse()]] });
 }
 function cortina() {
   if (!OPJ.trans || semMovimento()) return;
@@ -162,6 +180,10 @@ const CONQ = [
   ['marca-f1', 'escudo', 3, 'Bem-vindo ao grid', 'Leve sua marca à Fórmula 1.'],
   ['chefe', 'escudo', 1, 'Diretoria montada', 'Contrate seu primeiro chefe de equipe no Modo Marca.'],
   ['indicacao', 'estrela', 2, 'Olho clínico', 'Um piloto indicado pelo seu chefe vence uma corrida pela marca.'],
+  ['acad', 'capacete', 1, 'Caça-talentos', 'Assuma a academia de uma equipe da F1.'],
+  ['acad-titulo', 'taca', 2, 'Fábrica de campeões', 'Um piloto da academia é campeão de uma categoria de base.'],
+  ['acad-f1', 'capacete', 3, 'Do kart à F1', 'Leve um piloto da academia à Fórmula 1.'],
+  ['acad-campeao', 'trofeu', 3, 'Formado aqui', 'Um piloto formado na academia é campeão mundial de F1.'],
   ['rapida', 'bandeira', 1, 'Só mais uma', 'Termine uma corrida rápida.'],
   ['rapida-vit', 'trofeu', 2, 'Vitória de fim de tarde', 'Vença uma corrida rápida de pelo menos 15 voltas.'],
   ['desafio', 'estrela', 1, 'Primeira estrela', 'Ganhe uma estrela num desafio.'],
@@ -392,11 +414,12 @@ const LOGO_GRANDE = '<svg viewBox="0 0 300 92" role="img" aria-label="BOX BOX"><
 function menuPrincipal() {
   if (G && G.modo === 'marca') G = null;
   if (G && G.efemero) saiEfemero();
-  const s = carrega(), m = carregaMarca(), est = estrelasDesafios(), dia = desafioDoDia(), diaSt = DES_ST.dia && DES_ST.dia.data === dia.data ? DES_ST.dia.est : 0;
+  const s = carrega(), m = carregaMarca(), ac = carregaAcad(), est = estrelasDesafios(), dia = desafioDoDia(), diaSt = DES_ST.dia && DES_ST.dia.data === dia.data ? DES_ST.dia.est : 0;
   const itens = [
-    s && ['continuar', 'play', 'Continuar carreira', `${esc(s.G.eng.nome)} · ${s.G.ano} · ${CATS[s.G.cat].nome} · ${esc((s.G.E[s.G.eqId] || {}).nome || '')}`, ''],
+    s && ['continuar', 'play', s.G.encerrada ? 'Legado da carreira' : 'Continuar carreira', `${esc(s.G.eng.nome)} · ${s.G.encerrada ? `${s.G.inicio}–${s.G.ano - 1}` : s.G.ano} · ${CATS[s.G.cat].nome} · ${esc((s.G.E[s.G.eqId] || {}).nome || '')}`, ''],
     ['nova', 'mais', 'Nova carreira', 'Engenheiro de corrida, da Fórmula 3 à Fórmula 1', ''],
     ['marca', 'escudo', 'Modo Marca', m ? `${esc(m.G.marca.nome)} · ${m.G.ano}` : 'Dono de equipe, da F3 à F1: patrocínio, sócios e os chefes que você contrata', m ? 'salva' : ''],
+    ['academia', 'capacete', 'Diretor da academia', ac ? `Academia ${esc(ac.G.acad.eqNome)} · ${ac.G.acad.encerrada ? 'legado' : ac.G.ano}` : 'Do kart à F1: descubra e forme pilotos para uma equipe', ac ? 'salva' : 'novo'],
     'sep',
     ['rapida', 'bandeira', 'Corrida rápida', 'Escolha pista, equipe e clima e largue', ''],
     ['desafios', 'estrela', 'Desafios', `${DESAFIOS.length} situações de corrida`, `★ ${est} / ${DESAFIOS.length * 3}`],
@@ -410,7 +433,7 @@ function menuPrincipal() {
     <div class="menu-fundo" aria-hidden="true"><canvas id="mnCv"></canvas></div>
     <div class="menu-esq">
       <div class="menu-logo">${LOGO_GRANDE}</div>
-      <p class="menu-sub">Engenheiro de corrida · temporada 2026. O piloto acelera; quem decide é você.</p>
+      <p class="menu-sub">Profissões do automobilismo, do kart à F1, de 2026 a ${ANO_FINAL}. O piloto acelera; quem decide é você.</p>
       <ul class="menu-lista" role="menu">${itens.map(it => it === 'sep' ? '<li class="sep" role="separator"></li>' : `<li role="none"><button type="button" role="menuitem" data-ir="${it[0]}" ${it[0] === 'trofeus' && !s ? 'disabled' : ''}><i>${ico(it[1])}</i><span><b>${it[2]}</b><small>${it[3]}</small></span>${it[4] ? `<em>${it[4]}</em>` : '<em></em>'}</button></li>`).join('')}</ul>
       <p class="menu-dica" aria-hidden="true"><span><kbd>↑</kbd> <kbd>↓</kbd> escolher</span><span><kbd>Enter</kbd> entrar</span><span><kbd>Esc</kbd> volta ao menu</span></p>
     </div>
@@ -433,16 +456,17 @@ function cartaoMenuCarreira(s) {
     <dl><dt>Equipe</dt><dd>${esc(e.nome)}</dd><dt>Categoria</dt><dd>${CATS[g.cat].nome} ${g.ano}</dd>${rod ? `<dt>Temporada</dt><dd>${rod}</dd>` : ''}<dt>Vitórias</dt><dd>${g.eng.vit || 0}</dd><dt>Títulos</dt><dd>${(g.eng.titulos || []).length}</dd></dl></div></div></article>`;
 }
 // o menu desenha direto (sem a cortina, que fica para a saída dele)
-function telaOrigDireta(html) { _sigTela = 'menu'; if (RV.ouvindo) abreMic(); RV.alvo = null; document.body.classList.remove('corrida-on'); $('#tela').innerHTML = html; window.scrollTo({ top: 0 }); G = G && G.eqId && !G.efemero && G.modo !== 'marca' ? G : null; topo(); }
+function telaOrigDireta(html) { _sigTela = 'menu'; if (RV.ouvindo) abreMic(); RV.alvo = null; document.body.classList.remove('corrida-on'); $('#tela').innerHTML = html; window.scrollTo({ top: 0 }); G = G && G.eqId && !G.efemero && G.modo !== 'marca' && G.modo !== 'academia' ? G : null; topo(); }
 function abreItem(id, s) {
-  if (id === 'continuar' && s) { G = s.G; _id = s._id; _nomes.clear(); for (const p of Object.values(G.P)) _nomes.add(p.nome + ' ' + p.sob); return telaCentral(); }
+  if (id === 'continuar' && s) { G = s.G; _id = s._id; _nomes.clear(); for (const p of Object.values(G.P)) _nomes.add(p.nome + ' ' + p.sob); return G.encerrada ? telaLegadoCarreira() : telaCentral(); }
+  if (id === 'academia') { const a = carregaAcad(); if (a) { abreAcad(a); return telaAcademia(); } return telaAcademiaNova(); }
   if (id === 'nova') return telaNovaCarreira();
   if (id === 'marca') return telaMarcaNova();
   if (id === 'rapida') return telaRapida();
   if (id === 'desafios') return telaDesafios();
   if (id === 'dia') return briefingDesafio(desafioDoDia());
   if (id === 'conquistas') return telaConquistas();
-  if (id === 'trofeus' && s) { G = s.G; _id = s._id; return salaTrofeus(); }
+  if (id === 'trofeus' && s) { G = s.G; _id = s._id; tela(`<section class="painel largo"><span class="k">${esc(G.eng.nome)} · ${G.inicio} a ${G.encerrada ? G.ano - 1 : G.ano}</span>${salaTrofeus()}<div class="acoes"><button class="bt cl" type="button" data-menu>Menu principal</button></div></section>`); document.querySelector('[data-menu]').onclick = () => irAoMenu(); return; }
   if (id === 'opcoes') return telaOpcoes();
 }
 document.addEventListener('keydown', e => {
@@ -506,7 +530,7 @@ function telaConquistas() {
 const EF = { ativo: false, volta: null };
 {
   const salvaOrig = salva;
-  salva = function () { if (G && G.efemero) return; salvaOrig(); };
+  salva = function () { if (G && (G.efemero || G.modo === 'marca' || G.modo === 'academia')) return; salvaOrig(); };
 }
 function entraEfemero(cat, tipo) {
   if (!EF.ativo) EF.volta = { G, _id, guia: GUIA.on, nomes: [..._nomes] };

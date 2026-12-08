@@ -3,6 +3,7 @@ function corridaAoVivo(S, aoFim) {
   const c0 = S.carros.find(c => c.meu), circ = S.circ;
   window.scrollTo({ top: 0 });
   document.body.classList.add('corrida-on');
+  document.body.classList.toggle('espectador', !!S.espectador);
   const pnL = letraPneu, opsBox = compostos(S.cat, circ).concat(chuvasDe(S.cat));
   $('#tela').innerHTML = `<section class="corrida" aria-label="Corrida ao vivo">
     <div class="c-topo">
@@ -203,7 +204,7 @@ function corridaAoVivo(S, aoFim) {
       <span>${fr && !c.dnf ? `à frente: ${esc(fr.p.cod)} +${dg(fr, c)}s` : c.dnf ? '' : 'liderando'}${tr && !tr.dnf && !c.dnf ? ` · atrás: ${esc(tr.p.cod)} −${dg(c, tr)}s` : ''}</span>
       <span>Última ${tempoFmt(c.ultima)} · Melhor ${tempoFmt(c.melhor)} · ${c.pits} parada${c.pits === 1 ? '' : 's'}</span>
       ${!c.dnf && !c.fim && S.largou ? (() => { const pj = projecaoBox(S, c), dz = desgaste(S, c), f1 = s => s.toFixed(1).replace('.', ','); return `<span class="estr${dz >= 65 ? ' quente' : ''}"><b>Box agora:</b> volta em P${pj.pos}${pj.frente ? ` · ${f1(pj.frente.gap)}s atrás de ${esc(pj.frente.x.p.cod)}` : ''}${pj.tras ? ` · ${f1(pj.tras.gap)}s à frente de ${esc(pj.tras.x.p.cod)}` : ''}</span><span class="estr${dz >= 65 ? ' quente' : ''}">Pneu ${dz}%${pj.perdaAgora >= 0.15 ? ` · já perde ~${f1(pj.perdaAgora)}s/volta para um novo` : ''}${dz >= 65 && S.L - c.volta > 3 ? ' · janela de box aberta' : ''}</span>`; })() : ''}
-      <span>Afinidade <b style="color:${corAfin(afin(c.id))}">${afin(c.id)}</b> · Respeito do chefe <b>${Math.round(G.respeito)}</b></span>`;
+      ${S.espectador ? '' : `<span>Afinidade <b style="color:${corAfin(afin(c.id))}">${afin(c.id)}</b> · Respeito do chefe <b>${Math.round(G.respeito)}</b></span>`}`;
   }
   // meteorologia: chuva agora, água na pista, radar das próximas voltas e quando trocar de pneu
   let metAberto = null, metV = -1;   // null = automático (abre quando a chuva importa)
@@ -331,7 +332,7 @@ function corridaAoVivo(S, aoFim) {
         const st = Math.min(0.5, sim); sim -= st;
         passo(S, st);
         const ev = checaRadio(S);
-        if (ev) { if (window.__VEL === 0) decideAuto(S, ev); else mostraDecisao(ev); }
+        if (ev) { if (window.__VEL === 0 || S.espectador) decideAuto(S, ev); else mostraDecisao(ev); }
         if (corridaAcabou(S)) { desenha(); return termina(); }
       }
     }

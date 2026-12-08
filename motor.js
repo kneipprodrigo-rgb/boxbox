@@ -319,7 +319,7 @@ function mercado(out) {
   for (const p of Object.values(P)) if (p.eq || p.reserva) p.idade++;
   out.evolucao = evoluiPilotos(out);
   for (const p of Object.values(P)) {
-    if (!p.eq || G.E[p.eq]?.marca) continue;     // modo Marca: quem cuida dos seus pilotos é você
+    if (!p.eq || G.E[p.eq]?.marca || p.acad) continue;     // modo Marca e Academia: quem cuida dos seus pilotos é você
     const aposenta = !emAlta.has(p.id) && ((p.cat === 'mundial' && p.idade >= 34 && R() < (p.idade - 32) * 0.16) || (p.cat === 'acesso' && p.idade >= 26 && R() < 0.5) || (p.cat === 'base' && p.idade >= 21 && R() < 0.55));
     if (aposenta) {
       const e = equipe(p.eq); e.pil = e.pil.filter(x => x !== p.id); vagas[p.cat].push(e.id); p.eq = null; p.fora = ano;
@@ -461,6 +461,7 @@ function evoluiPilotos(out) {
     g += desemp * (i <= 25 ? 2.2 : 1.2);
     if (p.id === G.pilotoId) g += (afin(p.id) >= 70 ? 0.6 : 0) + G.eng.st.radio * 0.15;   // engenheiro que ele confia ajuda
     if (G.E[p.eq]?.marca && i <= 25) g += (G.marca?.acad || 0) * 0.3;                     // modo Marca: academia própria
+    if (p.acad && G.acad) g += bonusTreinoAcad(p);                                         // Diretor da academia: treinadores e foco
     if (i <= 29) p.pot = clamp(p.pot + (desemp > 0.4 ? rint(0, i <= 25 ? 3 : 1) : desemp < -0.4 && i <= 25 ? -rint(0, 2) : 0), p.ritmo, 99);
     const antes = p.ritmo, larg0 = largDe(p);
     p.ritmo = g >= 0 ? Math.min(Math.max(p.pot, p.ritmo), p.ritmo + Math.round(g)) : clamp(p.ritmo + Math.round(g), 40, 99);

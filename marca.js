@@ -725,6 +725,7 @@ function telaMarcaNova() {
 function telaMarca(aviso) {
   migraMarca();
   const m = MK();
+  if (m.encerrada) return telaLegadoMarca();
   if (m.fase === 'temp') return telaMarcaTemp(aviso);
   if (m.fase === 'fim') return telaMarcaFim();
   return telaMarcaPre(aviso);
@@ -865,9 +866,15 @@ function telaMarcaFim() {
     ${(r.chefes || []).length ? `<div class="mk-card" style="margin-top:12px"><span class="k">Avaliação dos chefes</span><ul class="nota">${r.chefes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
     ${(r.mundoChefes || []).length ? `<div class="mk-card" style="margin-top:12px"><span class="k">Dança das cadeiras</span><ul class="nota">${r.mundoChefes.slice(0, 6).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
     ${r.vagaF2.length ? `<div class="mk-card" style="--c:${CATS.acesso.cor};margin-top:12px"><span class="k">Vaga à venda na Fórmula 2</span><div class="mk-grid">${r.vagaF2.map(v => { const e = equipe(v.id); return `<div class="mk-seat"><span><b>${esc(e.nome)}</b><small>a inscrição vem sem pilotos</small></span><button class="bt mini am" data-f2="${v.id}" type="button" ${m.caixa < v.preco ? 'disabled' : ''}>Comprar · ${fmtUS(v.preco)}</button></div>`; }).join('')}</div>${m.caixa < Math.min(...r.vagaF2.map(v => v.preco)) ? '<p class="nota">Caixa insuficiente: venda participação na aba Negócios da pré-temporada.</p>' : ''}</div>` : ''}
-    <div class="acoes"><button class="bt am grande" id="mkPre" type="button">Ir para a pré-temporada ${G.ano}</button></div></section>`);
+    <div class="acoes"><button class="bt am grande" id="mkPre" type="button">${anoT >= ANO_FINAL ? 'Ver o legado' : `Ir para a pré-temporada ${G.ano}`}</button></div></section>`);
   document.querySelectorAll('[data-f2]').forEach(b => b.onclick = () => { const v = r.vagaF2.find(x => x.id === b.dataset.f2); compraVaga(equipe(v.id), v.preco); r.vagaF2 = []; salvaMarca(); telaMarcaFim(); });
-  $('#mkPre').onclick = () => { m.fase = 'pre'; abaPre = 'caixa'; salvaMarca(); telaMarcaPre(); };
+  $('#mkPre').onclick = () => { if (anoT >= ANO_FINAL) { m.encerrada = 1; salvaMarca(); return telaLegadoMarca(); } m.fase = 'pre'; abaPre = 'caixa'; salvaMarca(); telaMarcaPre(); };
+}
+function telaLegadoMarca() {
+  const m = MK(), vit = m.hist.reduce((a, h) => a + (h.vit || 0), 0);
+  telaLegado({ modo: 'Modo Marca', titulo: `${nomeMarca()}: ${G.ano - m.inicio} temporadas`, sub: `${esc(m.dono)}, dono com ${m.part}% da marca · valor final ${fmtUS(valorMarca())}`,
+    numeros: [[m.titulos.length, 'Títulos'], [vit, 'Vitórias'], [m.eqs.mundial ? 'Sim' : 'Não', 'Chegou à F1'], [Math.round(m.rep), 'Reputação']],
+    listas: [['Títulos', m.titulos.slice().reverse()], ['Ano a ano', m.hist.map(h => `${h.ano}: ${Object.entries(h.cats).map(([c, pos]) => `${CATS[c].curto} ${pos}º`).join(' · ')}${h.vit ? ` · ${h.vit} vitórias` : ''}`)]] });
 }
 
 /* ---------- ligação com a tela inicial e o topo ---------- */

@@ -49,13 +49,34 @@ O jogo abre num menu principal (dá para navegar com as setas e o Enter; o Esc v
 
 - **Carreira:** continuar a carreira salva ou começar outra.
 - **Modo Marca:** você é o dono de uma equipe, da F3 à F1, e contrata os chefes que comandam cada uma (detalhes abaixo).
+- **Diretor da academia:** você dirige a academia de pilotos de uma equipe da F1 e leva crianças do kart até a Fórmula 1 (detalhes abaixo).
 - **Corrida rápida:** escolha categoria, pista, equipe, piloto, clima, grid e duração e largue. Nada dela mexe na carreira ou na marca.
 - **Desafios:** 12 situações prontas, como chuva chegando em Interlagos, segurar a liderança em Mônaco com pneu gasto ou largar em último em Monza. Cada uma vale de 1 a 3 estrelas.
 - **Desafio do dia:** uma situação sorteada pela data, a mesma para todo mundo naquele dia.
-- **Conquistas:** 26 medalhas (bronze, prata e ouro) da carreira, da marca e dos desafios. Aparecem na hora, num aviso no canto da tela.
+- **Conquistas:** 30 medalhas (bronze, prata e ouro) da carreira, da marca e dos desafios. Aparecem na hora, num aviso no canto da tela.
 - **Sala de troféus** e **Opções** (efeitos sonoros, volume, transições, grafismos da corrida, guia e rádio por voz).
 
 Na carreira, o resultado de cada corrida mostra a posição em destaque e o pódio, e a central mostra a carta do seu piloto com a nota geral. Na corrida ao vivo, a torre de tempos marca quem ganhou e quem perdeu posição, e avisos no estilo da transmissão aparecem nas ultrapassagens do seu piloto, no safety car, na chuva e na volta mais rápida. Os sons de interface são sintetizados no próprio navegador e podem ser desligados no botão do topo.
+
+## Até 2050
+
+Todos os modos com temporadas (carreira de engenheiro, Modo Marca e Diretor da academia) vão até a temporada 2050. Ao fim dela, o jogo mostra uma tela de legado com títulos, vitórias e marcas da carreira. O registro fica salvo para consulta; para jogar de novo, comece outra carreira pelo menu.
+
+## Diretor da academia
+
+Você dirige a academia de pilotos de uma equipe da F1. A equipe paga o orçamento e quer os seus pilotos no carro dela.
+
+- **Escada:** kart, Fórmula 4 e Fórmula Regional (simuladas, com campos fictícios) e depois F3, F2 e F1, com as equipes e os pilotos reais do jogo. Os jovens da academia são todos fictícios.
+- **Equipes:** as 11 da F1, cada uma com o seu orçamento anual (a Ferrari, a Mercedes e a Red Bull dão mais; a Haas, menos). A verba é anual: o que sobra acima de metade dela volta para a equipe.
+- **Olheiros:** viagens para Europa, América do Sul, América do Norte, Ásia e Oceania trazem kartistas de 12 a 14 anos. O teto de cada um é uma estimativa (F4, F3, F2, F1 ou estrela da F1); a margem de erro diminui com a idade do piloto e com o nível dos olheiros.
+- **Plano de cada piloto:** a categoria do ano (subir ou repetir), o nível da equipe nas categorias de base, a equipe na F3 e na F2 (a academia paga a vaga) e o foco do treino (velocidade, técnica, chuva, pneus ou físico e cabeça).
+- **Estrutura:** olheiros, treinadores, simulador e psicólogo esportivo, de 0 a 5.
+- **Temporada:** quatro blocos sobre o calendário da F1, com duas decisões antes de cada bloco (família balançada, proposta de academia rival, batida, provas da escola, treino livre na F1, patrocínio, lesão e outras).
+- **Ao vivo:** nas corridas da F3, da F2 e da F1, dá para assistir à corrida principal de um piloto seu. Ele e a equipe decidem a estratégia, e o resultado vale para o campeonato.
+- **Superlicença:** 40 pontos em três anos e 18 anos de idade para subir à F1. A tabela é uma versão simplificada da FIA (F2: 40, 40, 40, 30, 20, 10, 8, 6, 4, 3; F3: 30, 25, 20, 15, 12, 9, 7, 5, 3, 2; também pontuam a Regional e a F4). Treinos livres de sexta valem 1 ponto.
+- **F1:** um piloto pronto pode ser promovido à equipe da academia ou emprestado a outra (que paga a taxa de empréstimo). Depois de duas temporadas na F1, ele se forma e segue a carreira por conta própria. Quem chega aos 24 anos sem vaga na F1 deixa a academia.
+- **Relatório de fim de ano:** antes da pré-temporada, você manda à equipe um relatório com a ficha de cada piloto (posição, vitórias, superlicença, evolução e teto) e recomenda subir, repetir o ano, promover à F1 ou dispensar. As recomendações viram o plano do ano seguinte, e a diretoria avalia se batem com os resultados.
+- **Diretoria:** a confiança sobe com títulos, superlicença e pilotos na F1, e cai com metas perdidas. Ela define o orçamento do ano seguinte; se acabar, outras equipes oferecem a academia delas.
 
 ## Modo Marca
 
@@ -118,6 +139,7 @@ O jogo é um único arquivo HTML, montado a partir das partes abaixo pelo `build
 | `telas.js` | Demais telas: início, central, fim de semana, resultados |
 | `marca.js` | Modo Marca: criação, pré-temporada, blocos com decisões, patrocínio, finanças e entrada na F1 |
 | `chefes.js` | Modo Marca: chefes de equipe, indicações, notificações, satisfação e decisões da temporada |
+| `academia.js` | Diretor da academia: olheiros, categorias de base, planos, temporada, corrida ao vivo como espectador e diretoria |
 | `jogo.js` | Menu principal, sons, transições, conquistas, cartas de piloto, corrida rápida e desafios |
 | `tema.css` | Identidade visual (cores, tipografia, painéis, menu) |
 | `fontes/` | Fontes Archivo e JetBrains Mono (licença SIL OFL), embutidas no HTML pelo `build.py` |
